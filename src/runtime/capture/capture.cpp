@@ -10,6 +10,7 @@
 
 #include "capture_detail.h"
 #include "dll_admission.h"
+#include "manifest.h"
 #include "pe_headers.h"
 #include "wrapper.h"
 #include <memory>
@@ -23,15 +24,19 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <sstream>
+#include <streambuf>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -800,6 +805,40 @@ class TempFileGuard {
     std::filesystem::path path_;
 };
 
+// RAII guard for the neutralized-manifest staging directory: the spawned
+// process maps the copy until the capture is done, so removal waits and
+// retries the way TempFileGuard does. The run paths clean up explicitly (to
+// record a cleanup failure in the result) and then disarm; every early return
+// still removes the directory here.
+class StagedCopyGuard {
+  public:
+    explicit StagedCopyGuard(StagedCopy staged) : staged_(std::move(staged))
+    {
+    }
+    ~StagedCopyGuard()
+    {
+        static_cast<void>(cleanup());
+    }
+    // Removes now (the spawned process must be gone first). Returns the host
+    // error text on failure, nullopt on success.
+    std::optional<std::string> cleanup()
+    {
+        if (staged_.directory.empty()) {
+            return std::nullopt;
+        }
+        auto cleanup_error = remove_staged_copy(staged_);
+        if (!cleanup_error.has_value()) {
+            staged_.directory.clear();
+        }
+        return cleanup_error;
+    }
+    StagedCopyGuard(const StagedCopyGuard&) = delete;
+    StagedCopyGuard& operator=(const StagedCopyGuard&) = delete;
+
+  private:
+    StagedCopy staged_;
+};
+
 // Input normalization: a bare shellcode blob -
 // auto-detected by the missing MZ, or forced by the flag - is wrapped into
 // a minimal PE and the capture proceeds against that temp file. A DLL
@@ -816,6 +855,11 @@ struct EffectiveCapture {
     // DLL-input route (empty for EXE/blob inputs):
     std::optional<snapshot::PendingModule> pending{}; // sample bytes + arrival name
     std::optional<Result> admission_failure{};        // named pre-spawn rejection
+    // Manifest-neutralization route (standard EXE only): the staged copy's
+    // lifetime guard and the original-input fact the result detail carries.
+    std::optional<Result> manifest_failure{}; // named pre-spawn rejection
+    std::unique_ptr<StagedCopyGuard> staged{};
+    std::string manifest_note{};
 };
 
 // DLL-input route. Returns true when the route took over (either the
@@ -869,7 +913,11 @@ bool normalize_dll_input(const Options& options, const std::vector<std::uint8_t>
     return true;
 }
 
-EffectiveCapture normalize_input(const Options& options)
+// The caller reads the sample once, through the handle whose identity it
+// pinned: the decision (blob wrap, DLL admission, manifest neutralization) and
+// the later spawn must describe the same bytes, never a path that can be
+// swapped between two opens.
+EffectiveCapture normalize_input(const Options& options, const std::vector<std::uint8_t>& bytes)
 {
     EffectiveCapture effective;
     std::error_code exists_ec;
@@ -878,20 +926,42 @@ EffectiveCapture normalize_input(const Options& options)
         return effective; // start_capture reports sample-not-found
     }
     if (!options.shellcode) {
-        std::ifstream in(options.sample_path, std::ios::binary);
-        std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
-                                        std::istreambuf_iterator<char>()};
         if (looks_like_pe(bytes)) {
             if (normalize_dll_input(options, bytes, effective)) {
                 return effective; // DLL route handled (pending armed or named failure)
             }
-            effective.options = options; // standard PE input: pass through
+            // Standard EXE: neutralize a requireAdministrator manifest before
+            // the spawn. The original path passes through unchanged when no
+            // target manifest exists; a target one is rewritten into a staged
+            // copy and only that copy is launched.
+            const auto neutralized = neutralize_require_administrator(bytes);
+            if (!neutralized.has_value()) {
+                effective.manifest_failure =
+                    fail(Status::kCaptureFailed,
+                         std::format("{}: {}", manifest_error_message(neutralized.error()),
+                                     options.sample_path.string()));
+                return effective;
+            }
+            if (!neutralized->has_value()) {
+                effective.options = options;
+                return effective;
+            }
+            auto staged = stage_sample_copy((*neutralized)->bytes, options.sample_path);
+            if (!staged.has_value()) {
+                effective.manifest_failure =
+                    fail(Status::kCaptureFailed,
+                         std::format("manifest-stage-failed: {}", staged.error()));
+                return effective;
+            }
+            effective.options = options;
+            effective.options.sample_path = staged->file;
+            effective.manifest_note =
+                std::format("manifest-neutralized from {} to {}", options.sample_path.string(),
+                            staged->file.string());
+            effective.staged = std::make_unique<StagedCopyGuard>(std::move(*staged));
             return effective;
         }
     }
-    std::ifstream in(options.sample_path, std::ios::binary);
-    std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(in),
-                                    std::istreambuf_iterator<char>()};
     const auto wrapped = wrap_blob(WrapArch::kX64, bytes);
     if (!wrapped) {
         effective.wrap_error = wrapped.error();
@@ -947,6 +1017,109 @@ std::expected<SpawnedSample, Result> start_capture(const Options& options,
     return sample;
 }
 
+namespace {
+
+// The snapshot writer seeks back to fill in the region count. Keep those
+// writes and seeks on the same handle whose file identity was checked.
+class SnapshotFileBuffer : public std::streambuf {
+  public:
+    explicit SnapshotFileBuffer(HANDLE file) : file_(file)
+    {
+    }
+
+  protected:
+    std::streamsize xsputn(const char* data, const std::streamsize size) override
+    {
+        std::streamsize written = 0;
+        while (written < size) {
+            const auto chunk =
+                static_cast<DWORD>((std::min)(size - written, std::streamsize{1} << 20));
+            DWORD count = 0;
+            if (!WriteFile(file_, data + written, chunk, &count, nullptr) || count == 0) {
+                break;
+            }
+            written += count;
+        }
+        return written;
+    }
+
+    int_type overflow(const int_type ch) override
+    {
+        if (traits_type::eq_int_type(ch, traits_type::eof())) {
+            return traits_type::not_eof(ch);
+        }
+        const auto byte = traits_type::to_char_type(ch);
+        return xsputn(&byte, 1) == 1 ? ch : traits_type::eof();
+    }
+
+    pos_type seekoff(const off_type offset, const std::ios_base::seekdir direction,
+                     const std::ios_base::openmode mode) override
+    {
+        if ((mode & std::ios_base::out) == 0) {
+            return pos_type(off_type(-1));
+        }
+        const DWORD origin = direction == std::ios_base::beg   ? FILE_BEGIN
+                             : direction == std::ios_base::cur ? FILE_CURRENT
+                                                               : FILE_END;
+        LARGE_INTEGER distance{};
+        distance.QuadPart = offset;
+        LARGE_INTEGER result{};
+        return SetFilePointerEx(file_, distance, &result, origin) ? pos_type(result.QuadPart)
+                                                                  : pos_type(off_type(-1));
+    }
+
+    pos_type seekpos(const pos_type pos, const std::ios_base::openmode mode) override
+    {
+        return seekoff(static_cast<off_type>(pos), std::ios_base::beg, mode);
+    }
+
+  private:
+    HANDLE file_;
+};
+
+// The writer sequence both entries share: photograph the suspended sample
+// into the container (pending module and clock block included).
+Result capture_into_stream(SpawnedSample& sample, const EffectiveCapture& effective,
+                           std::ostream& out)
+{
+    snapshot::Writer writer{out};
+    const auto captured =
+        capture_state(sample, writer, effective.pending ? &*effective.pending : nullptr);
+    if (!captured) {
+        return captured.error();
+    }
+    if (const auto finalized = writer.finalize_region_count(); !finalized) {
+        return fail(Status::kWriteFailed, std::string(snapshot::error_message(finalized.error())));
+    }
+    if (effective.pending) {
+        if (const auto written = writer.write_pending(*effective.pending); !written) {
+            return fail(Status::kWriteFailed,
+                        std::string(snapshot::error_message(written.error())));
+        }
+    }
+    if (const auto written = writer.write_clock(snapshot::default_clock_policy()); !written) {
+        return fail(Status::kWriteFailed, std::string(snapshot::error_message(written.error())));
+    }
+    return {Status::kOk, *captured};
+}
+
+// The staged manifest copy's lifecycle facts: cleanup runs after the spawned
+// process is gone, and its failure (path + host error) joins the detail.
+void finish_staged_copy(EffectiveCapture& effective, Result& result)
+{
+    if (!effective.staged) {
+        return;
+    }
+    if (const auto cleanup = effective.staged->cleanup(); cleanup.has_value()) {
+        result.detail += "; staged copy cleanup failed: " + *cleanup;
+    }
+    if (!effective.manifest_note.empty()) {
+        result.detail = effective.manifest_note + "; " + result.detail;
+    }
+}
+
+} // namespace
+
 namespace detail {
 
 // The snapshot-production entry, under its internal name: the public
@@ -955,7 +1128,65 @@ namespace detail {
 // host, so the link face stays identical on both platforms).
 Result run_impl(const Options& options)
 {
-    auto effective = normalize_input(options);
+    return run_impl(options, {});
+}
+
+Result run_impl(const Options& options, const std::function<void()>& before_spawn)
+{
+    // The writer truncates its target: an output path that resolves to the
+    // sample file itself (directly, or through a hard-link/symlink alias)
+    // would destroy the evidence the staged copy exists to protect. Refuse
+    // before spawning anything.
+    {
+        std::error_code identity_ec;
+        if (std::filesystem::exists(options.output_path, identity_ec) && !identity_ec) {
+            const bool same_file =
+                std::filesystem::equivalent(options.output_path, options.sample_path, identity_ec);
+            if (!identity_ec && same_file) {
+                return fail(Status::kWriteFailed, "output path is the input sample file");
+            }
+        }
+    }
+
+    // Pin the original identity before normalization, which may substitute a
+    // staged image or wrapper. The handle carries read access and shares only
+    // read: the file cannot be rewritten or replaced under the path while the
+    // capture owns it, and every later open of that path still names it.
+    const UniqueFileHandle input{CreateFileW(options.sample_path.c_str(), GENERIC_READ,
+                                             FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                             FILE_ATTRIBUTE_NORMAL, nullptr)};
+    FILE_ID_INFO input_id{};
+    const bool input_identified =
+        input.get() != INVALID_HANDLE_VALUE &&
+        GetFileInformationByHandleEx(input.get(), FileIdInfo, &input_id, sizeof input_id);
+    const DWORD input_error = input_identified ? ERROR_SUCCESS : GetLastError();
+    // The bytes are read through this same handle, so the decision and the
+    // spawn describe the identity that was pinned.
+    std::vector<std::uint8_t> sample_bytes;
+    bool input_readable = input_identified;
+    if (input_readable) {
+        LARGE_INTEGER size{};
+        if (!GetFileSizeEx(input.get(), &size) || size.QuadPart < 0 ||
+            size.QuadPart > static_cast<LONGLONG>(1) << 31) {
+            input_readable = false;
+        } else {
+            sample_bytes.resize(static_cast<std::size_t>(size.QuadPart));
+            std::size_t read_total = 0;
+            while (read_total < sample_bytes.size()) {
+                const auto chunk = static_cast<DWORD>(
+                    (std::min<std::size_t>)(sample_bytes.size() - read_total, 1u << 20));
+                DWORD got = 0;
+                if (!ReadFile(input.get(), sample_bytes.data() + read_total, chunk, &got,
+                              nullptr) ||
+                    got == 0) {
+                    input_readable = false;
+                    break;
+                }
+                read_total += got;
+            }
+        }
+    }
+    auto effective = normalize_input(options, sample_bytes);
     if (effective.wrap_error != WrapError::kNone) {
         return fail(wrap_status(effective.wrap_error),
                     std::string(wrap_error_message(effective.wrap_error)));
@@ -963,48 +1194,75 @@ Result run_impl(const Options& options)
     if (effective.admission_failure) {
         return *effective.admission_failure; // named pre-spawn rejection
     }
-    auto sample =
-        start_capture(effective.options, effective.pending ? effective.wrapper->path().parent_path()
+    if (effective.manifest_failure) {
+        return *effective.manifest_failure; // named pre-spawn rejection
+    }
+    Result result;
+    {
+        // The sample lives in this scope: destroying it terminates the spawned
+        // process, which releases the staged copy's image mapping before the
+        // cleanup below (or the guard) removes the directory.
+        if (before_spawn) {
+            before_spawn();
+        }
+        auto sample = start_capture(effective.options, effective.pending
+                                                           ? effective.wrapper->path().parent_path()
                                                            : std::filesystem::path{});
-    if (!sample) {
-        return sample.error();
-    }
-
-    std::ofstream out(options.output_path, std::ios::binary | std::ios::trunc);
-    if (!out) {
-        return fail(Status::kWriteFailed,
-                    std::format("cannot open output: {}", options.output_path.string()));
-    }
-    snapshot::Writer writer{out};
-    const auto captured =
-        capture_state(*sample, writer, effective.pending ? &*effective.pending : nullptr);
-    if (!captured) {
-        return captured.error();
-    }
-    if (const auto finalized = writer.finalize_region_count(); !finalized) {
-        return fail(Status::kWriteFailed, std::string(snapshot::error_message(finalized.error())));
-    }
-    if (effective.pending) {
-        if (const auto written = writer.write_pending(*effective.pending); !written) {
-            return fail(Status::kWriteFailed,
-                        std::string(snapshot::error_message(written.error())));
+        if (!sample) {
+            result = sample.error();
+        } else if (!input_readable) {
+            result = fail(Status::kCaptureFailed,
+                          std::format("cannot read the input sample: {} (Win32 error {})",
+                                      options.sample_path.string(), input_error));
+        } else {
+            const UniqueFileHandle output{CreateFileW(options.output_path.c_str(), GENERIC_WRITE,
+                                                      FILE_SHARE_READ, nullptr, OPEN_ALWAYS,
+                                                      FILE_ATTRIBUTE_NORMAL, nullptr)};
+            FILE_ID_INFO output_id{};
+            if (output.get() == INVALID_HANDLE_VALUE ||
+                !GetFileInformationByHandleEx(output.get(), FileIdInfo, &output_id,
+                                              sizeof output_id)) {
+                result = fail(Status::kWriteFailed,
+                              std::format("cannot open or identify output: {} (Win32 error {})",
+                                          options.output_path.string(), GetLastError()));
+            } else if (input_id.VolumeSerialNumber == output_id.VolumeSerialNumber &&
+                       std::memcmp(&input_id.FileId, &output_id.FileId, sizeof input_id.FileId) ==
+                           0) {
+                result = fail(Status::kWriteFailed, "output path is the input sample file");
+            } else if (!SetEndOfFile(output.get())) {
+                result = fail(Status::kWriteFailed,
+                              std::format("cannot truncate output: {} (Win32 error {})",
+                                          options.output_path.string(), GetLastError()));
+            } else {
+                SnapshotFileBuffer buffer(output.get());
+                std::ostream out(&buffer);
+                result = capture_into_stream(*sample, effective, out);
+                if (result.status == Status::kOk && !out) {
+                    // The writer's seeks/writes go straight to the handle; a
+                    // stream failure is a write failure, never a silent short
+                    // snapshot.
+                    result = fail(Status::kWriteFailed, "cannot write the snapshot file");
+                }
+            }
         }
     }
-    if (const auto written = writer.write_clock(snapshot::default_clock_policy()); !written) {
-        return fail(Status::kWriteFailed, std::string(snapshot::error_message(written.error())));
+    finish_staged_copy(effective, result);
+    if (result.status == Status::kOk) {
+        result.detail += std::format(", -> {}", options.output_path.string());
     }
-    out.flush();
-    if (!out) {
-        return fail(Status::kWriteFailed, "cannot flush the snapshot file");
-    }
-    return {Status::kOk, std::format("{}, -> {}", *captured, options.output_path.string())};
+    return result;
 }
 
 } // namespace detail
 
 Result run_to_buffer(const Options& options, std::vector<std::uint8_t>& snapshot)
 {
-    auto effective = normalize_input(options);
+    std::vector<std::uint8_t> sample_bytes;
+    {
+        std::ifstream in(options.sample_path, std::ios::binary);
+        sample_bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    auto effective = normalize_input(options, sample_bytes);
     if (effective.wrap_error != WrapError::kNone) {
         return fail(wrap_status(effective.wrap_error),
                     std::string(wrap_error_message(effective.wrap_error)));
@@ -1012,35 +1270,28 @@ Result run_to_buffer(const Options& options, std::vector<std::uint8_t>& snapshot
     if (effective.admission_failure) {
         return *effective.admission_failure; // named pre-spawn rejection
     }
-    auto sample =
-        start_capture(effective.options, effective.pending ? effective.wrapper->path().parent_path()
-                                                           : std::filesystem::path{});
-    if (!sample) {
-        return sample.error();
+    if (effective.manifest_failure) {
+        return *effective.manifest_failure; // named pre-spawn rejection
     }
 
+    Result result;
     std::ostringstream out(std::ios::binary);
-    snapshot::Writer writer{out};
-    const auto captured =
-        capture_state(*sample, writer, effective.pending ? &*effective.pending : nullptr);
-    if (!captured) {
-        return captured.error();
-    }
-    if (const auto finalized = writer.finalize_region_count(); !finalized) {
-        return fail(Status::kWriteFailed, std::string(snapshot::error_message(finalized.error())));
-    }
-    if (effective.pending) {
-        if (const auto written = writer.write_pending(*effective.pending); !written) {
-            return fail(Status::kWriteFailed,
-                        std::string(snapshot::error_message(written.error())));
+    {
+        auto sample = start_capture(effective.options, effective.pending
+                                                           ? effective.wrapper->path().parent_path()
+                                                           : std::filesystem::path{});
+        if (!sample) {
+            result = sample.error();
+        } else {
+            result = capture_into_stream(*sample, effective, out);
         }
     }
-    if (const auto written = writer.write_clock(snapshot::default_clock_policy()); !written) {
-        return fail(Status::kWriteFailed, std::string(snapshot::error_message(written.error())));
+    finish_staged_copy(effective, result);
+    if (result.status == Status::kOk) {
+        const std::string bytes = out.str();
+        snapshot.assign(bytes.begin(), bytes.end());
     }
-    const std::string bytes = out.str();
-    snapshot.assign(bytes.begin(), bytes.end());
-    return {Status::kOk, std::format("{}", *captured)};
+    return result;
 }
 
 } // namespace sheller::capture

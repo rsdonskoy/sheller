@@ -4,6 +4,7 @@
 #include "../loader/env.h"
 #include "../loader/imports.h"
 #include "../loader/loader.h"
+#include "../syscalls/syscall_number_map.h"
 #include "boundary_manifest.h"
 #include "boundary_metadata.h"
 #include "intercept.h"
@@ -12,7 +13,10 @@
 #include <cstring>
 #include <format>
 #include <fstream>
+#include <functional>
+#include <optional>
 #include <set>
+#include <span>
 
 #include <sheller/log.h>
 #include <xxhash.h>
@@ -966,7 +970,144 @@ std::expected<void, RebuildFailure> write_registers_gdt(UnicornEngine& unicorn,
 
 } // namespace
 
-std::expected<PreparedGuest, RebuildFailure> prepare_guest_stream(std::istream& in)
+// The snapshot route's module span query: the seed only needs ntdll's base
+// and image extent, looked up by the folded name the Ldr walk already
+// produces (the replay-side module enumeration is the same one).
+struct Wow64NtdllSpan {
+    std::uint64_t base{};
+    std::uint64_t size{};
+};
+
+using Wow64NtdllQuery = std::function<std::optional<Wow64NtdllSpan>()>;
+
+// Capture-route wow64 transition seed, the execution-prep partner of
+// seed_wow64_transition (loader route). The captured SysWOW64 ntdll reaches
+// the kernel through one of two dispatch shapes - `call fs:[0xC0]` and a
+// `jmp dword ptr [Wow64Transition]` tail jump - both ultimately landing on a
+// far-jump gate page the UC_MODE_32 engine cannot execute. Welding the
+// three-byte int-2E stub over the gate address and pointing both dispatch
+// identifiers at it routes both shapes into the engine's native answer.
+//
+// Conflict semantics: [kLoaderWow64StubBase, +0x1000) is frozen (the int-2E
+// hook keys its argument convention off stub+2, so it can never move). An
+// existing mapping that is exactly the stub page is a seeded world -
+// idempotent; anything else, including a lower-base region crossing into the
+// page, is the named rebuild failure. A zero TEB+0xC0 means the world carries
+// no wow64 transition semantics: early return, mapping nothing and writing
+// nothing (raw int-2E samples keep their parameter window untouched).
+//
+// Slot location is version-free: parse ntdll's PE export directory for
+// `Wow64Transition`, then accept the slot only when it lies inside the ntdll
+// image and its current value matches the pre-seed TEB pointer. Any failure
+// there skips the slot rewrite (the FS shape still works) - a heterogeneous
+// host or a foreign corpus degrades, never aborts.
+std::expected<bool, RebuildFailure>
+seed_wow64_transition_capture(UnicornEngine& unicorn, const GuestMode mode,
+                              const std::uint64_t teb_va,
+                              const std::span<const snapshot::Region> regions,
+                              const Wow64NtdllQuery& query_ntdll, const bool execution_prep)
+{
+    if (!execution_prep || mode != GuestMode::kX86) {
+        return false;
+    }
+    constexpr std::uint64_t kStubBase = kLoaderWow64StubBase;
+    constexpr std::uint64_t kStubPage = 0x1000;
+    constexpr std::uint64_t kTebTransition = 0xC0;
+    static const std::array<std::uint8_t, 3> kStub{0xCD, 0x2E, 0xC3}; // int 2Eh; ret
+
+    // Zero TEB pointer first: a world without wow64 transition semantics is
+    // left untouched entirely - no mapping, no conflict verdict, no writes -
+    // so a zero-pointer world that happens to occupy the stub page still gets
+    // the spec's unconditional zero-disturbance guarantee (the raw int-2E
+    // parameter window stays readable).
+    std::uint32_t original_pointer = 0;
+    if (uc_mem_read(unicorn.get(), teb_va + kTebTransition, &original_pointer,
+                    sizeof original_pointer) != UC_ERR_OK) {
+        return false; // no readable transition pointer: nothing to weld
+    }
+    if (original_pointer == 0) {
+        return false; // no wow64 transition semantics in this world
+    }
+
+    // Conflict two-state check over the half-open stub page interval.
+    bool stub_page_present = false;
+    for (const auto& region : regions) {
+        if (region.header.size == 0) {
+            continue;
+        }
+        const auto start = region.header.base_address;
+        const auto end = start + region.header.size;
+        if (start >= kStubBase + kStubPage || end <= kStubBase) {
+            continue;
+        }
+        // An already-seeded world: the page starts at the frozen base, is
+        // executable, and its leading bytes are the stub. The rest of the
+        // page is scratch (the int-2E hook stashes the re-assembled arg
+        // window at +0x40), so only the stub prefix plus the execute right is
+        // the identity proof - a data page that happens to open with the
+        // three bytes is NOT this page and must fail loudly: the int-2E hook
+        // fetches here, and a non-executable identity would die on first use.
+        bool exact_stub = start == kStubBase && region.header.size >= kStubPage &&
+                          (region.header.protection & 0xF0) != 0 &&
+                          region.header.content == snapshot::kContentPresent &&
+                          region.content.size() >= kStub.size() &&
+                          std::equal(kStub.begin(), kStub.end(), region.content.begin());
+        if (exact_stub) {
+            stub_page_present = true;
+            continue;
+        }
+        return std::unexpected(
+            failure(RebuildError::kBadSnapshot,
+                    std::format("wow64 transition stub page 0x{:X} is occupied by 0x{:X}+0x{:X}",
+                                kStubBase, start, region.header.size)));
+    }
+
+    if (!stub_page_present) {
+        if (uc_mem_map(unicorn.get(), kStubBase, kStubPage, UC_PROT_ALL) != UC_ERR_OK) {
+            return std::unexpected(failure(RebuildError::kUnicornFailure));
+        }
+    }
+    if (uc_mem_write(unicorn.get(), kStubBase, kStub.data(), kStub.size()) != UC_ERR_OK) {
+        return std::unexpected(failure(RebuildError::kUnicornFailure));
+    }
+    const auto stub_pointer = static_cast<std::uint32_t>(kStubBase);
+    if (uc_mem_write(unicorn.get(), teb_va + kTebTransition, &stub_pointer, sizeof stub_pointer) !=
+        UC_ERR_OK) {
+        return std::unexpected(failure(RebuildError::kUnicornFailure));
+    }
+
+    // Slot rewrite: export-derived location + the bilateral value check. The
+    // resolution goes through syscalls::resolve_export, whose walk rejects
+    // forwarders and skips entries whose ordinal read fails - a corrupted
+    // export entry cannot smuggle an arbitrary RVA in as the slot the way the
+    // loose loader::index_exports indexer would. Every miss here is a
+    // documented degradation to FS-shape-only coverage.
+    const auto ntdll = query_ntdll();
+    if (!ntdll.has_value() || ntdll->size < 4 || ntdll->size > loader::kMaxImageSize) {
+        return true;
+    }
+    const auto slot_va_opt =
+        syscalls::resolve_export(unicorn.get(), ntdll->base, "Wow64Transition");
+    if (!slot_va_opt.has_value()) {
+        return true;
+    }
+    const auto slot_va = *slot_va_opt;
+    if (slot_va < ntdll->base || slot_va - ntdll->base > ntdll->size - sizeof(std::uint32_t)) {
+        return true;
+    }
+    std::uint32_t slot_value = 0;
+    if (uc_mem_read(unicorn.get(), slot_va, &slot_value, sizeof slot_value) != UC_ERR_OK ||
+        slot_value != original_pointer) {
+        return true;
+    }
+    if (uc_mem_write(unicorn.get(), slot_va, &stub_pointer, sizeof stub_pointer) != UC_ERR_OK) {
+        return true;
+    }
+    return true;
+}
+
+std::expected<PreparedGuest, RebuildFailure> prepare_guest_stream(std::istream& in,
+                                                                  const bool execution_prep)
 {
     const auto loaded = load_snapshot_stream(in);
     if (!loaded) {
@@ -1035,10 +1176,33 @@ std::expected<PreparedGuest, RebuildFailure> prepare_guest_stream(std::istream& 
     const auto unknown_images =
         mem_region::synthesize_unknown_images(images, {candidates.data(), candidates.size()});
     images.insert(images.end(), unknown_images.begin(), unknown_images.end());
+    // Execution-prep wow64 transition seed: the capture world's gate address
+    // is welded to the engine's int-2E stub. Only the execution path opts in -
+    // the observer reads (module images, snapshot ranges, unpack repair) keep
+    // the original snapshot bytes. Positioned after the region map is live
+    // (conflict check) and the registers are written, before the run hooks
+    // exist (the seed is event-silent by construction).
+    const auto ntdll_span = [&images]() -> std::optional<Wow64NtdllSpan> {
+        const auto ntdll =
+            std::find_if(images.begin(), images.end(), [](const mem_region::ModuleImage& image) {
+                return std::string_view(image.module.name.data()) == "ntdll.dll";
+            });
+        if (ntdll == images.end()) {
+            return std::nullopt;
+        }
+        return Wow64NtdllSpan{ntdll->module.base, ntdll->module.size};
+    };
+    const auto seeded = seed_wow64_transition_capture(unicorn, mode, loaded->metadata.teb_address,
+                                                      loaded->regions, ntdll_span, execution_prep);
+    if (!seeded.has_value()) {
+        return std::unexpected(seeded.error());
+    }
+    const bool wow64_stub_seeded = *seeded;
     mem_region::MemRegionMap map(images, region_records);
     PreparedGuest guest{std::move(unicorn),          mode,
                         std::move(loaded->metadata), std::move(map),
                         std::move(images),           std::move(region_records)};
+    guest.wow64_stub_seeded = wow64_stub_seeded;
     if (loaded->replay_metadata.has_value()) {
         guest.directory_metadata = std::move(*loaded->replay_metadata);
     }
@@ -1903,6 +2067,7 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams,
                         std::move(intercepts),
                         std::move(world->module_entry_vas)};
     guest.loader_route = true; // synthetic Ldr: LdrLoadDll misses stay answered
+    guest.wow64_stub_page_live = mode == GuestMode::kX86;
     // directory-mode world facts: empty in the synthetic/host routes
     guest.directory_mode = !system_modules_dir.empty();
     guest.kuser_host_page = std::move(kuser_page);
@@ -1915,13 +2080,14 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams,
     return guest;
 }
 
-std::expected<PreparedGuest, RebuildFailure> prepare_guest(const std::filesystem::path& path)
+std::expected<PreparedGuest, RebuildFailure> prepare_guest(const std::filesystem::path& path,
+                                                           const bool execution_prep)
 {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
         return std::unexpected(failure(RebuildError::kIoFailure));
     }
-    return prepare_guest_stream(in);
+    return prepare_guest_stream(in, execution_prep);
 }
 
 namespace {

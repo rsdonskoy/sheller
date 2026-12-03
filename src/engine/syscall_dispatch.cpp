@@ -46,6 +46,91 @@ void apply_query_performance_counter(SyscallRunState* state, uc_engine* const uc
     }
 }
 
+// NtDuplicateObject's pseudo-handle self-duplication: the shell corpus
+// duplicates the current process (-1) and the current thread (-2), and
+// Windows answers a different handle kind per source - two constants, not
+// one. The low three bits are 010/011, structurally unreachable by the
+// section/file issuer (stride 8, low three bits always 001). Any other
+// handle combination is answered with the honest INVALID_HANDLE: access
+// masks and copy options are accepted but ignored, and no close side effect
+// runs.
+//
+// The out-span is validated on the write ledger, not on the unicorn mapping:
+// the ledger strips write permission for first-touch tracking, while
+// uc_mem_write bypasses page permissions - only the ledger states what the
+// capture allows the guest to write. Every byte of the 4/8-byte span is
+// probed (endpoint probes cannot prove a whole ledger span), and the reserved
+// WOW64 transition page is refused on any intersection.
+void apply_duplicate_object(SyscallRunState* state, uc_engine* const uc,
+                            syscalls::SyscallOutcome& outcome)
+{
+    constexpr std::uint64_t kProcessCopyHandle = 0x5ECD0002;
+    constexpr std::uint64_t kThreadCopyHandle = 0x5ECD0003;
+    constexpr std::uint64_t kStubPageSize = 0x1000;
+
+    const bool x86 = state->guest_mode == GuestMode::kX86;
+    const std::size_t width = x86 ? 4 : 8;
+    const std::uint64_t mask = x86 ? 0xFFFFFFFFull : ~std::uint64_t{0};
+    const std::uint64_t current_process = mask;     // (HANDLE)-1
+    const std::uint64_t current_thread = mask - 1u; // (HANDLE)-2
+    const auto matches = [mask](const std::uint64_t value, const std::uint64_t expected) {
+        return (value & mask) == expected;
+    };
+
+    // Both process arguments must be the current-process pseudo value before
+    // the source handle is even inspected (the honest Windows verdict).
+    if (!matches(outcome.dup_source_process, current_process) ||
+        !matches(outcome.dup_target_process, current_process)) {
+        outcome.status = syscalls::kStatusInvalidHandle;
+        return;
+    }
+    std::uint64_t copy_handle = 0;
+    if (matches(outcome.dup_source_handle, current_process)) {
+        copy_handle = kProcessCopyHandle;
+    } else if (matches(outcome.dup_source_handle, current_thread)) {
+        copy_handle = kThreadCopyHandle;
+    } else {
+        outcome.status = syscalls::kStatusInvalidHandle;
+        return;
+    }
+
+    const std::uint64_t target = outcome.dup_target_handle;
+    const std::uint64_t limit = x86 ? 0xFFFFFFFFull : ~std::uint64_t{0};
+    if (target == 0 || target > limit - (width - 1)) {
+        outcome.status = syscalls::kStatusAccessViolation;
+        return;
+    }
+    // Any intersection with the reserved transition page, including a span
+    // reaching into it from below. last never overflows (guarded above). The
+    // page is only reserved when a wow64 stub is live: the capture route
+    // seeds it for 32-bit worlds, the loader route maps it for 32-bit
+    // samples; the same address is ordinary memory in an x64 world.
+    const bool stub_page_reserved = state->wow64_stub_seeded || state->wow64_stub_page_live;
+    const std::uint64_t last = target + (width - 1);
+    if (stub_page_reserved && target < kLoaderWow64StubBase + kStubPageSize &&
+        last >= kLoaderWow64StubBase) {
+        outcome.status = syscalls::kStatusAccessViolation;
+        return;
+    }
+    const auto* ledger = state->write_ledger;
+    if (ledger == nullptr) {
+        outcome.status = syscalls::kStatusAccessViolation;
+        return;
+    }
+    for (std::size_t i = 0; i < width; ++i) {
+        if (ledger->writable_protection_at(target + i) == 0) {
+            outcome.status = syscalls::kStatusAccessViolation;
+            return;
+        }
+    }
+    // One write for the whole span, at the guest pointer width. The write's
+    // own verdict still decides: a failed write is the same fail-soft answer.
+    const bool written =
+        x86 ? uc_mem_write(uc, target, &copy_handle, sizeof(std::uint32_t)) == UC_ERR_OK
+            : uc_mem_write(uc, target, &copy_handle, sizeof copy_handle) == UC_ERR_OK;
+    outcome.status = written ? syscalls::kStatusSuccess : syscalls::kStatusAccessViolation;
+}
+
 } // namespace
 
 // Shared syscall dispatch: event, policy answer, allocation/protect side
@@ -58,6 +143,10 @@ syscalls::SyscallOutcome dispatch_one_syscall(SyscallRunState* state, uc_engine*
     auto outcome = syscalls::dispatch_syscall(state->policy, uc, frame, sink);
     if (outcome.query_performance) {
         apply_query_performance_counter(state, uc, outcome);
+    }
+    if (outcome.duplicate_object) {
+        // Before the completion event: the record carries the final status.
+        apply_duplicate_object(state, uc, outcome);
     }
     if (outcome.open_section) {
         apply_open_section(*state, uc, frame, outcome);
@@ -185,6 +274,8 @@ syscalls::SyscallOutcome dispatch_one_syscall(SyscallRunState* state, uc_engine*
                 std::uint64_t value = 0;
                 if (i < 4) {
                     value = regs[i];
+                } else if (i - 4 < syscalls::kFrameStackArgCount) {
+                    static_cast<void>(syscalls::read_stack_argument(uc, frame, i - 4, value));
                 } else {
                     // arg5+ rides the caller's stack above the shadow zone
                     static_cast<void>(

@@ -9,9 +9,18 @@
 
 #include <sheller/capture.h>
 
+#ifdef _WIN32
+#include <functional>
+#endif
+
 namespace sheller::capture::detail {
 
 Result run_impl(const Options& options);
+
+#ifdef _WIN32
+// Test seam at the launch boundary, after preflight and normalization.
+Result run_impl(const Options& options, const std::function<void()>& before_spawn);
+#endif
 
 } // namespace sheller::capture::detail
 

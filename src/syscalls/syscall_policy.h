@@ -106,6 +106,17 @@ enum class BuiltinHandler : std::uint8_t {
     // nothing dereferences (NtClose is unconditional, kWaitSingle is a
     // bounded no-op) - a denial makes the loader treat the check as fatal.
     kOpenEvent, // NtOpenEvent: deterministic handle, no event state
+    // NtCreateEvent(*EventHandle, DesiredAccess, ObjectAttributes, EventType):
+    // same dedicated constant event handle as kOpenEvent - no event object
+    // namespace and no "already exists" distinction. The out-span is checked
+    // against the guest region map before the write-back (fail-soft).
+    kCreateEvent,
+    // NtDuplicateObject(SourceProcess, SourceHandle, TargetProcess,
+    // *TargetHandle): the pseudo-handle self-duplication the shell corpus
+    // issues. The policy case parses only - the engine applier matches the
+    // pseudo values per guest width, validates the out-span on the write
+    // ledger and writes the per-kind copy handle.
+    kDuplicateObject,
     // NtQueryPerformanceCounter(PLARGE_INTEGER out
     // rcx, PLARGE_INTEGER frequency out rdx). The loader's mapped-module
     // path issues it; the replay answers "time stands still" - deterministic
@@ -145,6 +156,8 @@ struct PolicyEntry {
 };
 
 // Register state at the syscall interception point, laid out for handlers.
+inline constexpr std::size_t kFrameStackArgCount = 5; // arguments 5..9
+
 struct SyscallFrame {
     std::uint32_t number{}; // eax
     std::uint32_t tid{0};   // executing thread (scheduler; 0 = main)
@@ -155,6 +168,11 @@ struct SyscallFrame {
     std::uint64_t r8{};
     std::uint64_t r9{};
     std::uint64_t rsp{};
+    // Arguments 5..9. The x86 int-2E marshalling supplies them out of band
+    // (the guest stack carries 4-byte values, so widening them into guest
+    // memory would write bytes the syscall must not touch); null means the
+    // x64 shape reads them from the guest stack at RSP+0x28.
+    std::array<std::uint64_t, kFrameStackArgCount>* stack_args{};
 };
 
 struct SyscallOutcome {
@@ -222,12 +240,12 @@ struct SyscallOutcome {
     std::uint64_t file_io_status{};  // guest IO_STATUS_BLOCK*
     std::uint64_t file_objattr{};    // guest OBJECT_ATTRIBUTES*
     // kReadFile: NtReadFile request. The engine copies host file bytes into
-    // the caller's buffer and fills the IO_STATUS_BLOCK.
+    // the caller's buffer and writes the legacy IO_STATUS_BLOCK result.
     bool read_file{};
     std::uint64_t read_handle{};    // FileHandle in
     std::uint64_t read_buffer{};    // guest Buffer
     std::uint64_t read_length{};    // Length
-    std::uint64_t read_io_status{}; // guest IO_STATUS_BLOCK*
+    std::uint64_t read_io_status{}; // legacy IOSB destination (argument 5 slot)
     // kQueryInformationFile: the engine answers FileStandardInformation
     // (file size) from the bound host file; other classes reject.
     bool query_file{};
@@ -247,7 +265,28 @@ struct SyscallOutcome {
     bool query_performance{};
     std::uint64_t qpc_counter_ptr{};   // guest PLARGE_INTEGER Counter
     std::uint64_t qpc_frequency_ptr{}; // guest PLARGE_INTEGER Frequency (optional)
+    // kDuplicateObject: the handler parses the request only; the engine
+    // applier matches the pseudo process/thread handles per guest width,
+    // validates the out-span against the write ledger and answers the
+    // per-kind copy handle.
+    bool duplicate_object{};
+    std::uint64_t dup_source_process{}; // SourceProcess (arg0)
+    std::uint64_t dup_source_handle{};  // SourceHandle (arg1)
+    std::uint64_t dup_target_process{}; // TargetProcess (arg2)
+    std::uint64_t dup_target_handle{};  // guest *TargetHandle (arg3)
 };
+
+// One stack-resident argument (5..9): the frame's out-of-band window when the
+// ABI marshalled it (x86 int-2E), the guest stack slot at RSP+0x28+8*index
+// otherwise (x64). The read width is one 8-byte slot - the same shape both
+// paths always had.
+bool read_stack_argument(uc_engine* uc, const SyscallFrame& frame, std::size_t index,
+                         std::uint64_t& value);
+
+// The same slot read as a 32-bit value (a 4-byte guest read on the x64 path,
+// the low half of the marshalled slot on the x86 path).
+bool read_stack_argument_u32(uc_engine* uc, const SyscallFrame& frame, std::size_t index,
+                             std::uint32_t& value);
 
 class PolicyTable {
   public:
@@ -260,6 +299,12 @@ class PolicyTable {
 
     // Unregistered numbers read as default deny (STATUS_ACCESS_DENIED).
     const PolicyEntry& entry_for(SyscallNumber number) const;
+
+    // True when the number carries an explicit entry (a registered builtin or
+    // a rejection override). Unknown numbers read the default-deny entry but
+    // are not contained - the late name-parsed bindings use this to leave an
+    // occupied number's policy untouched.
+    [[nodiscard]] bool contains(SyscallNumber number) const;
 
   private:
     std::map<SyscallNumber, PolicyEntry> entries_;

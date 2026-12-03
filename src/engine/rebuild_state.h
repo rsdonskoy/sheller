@@ -331,6 +331,11 @@ struct PreparedGuest {
     // real Ldr, whose native resolution path (API set, KnownDll probe, file
     // search) runs against the engine's aligned syscall answers.
     bool loader_route{false};
+    // Capture-route x86 execution prep welded the wow64 int-2E stub page:
+    // the run stage reserves [kLoaderWow64StubBase, +0x1000) against runtime
+    // section-view commits.
+    bool wow64_stub_seeded{false};
+    bool wow64_stub_page_live{false};
     // DLL-input route: the sample's bytes plus arrival name from a v2
     // container. Empty for every EXE/shellcode input - the synthetic load
     // never arms.
@@ -484,6 +489,13 @@ struct SyscallRunState {
     // Loader route (synthetic Ldr) vs snapshot route
     // (real captured loader) - gates the LdrLoadDll miss semantics
     bool loader_route{false};
+    // Capture-route wow64 stub page is live: section-view commits overlapping
+    // it are refused (the int-2E answer keys off that page's bytes).
+    bool wow64_stub_seeded{false};
+    // The 32-bit loader route maps the same stub page, but its section-view
+    // behavior predates that guard; this flag only marks the page as reserved
+    // for the handle-duplication answer.
+    bool wow64_stub_page_live{false};
     std::uint64_t blocks_at_last_exception{};
     std::uint32_t consecutive_exceptions{}; // nested-dispatch cascade guard
     syscalls::PolicyTable policy{};

@@ -163,8 +163,19 @@ byte-for-byte.
 Inside the emulator the guest is treated as a real Windows process: syscalls answer
 from a data-driven policy table with ntdll numbers resolved from the guest's own
 image, catchable exceptions walk the guest's SEH and C++ EH tables, and extra guest
-threads turn under a cooperative scheduler - x64 and WoW64 alike. Guest time never
-reads the wall clock: every clock face (KUSER_SHARED_DATA ticks, RDTSC/RDTSCP,
+threads turn under a cooperative scheduler - x64 and WoW64 alike. A handful of
+loader-critical names carry deterministic builtins instead of the default deny:
+`NtCreateEvent` answers the constant event handle `0x5ECB0001` (the same no-state
+handle `NtOpenEvent` answers), and `NtDuplicateObject` answers the pseudo-handle
+self-duplication - `0x5ECD0002` for the current-process source, `0x5ECD0003` for
+the current-thread source, `STATUS_INVALID_HANDLE` for anything else (access masks
+and copy options are accepted but ignored). Both write at the guest pointer width
+(PE32 4 bytes, x64 8 bytes) with zero write-back on refusal. `NtCreateEvent`
+checks that every byte of its output span is mapped; `NtDuplicateObject` checks
+the span byte-by-byte against the write ledger and, when a WoW64 stub page is
+live, refuses any intersection with that reserved page. A null out-span or one
+past the guest address width is refused by both. Guest
+time never reads the wall clock: every clock face (KUSER_SHARED_DATA ticks, RDTSC/RDTSCP,
 `NtQueryPerformanceCounter`, the CPUID 0x15/0x16 time leaves) is a pure function of
 the executed block count under a fixed clock policy, so delay loops and spin
 counters cost emulation time only, the answers cannot depend on how the run's legs
@@ -242,8 +253,15 @@ auditable.
   container on Linux.
 * **32-bit PE (PE32)** - supported on Windows through the real WOW64 loader:
   the capture reads the 32-bit PEB/TEB and the replay runs in 32-bit guest
-  mode. The Linux sample route refuses PE32 with a named failure (32-bit
-  container replay is not supported).
+  mode. At execution preparation the replay seeds the wow64 transition: an
+  `int 2Eh` stub page is welded at `0x7FFD0000` and both dispatch identifiers
+  (the captured `TEB+0xC0` pointer and the ntdll `Wow64Transition` export
+  slot, located by export parsing and validated against the captured pointer)
+  are pointed at it, so real SysWOW64 service stubs - both the `fs:[0xC0]`
+  and the global-slot dispatch shapes - are answered by the engine's native
+  int-2E path instead of dying on the wow64 gate page. The Linux sample route
+  refuses PE32 with a named failure (32-bit container replay is not
+  supported).
 * **DLLs** - supported as x64 direct input on Windows (and for replaying
   an already-captured v2/v3 container anywhere): the capture spawns a
   generated load-stub runner - base imports `kernel32!LoadLibraryW` and
@@ -283,7 +301,19 @@ isolation:
   loader finish and the main thread spin at the entry. The photographer reads
   registers, TEB and every committed region, then the process is terminated.
   `--shellcode` blobs ride the same route inside a generated minimal wrapper
-  PE (one RX section, entry at its start).
+  PE (one RX section, entry at its start). A standard EXE whose embedded
+  `RT_MANIFEST` (numeric ID `1`, one language entry) declares
+  `requestedExecutionLevel level="requireAdministrator"` would otherwise fail
+  the spawn with `ERROR_ELEVATION_REQUIRED` (740) on an unelevated host; the
+  capture rewrites that attribute to `asInvoker` in memory - the value and its
+  closing quote are replaced, the 11-byte difference is padded with spaces so
+  the file length and every byte outside the span are preserved - writes
+  the complete copy under the original file name in a private
+  `%TEMP%\sheller_stage_<random>\` directory, and spawns that copy. The
+  original file's bytes never change. Manifests without the numeric ID 1 or
+  without that level pass through untouched; unsupported encodings, malformed
+  XML, multiple language entries and staging failures end the capture with a
+  named `manifest-*` reason instead of spawning.
 * **`run`, `unpack` and `analyze` execute the guest only inside the unicorn
   user-mode emulator** (see the emulator paragraph above). Guest syscalls are
   answered by the engine's policy table (default deny); the guest has no
@@ -295,11 +325,14 @@ isolation:
 Two honest caveats. The capture process still maps the sample's image and runs
 the Windows loader across it, so security software on the host may flag or
 quarantine the sample file - a suspended process is not a containment
-boundary. And sheller is a user-mode analysis tool, not a hardened sandbox
-product: the isolation above is the designed, tested behavior, not an escape
-guarantee. If the sample is hostile enough that you would rather not bet on
-either, run sheller inside a virtual machine - the snapshot, report and dumps
-all stay inside it.
+boundary. A neutralized manifest copy also runs from the staging directory, so
+the application directory (and therefore DLL search) moves with it, and any
+Authenticode signature the original carried no longer covers the copy - the
+engine does not verify signatures, but the host or EDR might. And sheller is a
+user-mode analysis tool, not a hardened sandbox product: the isolation above is
+the designed, tested behavior, not an escape guarantee. If the sample is
+hostile enough that you would rather not bet on either, run sheller inside a
+virtual machine - the snapshot, report and dumps all stay inside it.
 
 ## Build
 

@@ -507,6 +507,32 @@ sheller_apply_common(syscall_number_map_test)
 
 add_test(NAME syscall_number_map COMMAND syscall_number_map_test)
 
+# Loader syscall builtins: NtCreateEvent's constant event handle write-back,
+# NtDuplicateObject's pseudo-handle self-duplication against the write ledger,
+# the deferred name-parsed registration (conflict/skip rules), and the
+# per-call completion event. Portable: unicorn fixture pages only.
+add_executable(syscall_loader_builtins_test syscall_loader_builtins_test.cpp)
+target_include_directories(syscall_loader_builtins_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/syscalls")
+target_include_directories(syscall_loader_builtins_test SYSTEM PRIVATE
+  ${SHELLER_UNICORN_INCLUDE_DIR})
+target_link_libraries(syscall_loader_builtins_test PRIVATE GTest::gtest_main sheller_engine)
+sheller_apply_common(syscall_loader_builtins_test)
+
+add_test(NAME syscall_loader_builtins COMMAND syscall_loader_builtins_test)
+
+# Manifest neutralization: the RT_MANIFEST resource walk (declared vs actual
+# file bounds), the named failure classes, the equal-length level rewrite, and
+# the staging writer. Portable: the walker carries no Win32 headers.
+add_executable(manifest_test manifest_test.cpp)
+target_include_directories(manifest_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/capture")
+target_link_libraries(manifest_test PRIVATE GTest::gtest_main sheller_capture)
+sheller_apply_common(manifest_test)
+
+add_test(NAME manifest_neutralize COMMAND manifest_test)
+
 # KnownDLL section views: the world-sourced backfill
 # contract - byte-pinned against an independent expectation over a
 # hand-built guest (fixture resident module + region map); no host
@@ -678,6 +704,20 @@ target_link_libraries(rebuild_test PRIVATE GTest::gtest_main sheller_engine shel
 sheller_apply_common(rebuild_test)
 
 add_test(NAME rebuild COMMAND rebuild_test)
+
+# Wow64 gate dispatch: portable bitness=32 snapshots drive the capture route's
+# execution-prep transition seed and both real ntdll dispatch shapes through
+# the engine's int-2E answer (FS pointer and global slot).
+add_executable(wow64_gate_dispatch_test wow64_gate_dispatch_test.cpp)
+target_include_directories(wow64_gate_dispatch_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/loader"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(wow64_gate_dispatch_test PRIVATE
+  GTest::gtest_main sheller_engine sheller_api)
+sheller_apply_common(wow64_gate_dispatch_test)
+
+add_test(NAME wow64_gate_dispatch COMMAND wow64_gate_dispatch_test)
 
 add_executable(capture_cli_test capture_cli_test.cpp)
 target_compile_definitions(capture_cli_test PRIVATE
@@ -1425,6 +1465,41 @@ if(WIN32)
   add_dependencies(capture_x86_e2e_test byhash_blob)
   add_test(NAME capture_x86_e2e COMMAND capture_x86_e2e_test)
 
+  # x86 real-service-stub e2e: the blob resolves NtQueryInformationProcess
+  # and NtTerminateProcess from the captured world's real SysWOW64 ntdll and
+  # calls them through the REAL wow64 stubs - the dispatch rides the seeded
+  # int-2E transition page (wow64-gate-dispatch). Without the seed this
+  # blob dies on the wow64 gate page.
+  add_executable(capture_x86_service_stub_e2e_test capture_x86_service_stub_e2e_test.cpp)
+  target_include_directories(capture_x86_service_stub_e2e_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/behavior"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/loader"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/capture")
+  target_compile_definitions(capture_x86_service_stub_e2e_test PRIVATE
+    SHELLER_QIP_X86_BIN="${CMAKE_CURRENT_BINARY_DIR}/qip_stub_x86.bin")
+  target_link_libraries(capture_x86_service_stub_e2e_test
+    PRIVATE GTest::gtest_main sheller_engine sheller_capture)
+  sheller_apply_common(capture_x86_service_stub_e2e_test)
+  add_dependencies(capture_x86_service_stub_e2e_test byhash_blob)
+  add_test(NAME capture_x86_service_stub_e2e COMMAND capture_x86_service_stub_e2e_test)
+
+  # Manifest-neutralized capture e2e: an unelevated PE32 fixture whose ID-1
+  # manifest demands requireAdministrator. CreateProcessW on the original
+  # answers 740; the capture rewrites the level into a staged equal-length
+  # copy, photographs that copy, keeps the original bytes, and replays to the
+  # fixture's exit code.
+  add_executable(capture_manifest_e2e_test capture_manifest_e2e_test.cpp)
+  target_include_directories(capture_manifest_e2e_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/capture")
+  target_compile_definitions(capture_manifest_e2e_test PRIVATE
+    SHELLER_QIP_X86_BIN="${CMAKE_CURRENT_BINARY_DIR}/qip_stub_x86.bin")
+  target_link_libraries(capture_manifest_e2e_test
+    PRIVATE GTest::gtest_main sheller_engine sheller_capture)
+  sheller_apply_common(capture_manifest_e2e_test)
+  add_dependencies(capture_manifest_e2e_test byhash_blob)
+  add_test(NAME capture_manifest_e2e COMMAND capture_manifest_e2e_test)
+
   # multi-thread scheduler e2e: create + cross-thread handoff +
   # blocking wait + exit, all via raw synthetic syscalls.
   add_executable(thread_e2e_test thread_e2e_test.cpp)
@@ -1494,9 +1569,13 @@ if(WIN32)
     COMMAND nasm -f bin ${CMAKE_CURRENT_SOURCE_DIR}/corpus/seh_x86_smoke.asm -o seh_x86_smoke.bin
     DEPENDS corpus/seh_x86_smoke.asm
     COMMENT "nasm seh_x86_smoke")
+  add_custom_command(OUTPUT qip_stub_x86.bin
+    COMMAND nasm -f bin ${CMAKE_CURRENT_SOURCE_DIR}/corpus/qip_stub_x86.asm -o qip_stub_x86.bin
+    DEPENDS corpus/qip_stub_x86.asm
+    COMMENT "nasm qip_stub_x86")
   add_custom_target(byhash_blob DEPENDS byhash_shell.bin byhash_shell_x86.bin
     import_blob_x86.bin thread_blob.bin thread_blob_x86.bin
-    seh_x86_smoke.bin)
+    seh_x86_smoke.bin qip_stub_x86.bin)
 endif()
 
   add_executable(capture_test capture_test.cpp)

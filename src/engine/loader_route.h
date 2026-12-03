@@ -19,7 +19,11 @@
 
 namespace sheller::engine {
 
-std::expected<PreparedGuest, RebuildFailure> prepare_guest_stream(std::istream& in);
+// execution_prep opts into the execution-preparation steps (the x86 wow64
+// transition seed). The observer reads (module images, snapshot ranges, unpack
+// repair) leave it false so they see the original snapshot bytes.
+std::expected<PreparedGuest, RebuildFailure> prepare_guest_stream(std::istream& in,
+                                                                  bool execution_prep = false);
 
 // DLL-input route: rebuild the loader tables for a photographed-world
 // container that carries a pending-module block (Windows capture route).
@@ -89,7 +93,8 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams = true,
                 std::span<const std::uint8_t> closure_root = {},
                 std::string_view closure_root_name = {});
 
-std::expected<PreparedGuest, RebuildFailure> prepare_guest(const std::filesystem::path& path);
+std::expected<PreparedGuest, RebuildFailure> prepare_guest(const std::filesystem::path& path,
+                                                           bool execution_prep = false);
 
 } // namespace sheller::engine
 

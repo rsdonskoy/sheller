@@ -16,6 +16,8 @@ target_sources(sheller_capture PRIVATE
   capture/admission.cpp
   capture/wrapper.h
   capture/wrapper.cpp
+  capture/manifest.h
+  capture/manifest.cpp
   capture/snapshot_codec.cpp
   capture/pe_headers.cpp)
 if(WIN32)

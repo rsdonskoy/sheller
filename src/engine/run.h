@@ -5,12 +5,22 @@
 #ifndef SHELLER_ENGINE_RUN_H
 #define SHELLER_ENGINE_RUN_H
 
+#include "../syscalls/syscall_number_map.h"
+#include "../syscalls/syscall_policy.h"
 #include "rebuild_state.h"
 #include <sheller/syscallrun.h>
 
 #include <expected>
+#include <span>
 
 namespace sheller::engine {
+
+// Commits the deferred name-parsed bindings (NtCreateEvent/NtDuplicateObject)
+// onto the policy table from the resolved ntdll stub numbers. Runs after every
+// pre-existing seed: a name binds only when its stub decoded, exactly one
+// resolved Nt* name carries the number, and no existing entry owns it.
+void commit_deferred_name_builtins(syscalls::PolicyTable& policy,
+                                   std::span<const syscalls::SyscallNumberEntry> resolved);
 
 // A completed entry-proof run: the live Unicorn instance (kept alive so the
 // probe can read state back) plus the verdict statistics.
