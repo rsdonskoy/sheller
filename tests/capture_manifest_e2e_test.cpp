@@ -351,10 +351,10 @@ class CaptureManifestE2E : public testing::Test {
   protected:
     void SetUp() override
     {
-        ASSERT_FALSE(process_is_elevated())
-            << "the 740 control needs a non-elevated host: re-run unelevated";
-        dir_ = fs::temp_directory_path() / "sheller_capture_manifest_e2e";
-        fs::create_directories(dir_);
+        dir_ = fs::temp_directory_path() /
+               ("sheller_capture_manifest_e2e_" + std::to_string(::GetCurrentProcessId()) + "_" +
+                std::to_string(++counter_));
+        ASSERT_TRUE(fs::create_directories(dir_));
         original_path_ = dir_ / "manifest_sample.exe";
         snap_path_ = dir_ / "manifest_sample.snap";
 
@@ -370,6 +370,13 @@ class CaptureManifestE2E : public testing::Test {
         write_bytes(original_path_, original_bytes_);
     }
 
+    void TearDown() override
+    {
+        std::error_code ec;
+        fs::remove_all(dir_, ec);
+    }
+
+    static inline int counter_{};
     fs::path dir_;
     fs::path original_path_;
     fs::path snap_path_;
@@ -381,7 +388,14 @@ class CaptureManifestE2E : public testing::Test {
 TEST_F(CaptureManifestE2E, UnelevatedSpawnOfTheOriginalAnswers740)
 {
     // The control the neutralization replaces: CreateProcessW on the original
-    // manifest-bearing image fails the elevation check (740).
+    // manifest-bearing image fails the elevation check (740). Only a
+    // non-elevated host can observe that answer - an elevated runner (CI)
+    // starts the image directly, so the control is inapplicable there. The
+    // capture case below is elevation-independent and still runs.
+    if (process_is_elevated()) {
+        GTEST_SKIP() << "the 740 control needs a non-elevated host: an elevated runner "
+                        "cannot observe ERROR_ELEVATION_REQUIRED";
+    }
     STARTUPINFOW startup{};
     startup.cb = sizeof startup;
     PROCESS_INFORMATION process{};
