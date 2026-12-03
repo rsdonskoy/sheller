@@ -99,7 +99,7 @@ std::string_view rebuild_error_message(const RebuildError error)
 std::expected<RebuildStats, RebuildFailure>
 run_snapshot_entrypoint(const std::filesystem::path& snapshot_path)
 {
-    auto guest = prepare_guest(snapshot_path);
+    auto guest = prepare_guest(snapshot_path, true);
     if (!guest) {
         return std::unexpected(guest.error());
     }
@@ -174,7 +174,7 @@ run_snapshot_syscalls_with_facts(const std::filesystem::path& snapshot_path,
     // data, so the rebuild has no fidelity seam to prepare: the engine-side
     // dispatcher reads .pdata directly and windows_fidelity_dispatch only
     // takes effect at run time (the SEH dispatch state machine).
-    auto guest = prepare_guest(snapshot_path);
+    auto guest = prepare_guest(snapshot_path, true);
     if (!guest) {
         return std::unexpected(run_failure_of(guest.error()));
     }
@@ -234,7 +234,7 @@ run_snapshot_syscalls_with_facts(const std::vector<std::uint8_t>& snapshot,
                                  const SyscallRunOptions& options, const FactChannel& facts)
 {
     std::ispanstream in = snapshot_byte_stream(snapshot);
-    auto guest = prepare_guest_stream(in);
+    auto guest = prepare_guest_stream(in, true);
     if (!guest) {
         return std::unexpected(run_failure_of(guest.error()));
     }
@@ -256,7 +256,7 @@ namespace sheller::engine::detail {
 std::expected<RebuildProbe, RebuildFailure>
 rebuild_and_probe(const std::filesystem::path& snapshot_path)
 {
-    auto guest = prepare_guest(snapshot_path);
+    auto guest = prepare_guest(snapshot_path, true);
     if (!guest) {
         return std::unexpected(guest.error());
     }

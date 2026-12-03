@@ -679,6 +679,20 @@ sheller_apply_common(rebuild_test)
 
 add_test(NAME rebuild COMMAND rebuild_test)
 
+# Wow64 gate dispatch: portable bitness=32 snapshots drive the capture route's
+# execution-prep transition seed and both real ntdll dispatch shapes through
+# the engine's int-2E answer (FS pointer and global slot).
+add_executable(wow64_gate_dispatch_test wow64_gate_dispatch_test.cpp)
+target_include_directories(wow64_gate_dispatch_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/loader"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(wow64_gate_dispatch_test PRIVATE
+  GTest::gtest_main sheller_engine sheller_api)
+sheller_apply_common(wow64_gate_dispatch_test)
+
+add_test(NAME wow64_gate_dispatch COMMAND wow64_gate_dispatch_test)
+
 add_executable(capture_cli_test capture_cli_test.cpp)
 target_compile_definitions(capture_cli_test PRIVATE
   SHELLER_CLI_FILE_NAME="${SHELLER_CLI_FILE_NAME}")

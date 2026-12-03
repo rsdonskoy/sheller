@@ -382,10 +382,36 @@ void apply_map_view_of_section(SyscallRunState& state, uc_engine* uc,
     } else {
         uc_mem_read(uc, outcome.map_view_base_ptr, &requested, sizeof requested);
     }
+    // Capture-route wow64 worlds keep the int-2E stub page frozen: the
+    // transition hook keys its argument convention off that page's bytes, so
+    // a view commit anywhere in [stub, stub + 0x1000) - including one that
+    // starts below and crosses into it - is refused instead of overwritten.
+    const auto overlaps_wow64_stub = [&](const std::uint64_t span_base,
+                                         const std::uint64_t span_size) {
+        constexpr std::uint64_t kStubEnd = kLoaderWow64StubBase + 0x1000;
+        return span_size != 0 && span_base < kStubEnd &&
+               span_base + span_size > kLoaderWow64StubBase;
+    };
+    // The success path writes the base/size answers back through caller
+    // pointers: those four-byte stores can clobber the stub page even when
+    // the view itself lands somewhere safe. Seeded worlds refuse the commit
+    // when either (non-null) output pointer overlaps the page - the caller
+    // asked for its results to be written into the transition identity.
+    if (state.wow64_stub_seeded &&
+        (overlaps_wow64_stub(outcome.map_view_base_ptr, sizeof(std::uint32_t)) ||
+         (outcome.map_view_size_ptr != 0 &&
+          overlaps_wow64_stub(outcome.map_view_size_ptr, sizeof(std::uint32_t))))) {
+        outcome.status = syscalls::kStatusInvalidParameter;
+        return;
+    }
     std::uint64_t base = 0;
     if (requested != 0) {
         // map into the caller's reservation: commit each page zero-filled
         base = requested & ~0xFFFULL;
+        if (state.wow64_stub_seeded && overlaps_wow64_stub(base, section->view_size)) {
+            outcome.status = syscalls::kStatusInvalidParameter;
+            return;
+        }
         for (std::uint64_t page = 0; page < section->view_size; page += 0x1000) {
             std::uint8_t probe = 0;
             if (uc_mem_read(uc, base + page, &probe, 1) != UC_ERR_OK) {

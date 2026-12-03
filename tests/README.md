@@ -1,7 +1,7 @@
 # tests/
 
 GoogleTest suites plus the synthetic samples, thunks, blobs and golden
-baselines they drive: 88 ctest tests register on a Windows host, 70 on a Linux
+baselines they drive: 91 ctest tests register on a Windows host, 73 on a Linux
 host (both measured on the current tree; the admission differential target
 registers on both). Portable units run on every platform
 and CI job; Windows-only ones need a real capture host (real loader, real
@@ -12,14 +12,14 @@ verification gates" below.
 Two of them are the shared-library faces: `shared_api` (direct calls
 through the shared interface library) and `export_surface` (its symbol face
 reconciled against a checked-in list). Two numbers are worth keeping apart when a count is quoted. Locally the whole
-registered set runs (`ctest --preset windows-release` -> 88, Linux -> 70); CI
+registered set runs (`ctest --preset windows-release` -> 91, Linux -> 73); CI
 excludes the corpus-heavy live-capture entries, so its suite is smaller - with
 `-E "event_baseline|exception_e2e|behavior_e2e|loader_byhash_x86_e2e|capture_x86_e2e"`
-Windows runs 83 (measured on the 88-test set) and Linux runs 69 (only
+Windows runs 86 (measured on the 91-test set) and Linux runs 72 (only
 `event_baseline` of those five registers there, so the exclusion removes one).
 Registration is configuration-independent (every `add_test` is unconditional; the
 `$<CONFIG:Debug>` uses are compile flags only), so Windows Debug registers the same
-88, and the new portable target was not re-run in the Debug configuration. The
+91, and the new portable target was not re-run in the Debug configuration. The
 Debug `event_baseline` digest golden is stale at HEAD (a clean
 `b5e3828` worktree reproduces the same drifted digests while the Debug product
 reports stay byte-identical to the Release baseline); it is recorded, not
@@ -100,6 +100,7 @@ for reading these files: the six product names (`analyze` x2, `unpack_sample`,
 | `det_helper` | - (no ctest entry; driven by `dll_capture_e2e`) | resident determinism helper: one replay per invocation over a given container - raw event stream (`[type][seq][pc][payload]` records) to disk through the facade's host observer, exit dump, repair into a `.unp`; no budget and no wall clock, terminated in its stats line only |
 | `event_baseline_test` | `event_baseline` | relocation-normalized event-stream baselines vs goldens: the production event stream (rules + forwarding + one cursor) over the Windows sample set; address-bearing forwarded/judgment payload fields are normalized, the type/order/pc pins remain |
 | `rebuild_test` | `rebuild` | snapshot rebuild into Unicorn, entrypoint proof (real-capture paths Windows) |
+| `wow64_gate_dispatch_test` | `wow64_gate_dispatch` | the capture route's x86 execution-prep wow64 transition seed, over portable bitness=32 snapshot fixtures (a crafted SysWOW64-shaped ntdll carrying the `Wow64Transition` data export and an `NtQueryInformationProcess` wow64 stub, the 10-byte gate page, the TEB/PEB/Ldr folded-name chain): the three rewrite sites land (stub page at `0x7FFD0000`, TEB+0xC0, the export slot via export parsing + the bilateral value check) while the gate page keeps its bytes and the seed emits no events and the observer reads stay original; both real dispatch shapes (`call fs:[0xC0]` and the global-slot tail jump) get the engine's int-2E answer (EAX, stdcall stack balance, the fifth argument's ReturnLength output); the validation-chain degradations skip the slot and keep FS coverage; the conflict two-state (an exact stub page reseeds idempotently, foreign or crossing content fails with the address named); and the unseeded controls stay byte-identical with and without execution prep (x64, and the zero-TEB x86 world whose raw int-2e parameter window is untouched) |
 | `loader_test` | `loader` | loader-route pure functions: PE parse, deterministic layout, relocs, TLS; the KUSER environment page (NtSystemRoot UTF-16 field, double-build identity, short-page no-op) and the Ldr triple-chain member orders (`ChainOrders` thread each chain by its own record - load/memory lead with the main image, init excludes it; non-members keep their node self-looped); the static Ldr entries' UTF-16LE name buffers with byte-count UNICODE_STRING lengths (x64 and x86) and the named refusal of a name that cannot fit the entry buffer |
 | `loader_env_x86_test` | `loader_env_x86` | loader-route environment pure functions + the x86 loader-run e2e |
 | `uc_context_contract_test` | `uc_context_contract` | pins the unicorn context save/restore behaviors the thread scheduler builds on |

@@ -56,6 +56,7 @@ apply_run_plan(PreparedGuest& guest, const SyscallRunOptions& options, const Fac
     state.loader_modules = guest.loader_modules;
     state.ldr_entry_vas = guest.ldr_entry_vas;
     state.loader_route = guest.loader_route;
+    state.wow64_stub_seeded = guest.wow64_stub_seeded;
     state.loader_exports = guest.loader_exports;
     state.diag_watch_entries = options.diag_watch_entries;
     state.diag_entry_hit = options.diag_entry_hit;

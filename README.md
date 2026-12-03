@@ -242,8 +242,15 @@ auditable.
   container on Linux.
 * **32-bit PE (PE32)** - supported on Windows through the real WOW64 loader:
   the capture reads the 32-bit PEB/TEB and the replay runs in 32-bit guest
-  mode. The Linux sample route refuses PE32 with a named failure (32-bit
-  container replay is not supported).
+  mode. At execution preparation the replay seeds the wow64 transition: an
+  `int 2Eh` stub page is welded at `0x7FFD0000` and both dispatch identifiers
+  (the captured `TEB+0xC0` pointer and the ntdll `Wow64Transition` export
+  slot, located by export parsing and validated against the captured pointer)
+  are pointed at it, so real SysWOW64 service stubs - both the `fs:[0xC0]`
+  and the global-slot dispatch shapes - are answered by the engine's native
+  int-2E path instead of dying on the wow64 gate page. The Linux sample route
+  refuses PE32 with a named failure (32-bit container replay is not
+  supported).
 * **DLLs** - supported as x64 direct input on Windows (and for replaying
   an already-captured v2/v3 container anywhere): the capture spawns a
   generated load-stub runner - base imports `kernel32!LoadLibraryW` and
