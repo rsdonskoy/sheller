@@ -6,14 +6,18 @@
 // original file's bytes never change.
 //
 // The locator walks the PE resource tree (RT_MANIFEST type 24 -> numeric ID 1
-// -> the single language data entry), validates every declared span against
-// the PE file-backed ranges and the actual file length, then locates
-// trustInfo/security/requestedPrivileges/requestedExecutionLevel@level with a
-// minimal namespace-aware XML scan (prefix-insensitive local-name match).
-// Failures are named: the tokens match the snapshot-capture requirement.
+// -> the single numeric language entry), validates every declared span against
+// the PE's declared file-backed ranges and the actual file length, then
+// locates assembly/trustInfo/security/requestedPrivileges/
+// requestedExecutionLevel@level with a namespace-aware XML validator: prefixes
+// and default namespaces are resolved, unbound prefixes and namespace-invalid
+// documents are malformed, entity/character references are decoded for the
+// value comparison, and the edit keeps the original byte offsets.
 //
-// Portable: no Win32 headers here, so the walker and the staging writer are
-// unit-tested on every host (the capture pipeline itself is Windows-only).
+// Failures are named: the tokens match the snapshot-capture requirement.
+// Portable: no Win32 headers leak into the API, so the walker and the staging
+// writer are unit-tested on every host (the capture pipeline itself is
+// Windows-only).
 
 #ifndef SHELLER_CAPTURE_MANIFEST_H
 #define SHELLER_CAPTURE_MANIFEST_H
@@ -22,6 +26,7 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -50,7 +55,7 @@ struct ManifestPatch {
     std::uint64_t xml_offset{};     // file offset of the manifest XML
     std::uint32_t xml_length{};     // its length in bytes
     std::uint64_t value_offset{};   // file offset of the rewritten value
-    std::size_t old_value_length{}; // std::strlen("requireAdministrator")
+    std::size_t old_value_length{}; // raw attribute-value byte length
     std::size_t new_value_length{}; // std::strlen("asInvoker")
     std::size_t padding_bytes{};    // equal-length fill after the closing quote
 };
@@ -66,6 +71,10 @@ neutralize_require_administrator(std::span<const std::uint8_t> file_bytes);
 struct StagedCopy {
     std::filesystem::path directory;
     std::filesystem::path file;
+    struct CloseDirectory {
+        void operator()(void* handle) const noexcept;
+    };
+    std::unique_ptr<void, CloseDirectory> directory_handle{};
 };
 
 // Test seam: empty fields select the production naming (a random private
@@ -77,10 +86,11 @@ struct StageOverrides {
 };
 
 // Writes the bytes into a fresh private directory under temp_root (empty =
-// the system temp directory). The copy is written under a non-final name,
-// closed, then published as the original file name without overwriting. On
-// failure the partial artifacts are removed and the text carries the host
-// error (plus any cleanup failure).
+// the system temp directory). The copy is written through an exclusive handle
+// under a non-final name, closed, then published as the original file name
+// with an atomic no-replace operation. On failure the partial artifacts are
+// removed and the text carries the failing host error (plus any cleanup
+// failure).
 std::expected<StagedCopy, std::string>
 stage_sample_copy(std::span<const std::uint8_t> bytes, const std::filesystem::path& sample_path,
                   const StageOverrides& overrides = {},
@@ -89,6 +99,7 @@ stage_sample_copy(std::span<const std::uint8_t> bytes, const std::filesystem::pa
 // Removes a staged directory tree (the spawned process must be gone first).
 // Returns the host error text on failure, nullopt on success.
 std::optional<std::string> remove_staged_copy(const std::filesystem::path& directory);
+std::optional<std::string> remove_staged_copy(StagedCopy& staged);
 
 } // namespace sheller::capture
 
