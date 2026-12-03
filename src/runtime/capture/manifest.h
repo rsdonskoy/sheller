@@ -67,7 +67,7 @@ struct ManifestPatch {
 std::expected<std::optional<ManifestPatch>, ManifestError>
 neutralize_require_administrator(std::span<const std::uint8_t> file_bytes);
 
-// One staged copy: the private per-run directory and the published image.
+// One staged copy: the private per-run directory and the staged image.
 struct StagedCopy {
     std::filesystem::path directory;
     std::filesystem::path file;
@@ -78,19 +78,20 @@ struct StagedCopy {
 };
 
 // Test seam: empty fields select the production naming (a random private
-// directory and a generated temporary file name). Tests pass an explicit
-// directory and/or temporary name to drive the failure paths.
+// directory and the sample's own file name). Tests pass an explicit
+// directory and/or file name to drive the failure paths.
 struct StageOverrides {
     std::filesystem::path directory{};
-    std::string temp_name{};
+    std::string file_name{};
 };
 
 // Writes the bytes into a fresh private directory under temp_root (empty =
-// the system temp directory). The copy is written through an exclusive handle
-// under a non-final name, closed, then published as the original file name
-// with an atomic no-replace operation. On failure the partial artifacts are
-// removed and the text carries the failing host error (plus any cleanup
-// failure).
+// the system temp directory). The copy is created exclusively under the
+// original file name (a pre-existing target fails, never an overwrite) and
+// written through that handle: no rename of a freshly written image is
+// needed, which an on-access scanner holding the file open would refuse. On
+// failure the partial artifacts are removed and the text carries the failing
+// host error (plus any cleanup failure).
 std::expected<StagedCopy, std::string>
 stage_sample_copy(std::span<const std::uint8_t> bytes, const std::filesystem::path& sample_path,
                   const StageOverrides& overrides = {},

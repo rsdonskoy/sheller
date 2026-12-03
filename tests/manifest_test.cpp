@@ -1,7 +1,7 @@
 // Manifest neutralization unit pins: the RT_MANIFEST resource walk (type 24 ->
 // numeric ID 1 -> single numeric language entry), the named failure classes,
 // the namespace-aware equal-length level rewrite, and the staging writer's
-// exclusive-write/publish/cleanup contract. Portable by construction - the
+// exclusive-write/cleanup contract. Portable by construction - the
 // walker carries no Win32 headers, so the whole matrix runs on every host.
 
 #include "manifest.h"
@@ -744,10 +744,10 @@ TEST_F(ManifestTest, StagingFailureLeavesNoArtifacts)
     ASSERT_FALSE(refused.has_value());
     EXPECT_NE(refused.error().find("already exists"), std::string::npos) << refused.error();
 
-    // A temporary name whose parent does not exist fails the exclusive write
-    // with the host error, and the stage directory is cleaned up.
+    // A file name whose parent does not exist fails the exclusive write with
+    // the host error, and the stage directory is cleaned up.
     const auto write_failure = capture::stage_sample_copy(
-        bytes, original_path, capture::StageOverrides{.temp_name = "missing_dir/stage.tmp"}, root_);
+        bytes, original_path, capture::StageOverrides{.file_name = "missing_dir/stage.tmp"}, root_);
     ASSERT_FALSE(write_failure.has_value());
     EXPECT_NE(write_failure.error().find("stage failed: cannot create"), std::string::npos)
         << write_failure.error();
@@ -758,15 +758,16 @@ TEST_F(ManifestTest, StagingFailureLeavesNoArtifacts)
 }
 
 #ifdef _WIN32
-TEST_F(ManifestTest, PublishFailurePreservesTheHostError)
+TEST_F(ManifestTest, InvalidNameFailsTheExclusiveCreate)
 {
-    // A file name Windows refuses at publish time (< is invalid) reaches the
-    // no-replace publish step after a successful exclusive write.
+    // A file name Windows refuses (< is invalid) fails the exclusive create
+    // with the host error; nothing is written and the stage directory is
+    // removed.
     const auto original_path = root_ / "bad<name>.exe";
     const std::vector<std::uint8_t> bytes{0x4D, 0x5A};
     const auto staged = capture::stage_sample_copy(bytes, original_path, {}, root_);
     ASSERT_FALSE(staged.has_value());
-    EXPECT_NE(staged.error().find("cannot publish"), std::string::npos) << staged.error();
+    EXPECT_NE(staged.error().find("cannot create"), std::string::npos) << staged.error();
     EXPECT_NE(staged.error().find("(Win32 error 123)"), std::string::npos) << staged.error();
     EXPECT_TRUE(fs::is_empty(root_));
 }

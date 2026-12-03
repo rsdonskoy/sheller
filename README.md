@@ -307,7 +307,7 @@ isolation:
   the spawn with `ERROR_ELEVATION_REQUIRED` (740) on an unelevated host; the
   capture rewrites that attribute to `asInvoker` in memory - the value and its
   closing quote are replaced, the 11-byte difference is padded with spaces so
-  the file length and every byte outside the span are preserved - publishes
+  the file length and every byte outside the span are preserved - writes
   the complete copy under the original file name in a private
   `%TEMP%\sheller_stage_<random>\` directory, and spawns that copy. The
   original file's bytes never change. Manifests without the numeric ID 1 or
