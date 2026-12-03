@@ -170,9 +170,11 @@ handle `NtOpenEvent` answers), and `NtDuplicateObject` answers the pseudo-handle
 self-duplication - `0x5ECD0002` for the current-process source, `0x5ECD0003` for
 the current-thread source, `STATUS_INVALID_HANDLE` for anything else (access masks
 and copy options are accepted but ignored). Both write at the guest pointer width
-(PE32 4 bytes, x64 8 bytes); a null out-span, a span past the guest address width,
-or one without a writable write-ledger region (including the reserved WOW64
-transition page) answers `STATUS_ACCESS_VIOLATION` with zero write-back. Guest
+(PE32 4 bytes, x64 8 bytes) with zero write-back on refusal. `NtCreateEvent`
+checks that every byte of its output span is mapped; `NtDuplicateObject` checks
+the span byte-by-byte against the write ledger and, when a WoW64 stub page is
+live, refuses any intersection with that reserved page. A null out-span or one
+past the guest address width is refused by both. Guest
 time never reads the wall clock: every clock face (KUSER_SHARED_DATA ticks, RDTSC/RDTSCP,
 `NtQueryPerformanceCounter`, the CPUID 0x15/0x16 time leaves) is a pure function of
 the executed block count under a fixed clock policy, so delay loops and spin
