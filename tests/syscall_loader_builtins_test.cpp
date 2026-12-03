@@ -4,7 +4,9 @@
 // completed-call event each invocation emits. Portable: uc works on every
 // platform; nothing here touches a host sample.
 
+#include "exception_pipeline.h"
 #include "run.h"
+#include "run_facts.h"
 #include "syscall_dispatch.h"
 #include "syscall_number_map.h"
 #include "syscall_policy.h"
@@ -20,6 +22,7 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -73,14 +76,6 @@ std::vector<std::uint8_t> read_bytes(uc_engine* const uc, const std::uint64_t ad
 
 class LoaderBuiltinsTest : public testing::Test {
   protected:
-    void TearDown() override
-    {
-        if (uc_ != nullptr) {
-            uc_close(uc_);
-            uc_ = nullptr;
-        }
-    }
-
     // Opens the guest engine and maps the fixture pages. The two writable
     // pages track in the ledger; the unregistered page maps only in unicorn
     // (the "mapped but not registered" refusal); the read-only and guard
@@ -88,6 +83,7 @@ class LoaderBuiltinsTest : public testing::Test {
     void open_engine(const uc_mode mode, const bool two_write_pages = false)
     {
         ASSERT_EQ(uc_open(UC_ARCH_X86, mode, &uc_), UC_ERR_OK);
+        unicorn_ = engine::UnicornEngine{uc_};
         state_.guest_mode = mode == UC_MODE_32 ? engine::GuestMode::kX86 : engine::GuestMode::kX64;
         setup_ledger_pages(two_write_pages);
     }
@@ -142,6 +138,7 @@ class LoaderBuiltinsTest : public testing::Test {
         return frame;
     }
 
+    engine::UnicornEngine unicorn_{nullptr};
     uc_engine* uc_{nullptr};
     engine::SyscallRunState state_{};
     std::vector<RegionRecord> regions_;
@@ -155,6 +152,9 @@ TEST_F(LoaderBuiltinsTest, CreateEventWritesEightByteHandleOnX64)
     open_engine(UC_MODE_64);
     constexpr std::uint64_t kSlot = kWritePage + 0x100;
     arm_sentinels(kSlot, 8);
+    // A full 8-byte write must overwrite every byte of a dirty slot.
+    const std::uint64_t dirty = ~std::uint64_t{0};
+    ASSERT_EQ(uc_mem_write(uc_, kSlot, &dirty, sizeof dirty), UC_ERR_OK);
     auto frame = frame_for(0x1234, syscalls::BuiltinHandler::kCreateEvent);
     frame.rcx = kSlot;
 
@@ -206,21 +206,31 @@ TEST_F(LoaderBuiltinsTest, CreateEventRefusesInvalidOutSpan)
     // Tail of a mapped page with the next page unmapped: the whole span is
     // refused and none of the mapped bytes are written.
     constexpr std::uint64_t kCrossPage = kWritePage + 0x1000 - 4;
-    arm_sentinels(kSlot, 8); // the canary slot stays intact across all cases
+    const std::vector<std::uint8_t> prefix(4, 0xAC);
+    write_bytes(uc_, kCrossPage, prefix);
     frame.rcx = kCrossPage;
     EXPECT_EQ(syscalls::dispatch_syscall(state_.policy, uc_, frame, {}).status,
               syscalls::kStatusAccessViolation);
-    EXPECT_EQ(read_bytes(uc_, kCrossPage, 4), std::vector<std::uint8_t>(4, 0));
+    EXPECT_EQ(read_bytes(uc_, kCrossPage, prefix.size()), prefix);
     expect_sentinels(kSlot, 8);
 }
 
 TEST_F(LoaderBuiltinsTest, CreateEventRefusesPe32AddressWidthOverflow)
 {
     open_engine(UC_MODE_32);
+    // Back the in-range bytes of the address: the width check, not a missing
+    // mapping, must be what refuses the call.
+    const bool mapped = uc_mem_map(uc_, 0xFFFFF000, 0x1000, UC_PROT_ALL) == UC_ERR_OK;
+    ASSERT_TRUE(mapped) << "the 32-bit address space must accept the top page";
     auto frame = frame_for(0x1234, syscalls::BuiltinHandler::kCreateEvent);
     frame.rcx = 0xFFFFFFFEu; // 4 bytes would pass the 32-bit space
+    const std::vector<std::uint8_t> prefix{0xAB, 0xCD};
+    write_bytes(uc_, frame.rcx, prefix);
     EXPECT_EQ(syscalls::dispatch_syscall(state_.policy, uc_, frame, {}).status,
               syscalls::kStatusAccessViolation);
+    // The first two bytes of the span are readable; the 4-byte span still
+    // crosses the 32-bit limit and is refused by the width rule.
+    EXPECT_EQ(read_bytes(uc_, frame.rcx, prefix.size()), prefix);
 }
 
 // ---- NtDuplicateObject ----------------------------------------------------
@@ -230,6 +240,8 @@ TEST_F(LoaderBuiltinsTest, DuplicateProcessPseudoHandleOnX64)
     open_engine(UC_MODE_64);
     constexpr std::uint64_t kSlot = kWritePage + 0x200;
     arm_sentinels(kSlot, 8);
+    const std::uint64_t dirty = ~std::uint64_t{0};
+    ASSERT_EQ(uc_mem_write(uc_, kSlot, &dirty, sizeof dirty), UC_ERR_OK);
     auto frame = frame_for(0x1234, syscalls::BuiltinHandler::kDuplicateObject);
     frame.rcx = kProcessPseudo64;
     frame.rdx = kProcessPseudo64;
@@ -334,6 +346,8 @@ TEST_F(LoaderBuiltinsTest, DuplicateRefusesUnsupportedHandleCombinations)
     open_engine(UC_MODE_64);
     constexpr std::uint64_t kSlot = kWritePage + 0x300;
     arm_sentinels(kSlot, 8);
+    const std::uint64_t dirty = 0xA5A5A5A5A5A5A5A5ULL;
+    ASSERT_EQ(uc_mem_write(uc_, kSlot, &dirty, sizeof dirty), UC_ERR_OK);
     auto frame = frame_for(0x1234, syscalls::BuiltinHandler::kDuplicateObject);
     frame.rcx = kProcessPseudo64;
     frame.rdx = kProcessPseudo64;
@@ -362,36 +376,39 @@ TEST_F(LoaderBuiltinsTest, DuplicateRefusesUnsupportedHandleCombinations)
             << "handle 0x" << std::hex << handle;
     }
     expect_sentinels(kSlot, 8);
+    // The refused calls never touched the target slot itself.
+    std::uint64_t value = 0;
+    ASSERT_EQ(uc_mem_read(uc_, kSlot, &value, sizeof value), UC_ERR_OK);
+    EXPECT_EQ(value, dirty);
 }
 
 TEST_F(LoaderBuiltinsTest, DuplicateRefusesInvalidOutSpan)
 {
     open_engine(UC_MODE_64);
-    constexpr std::uint64_t kSlot = kWritePage + 0x380;
-    arm_sentinels(kSlot, 8);
     auto frame = frame_for(0x1234, syscalls::BuiltinHandler::kDuplicateObject);
     frame.rcx = kProcessPseudo64;
     frame.rdx = kProcessPseudo64;
     frame.r8 = kProcessPseudo64;
 
-    const auto expect_av = [&](const std::uint64_t target) {
+    const auto expect_av = [&](const std::uint64_t target, const std::size_t readable) {
+        const std::vector<std::uint8_t> before(readable, 0xA5);
+        if (readable != 0) {
+            write_bytes(uc_, target, before);
+        }
         frame.r9 = target;
         EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, frame).status,
                   syscalls::kStatusAccessViolation)
             << "target 0x" << std::hex << target;
+        if (readable != 0) {
+            EXPECT_EQ(read_bytes(uc_, target, readable), before);
+        }
     };
-    expect_av(0);                        // null
-    expect_av(~std::uint64_t{0} - 3);    // address-width overflow
-    expect_av(kUnregisteredPage + 0x40); // mapped, not registered
-    expect_av(kReadOnlyPage + 0x40);     // tracked, read-only
-    expect_av(kGuardPage + 0x40);        // guard page, not granted
-    // A span starting in a writable page and ending in a non-writable one.
-    expect_av(kWritePage + 0x1000 - 4);              // next page is unmapped/untracked
-    expect_av(engine::kLoaderWow64StubBase + 0x800); // inside the reserved page
-    expect_av(engine::kLoaderWow64StubBase - 4);     // crossing into it from below
-    // Every refusal wrote nothing: the canaries and the slot stay as armed.
-    expect_sentinels(kSlot, 8);
-    EXPECT_EQ(read_bytes(uc_, kSlot, 8), std::vector<std::uint8_t>(8, 0));
+    expect_av(0, 0);
+    expect_av(~std::uint64_t{0} - 3, 0);
+    expect_av(kUnregisteredPage + 0x40, 8);
+    expect_av(kReadOnlyPage + 0x40, 8);
+    expect_av(kGuardPage + 0x40, 8);
+    expect_av(kWritePage + 0x1000 - 4, 4);
 }
 
 // ---- unregistered control -------------------------------------------------
@@ -431,17 +448,74 @@ TEST_F(LoaderBuiltinsTest, ExistingBuiltinsAnswerUnchanged)
               syscalls::kStatusSuccess);
 }
 
+TEST_F(LoaderBuiltinsTest, X64StackArgumentsKeepTheirOriginalSlotAndWidth)
+{
+    open_engine(UC_MODE_64);
+    constexpr std::uint64_t kPageEnd = kWritePage + 0x1000;
+    const std::uint64_t base = 0x80000000;
+    const std::uint64_t size = 0x2000;
+    ASSERT_EQ(uc_mem_write(uc_, kWritePage, &base, sizeof base), UC_ERR_OK);
+    ASSERT_EQ(uc_mem_write(uc_, kWritePage + 8, &size, sizeof size), UC_ERR_OK);
+
+    auto alloc = frame_for(0x1234, syscalls::BuiltinHandler::kAllocateMemory);
+    alloc.rdx = kWritePage;
+    alloc.r9 = kWritePage + 8;
+    alloc.rsp = kPageEnd - 4 - 0x30;
+    const std::uint32_t allocation_type = 0x3000;
+    const std::uint32_t protection = 0x20;
+    ASSERT_EQ(uc_mem_write(uc_, alloc.rsp + 0x28, &allocation_type, sizeof allocation_type),
+              UC_ERR_OK);
+    ASSERT_EQ(uc_mem_write(uc_, alloc.rsp + 0x30, &protection, sizeof protection), UC_ERR_OK);
+    const auto outcome = syscalls::dispatch_syscall(state_.policy, uc_, alloc, {});
+    EXPECT_EQ(outcome.status, syscalls::kStatusSuccess);
+    EXPECT_EQ(outcome.alloc_protection, protection);
+
+    auto protect = frame_for(0x1235, syscalls::BuiltinHandler::kProtectVirtualMemory);
+    protect.rdx = kWritePage;
+    protect.r8 = kWritePage + 8;
+    protect.r9 = protection;
+    protect.rsp = kPageEnd - 8 - 0x28;
+    const std::uint64_t old_protect = kWritePage + 0x100;
+    ASSERT_EQ(uc_mem_write(uc_, protect.rsp + 0x28, &old_protect, sizeof old_protect), UC_ERR_OK);
+    EXPECT_EQ(syscalls::dispatch_syscall(state_.policy, uc_, protect, {}).status,
+              syscalls::kStatusSuccess);
+    EXPECT_EQ(read_bytes(uc_, old_protect, 4), (std::vector<std::uint8_t>{0x20, 0, 0, 0}));
+    ++protect.rsp;
+    EXPECT_EQ(syscalls::dispatch_syscall(state_.policy, uc_, protect, {}).status,
+              syscalls::kStatusAccessViolation);
+
+    auto read = frame_for(0x1236, syscalls::BuiltinHandler::kReadFile);
+    read.rcx = engine::kFileHandleBase;
+    const auto slots = kPageEnd - 24;
+    read.rsp = slots - 0x28;
+    const std::uint64_t caller_iosb = kWritePage + 0x200;
+    const std::uint64_t buffer = kWritePage + 0x300;
+    const std::array<std::uint64_t, 3> arguments{caller_iosb, buffer, 12};
+    ASSERT_EQ(uc_mem_write(uc_, slots, arguments.data(), sizeof arguments), UC_ERR_OK);
+    const std::vector<std::uint8_t> content{0xA1, 0xB2, 0xC3};
+    const std::vector<std::uint8_t> canary(16, 0xA5);
+    write_bytes(uc_, caller_iosb, canary);
+    state_.files.push_back({.content = content});
+    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, read).status, syscalls::kStatusSuccess);
+    EXPECT_EQ(read_bytes(uc_, buffer, content.size()), content);
+    EXPECT_EQ(read_bytes(uc_, caller_iosb, canary.size()), canary);
+    const std::array<std::uint64_t, 3> expected{0, content.size(), arguments[2]};
+    std::array<std::uint64_t, 3> after{};
+    ASSERT_EQ(uc_mem_read(uc_, slots, after.data(), sizeof after), UC_ERR_OK);
+    EXPECT_EQ(after, expected);
+}
+
 // ---- production registration path -----------------------------------------
 
 constexpr std::uint64_t kStubNtdllBase = 0x7FF800000000;
+constexpr std::uint64_t kPe32NtdllBase = 0x50000000;
+constexpr std::uint64_t kStubPage = engine::kLoaderWow64StubBase;
 constexpr std::size_t kStubNtdllSize = 0x4000;
 
-// A minimal PE32+ image whose export directory names the given stubs, each a
-// canonical x64 ntdll stub (mov r10, rcx; mov eax, imm32) so the real
-// enumerator decodes it. Layout: export dir at 0x2000, arrays at 0x150+,
-// names at 0x200+, stubs from 0x3000 at 0x20 intervals.
+// A minimal mapped PE with callable x64 and WOW64 ntdll stub shapes.
 std::vector<std::uint8_t>
-build_stub_ntdll(const std::vector<std::pair<std::string, std::uint32_t>>& exports)
+build_stub_ntdll(const std::vector<std::pair<std::string, std::uint32_t>>& exports,
+                 const bool pe32 = false)
 {
     std::vector<std::uint8_t> image(kStubNtdllSize, 0);
     const auto put_u16 = [&image](const std::uint64_t at, const std::uint16_t value) {
@@ -455,11 +529,12 @@ build_stub_ntdll(const std::vector<std::pair<std::string, std::uint32_t>>& expor
     put_u32(0x3C, 0x40);
     put_u32(0x40, 0x00004550);
     put_u16(0x46, 1);
-    put_u16(0x54, 240);
+    put_u16(0x54, pe32 ? 224 : 240);
     constexpr std::uint64_t kOptional = 0x58;
-    put_u16(kOptional, 0x20B);         // PE32+
-    put_u32(kOptional + 0x70, 0x2000); // export directory RVA
-    put_u32(kOptional + 0x74, 0x100);
+    put_u16(kOptional, pe32 ? 0x10B : 0x20B);
+    const auto directories = kOptional + (pe32 ? 0x60 : 0x70);
+    put_u32(directories, 0x2000);
+    put_u32(directories + 4, 0x100);
 
     constexpr std::uint64_t kDir = 0x2000;
     const auto count = static_cast<std::uint32_t>(exports.size());
@@ -478,15 +553,16 @@ build_stub_ntdll(const std::vector<std::pair<std::string, std::uint32_t>>& expor
         put_u16(0x1C0 + 2ULL * i, static_cast<std::uint16_t>(i));
         std::memcpy(image.data() + 0x240 + i * 0x20, exports[i].first.data(),
                     exports[i].first.size());
-        const std::uint8_t stub[8] = {0x4C,
-                                      0x8B,
-                                      0xD1,
-                                      0xB8, // mov r10, rcx; mov eax,imm32
-                                      static_cast<std::uint8_t>(exports[i].second),
-                                      static_cast<std::uint8_t>(exports[i].second >> 8),
-                                      static_cast<std::uint8_t>(exports[i].second >> 16),
-                                      static_cast<std::uint8_t>(exports[i].second >> 24)};
-        std::memcpy(image.data() + stub_rva, stub, sizeof stub);
+        if (pe32) {
+            const std::uint8_t stub[]{0xB8, 0, 0, 0, 0, 0xBA, 0, 0, 0, 0, 0xFF, 0xD2, 0xC3};
+            std::memcpy(image.data() + stub_rva, stub, sizeof stub);
+            put_u32(stub_rva + 1, exports[i].second);
+            put_u32(stub_rva + 6, static_cast<std::uint32_t>(kStubPage));
+        } else {
+            const std::uint8_t stub[]{0x4C, 0x8B, 0xD1, 0xB8, 0, 0, 0, 0, 0x0F, 0x05, 0xC3};
+            std::memcpy(image.data() + stub_rva, stub, sizeof stub);
+            put_u32(stub_rva + 4, exports[i].second);
+        }
     }
     return image;
 }
@@ -503,78 +579,190 @@ syscalls::SyscallNumberEntry number_entry(const std::string_view name, const std
 
 class LoaderBuiltinsRegistrationTest : public LoaderBuiltinsTest {
   protected:
-    void load_stub_ntdll(const std::vector<std::pair<std::string, std::uint32_t>>& exports)
+    void load_stub_ntdll(const std::vector<std::pair<std::string, std::uint32_t>>& exports,
+                         const uc_mode mode = UC_MODE_64)
     {
-        ASSERT_EQ(uc_open(UC_ARCH_X86, UC_MODE_64, &uc_), UC_ERR_OK);
-        setup_ledger_pages(/*two_write_pages=*/false);
-        ASSERT_EQ(uc_mem_map(uc_, kStubNtdllBase, kStubNtdllSize, UC_PROT_ALL), UC_ERR_OK);
-        const auto image = build_stub_ntdll(exports);
-        ASSERT_EQ(uc_mem_write(uc_, kStubNtdllBase, image.data(), image.size()), UC_ERR_OK);
-        resolved_ = syscalls::enumerate_ntdll_syscalls(uc_, kStubNtdllBase);
-        engine::commit_deferred_name_builtins(state_.policy, resolved_);
+        open_engine(mode);
+        const bool pe32 = mode == UC_MODE_32;
+        ntdll_base_ = pe32 ? kPe32NtdllBase : kStubNtdllBase;
+        ASSERT_EQ(uc_mem_map(uc_, ntdll_base_, kStubNtdllSize, UC_PROT_ALL), UC_ERR_OK);
+        const auto image = build_stub_ntdll(exports, pe32);
+        ASSERT_EQ(uc_mem_write(uc_, ntdll_base_, image.data(), image.size()), UC_ERR_OK);
+        const auto resolved = syscalls::enumerate_ntdll_syscalls(uc_, ntdll_base_);
+        ASSERT_EQ(resolved.size(), exports.size());
+        engine::commit_deferred_name_builtins(state_.policy, resolved);
+
+        // Positional aggregate init (the map has no default constructor);
+        // the remaining members carry their own defaults.
+        std::vector<mem_region::ModuleImage> no_images{};
+        std::vector<mem_region::RegionRecord> no_regions{};
+        engine::PreparedGuest guest{engine::UnicornEngine{std::move(unicorn_)},
+                                    pe32 ? engine::GuestMode::kX86 : engine::GuestMode::kX64,
+                                    {},
+                                    mem_region::MemRegionMap{no_images, no_regions},
+                                    std::move(no_images),
+                                    std::move(no_regions)};
+        mem_region::ModuleRecord ntdll{.base = ntdll_base_, .size = kStubNtdllSize};
+        std::memcpy(ntdll.name.data(), "ntdll", sizeof "ntdll");
+        guest.loader_modules.push_back(ntdll);
+        state_.syscall_names = engine::snapshot_guest_facts(guest).syscall_names;
+        unicorn_ = std::move(guest.unicorn);
+
+        if (pe32) {
+            ASSERT_EQ(uc_mem_map(uc_, kStubPage, 0x1000, UC_PROT_ALL), UC_ERR_OK);
+            write_bytes(uc_, kStubPage, {0xCD, 0x2E, 0xC3});
+            ASSERT_EQ(uc_hook_add(uc_, &hook_, UC_HOOK_INTR,
+                                  reinterpret_cast<void*>(engine::on_intr_callback), &state_, 1, 0),
+                      UC_ERR_OK);
+        } else {
+            ASSERT_EQ(uc_hook_add(uc_, &hook_, UC_HOOK_INSN,
+                                  reinterpret_cast<void*>(engine::on_syscall_callback), &state_, 1,
+                                  0, UC_X86_INS_SYSCALL),
+                      UC_ERR_OK);
+        }
+        state_.event_sink = [this](EventTypeId type, const EventPreamble&,
+                                   const std::span<const std::uint8_t> payload) {
+            if (type == EventTypeId::kSyscall) {
+                events_.emplace_back(payload.begin(), payload.end());
+            }
+        };
     }
 
-    std::vector<syscalls::SyscallNumberEntry> resolved_;
+    void execute_stub(const std::string_view name, const std::uint32_t expected_status)
+    {
+        SCOPED_TRACE(name);
+        const auto address = syscalls::resolve_export(uc_, ntdll_base_, name);
+        ASSERT_TRUE(address.has_value());
+        const auto previous = events_.size();
+        const bool pe32 = state_.guest_mode == engine::GuestMode::kX86;
+        ASSERT_EQ(uc_emu_start(uc_, *address, *address + (pe32 ? 12 : 10), 0, 8), UC_ERR_OK);
+        std::uint32_t status = 0;
+        ASSERT_EQ(uc_reg_read(uc_, UC_X86_REG_EAX, &status), UC_ERR_OK);
+        EXPECT_EQ(status, expected_status);
+        ASSERT_EQ(events_.size(), previous + 1);
+        const auto event = read_syscall(events_.back());
+        ASSERT_TRUE(event.has_value());
+        EXPECT_EQ(event->fields.status, expected_status);
+        const auto named = state_.syscall_names.find(event->fields.number);
+        ASSERT_NE(named, state_.syscall_names.end());
+        EXPECT_EQ(named->second, name);
+    }
+
+    void expect_stack_parameters(std::initializer_list<std::uint64_t> expected)
+    {
+        ASSERT_FALSE(events_.empty());
+        const auto event = read_syscall(events_.back());
+        ASSERT_TRUE(event.has_value());
+        EXPECT_EQ(event->fields.flags & sheller::kEventFlagRaw, 0U);
+        std::size_t cursor = 0;
+        for (int i = 0; i < 4; ++i) {
+            ASSERT_TRUE(sheller::read_param_record(event->records, cursor).has_value());
+        }
+        for (const auto value : expected) {
+            const auto param = sheller::read_param_record(event->records, cursor);
+            ASSERT_TRUE(param.has_value());
+            EXPECT_EQ(param->kind, sheller::ParamKind::kU64);
+            ASSERT_EQ(param->bytes.size(), 8U);
+            EXPECT_EQ(sheller::le::load_le64(param->bytes.data()), value);
+        }
+    }
+
+    void set_transition_args(const std::span<const std::uint32_t> args)
+    {
+        // The stub's call supplies the other return address in the ESP ABI.
+        const std::uint32_t esp = static_cast<std::uint32_t>(kWritePage + 0x800);
+        ASSERT_EQ(uc_mem_write(uc_, esp + 4, args.data(), args.size_bytes()), UC_ERR_OK);
+        ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_ESP, &esp), UC_ERR_OK);
+    }
+
+    std::uint64_t ntdll_base_{};
+    uc_hook hook_{};
+    std::vector<std::vector<std::uint8_t>> events_;
 };
 
-TEST_F(LoaderBuiltinsRegistrationTest, RealStubShapesBindAndDispatchOneCompletionEvent)
+TEST_F(LoaderBuiltinsRegistrationTest, X64StubsEmitResolvedNamesAndFinalStatus)
 {
-    load_stub_ntdll({{"NtCreateEvent", 0x48}, {"NtDuplicateObject", 0x3C}});
-    ASSERT_EQ(resolved_.size(), 2U);
+    load_stub_ntdll({{"NtCreateEvent", 0x348},
+                     {"NtDuplicateObject", 0x33C},
+                     {"NtProtectVirtualMemory", 0x350}});
+    EXPECT_EQ(state_.policy.entry_for(0x348).builtin, syscalls::BuiltinHandler::kCreateEvent);
+    EXPECT_EQ(state_.policy.entry_for(0x33C).builtin, syscalls::BuiltinHandler::kDuplicateObject);
+    const std::uint64_t slot = kWritePage + 0x500;
+    const std::uint64_t rsp = kWritePage + 0x800;
+    ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_RSP, &rsp), UC_ERR_OK);
+    ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_RCX, &slot), UC_ERR_OK);
+    execute_stub("NtCreateEvent", syscalls::kStatusSuccess);
 
-    // The policy binds the real build numbers by name (no pinned values).
-    EXPECT_EQ(state_.policy.entry_for(0x48).builtin, syscalls::BuiltinHandler::kCreateEvent);
-    EXPECT_EQ(state_.policy.entry_for(0x3C).builtin, syscalls::BuiltinHandler::kDuplicateObject);
+    ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_RCX, &kProcessPseudo64), UC_ERR_OK);
+    ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_RDX, &kThreadPseudo64), UC_ERR_OK);
+    ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_R8, &kProcessPseudo64), UC_ERR_OK);
+    ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_R9, &slot), UC_ERR_OK);
+    execute_stub("NtDuplicateObject", syscalls::kStatusSuccess);
 
-    // The report's API-name join reads the same name table the enumerator
-    // produces; each call must add exactly one record carrying that name and
-    // the final status.
-    state_.syscall_names.emplace(0x48, "NtCreateEvent");
-    state_.syscall_names.emplace(0x3C, "NtDuplicateObject");
-    std::vector<std::vector<std::uint8_t>> events;
-    state_.event_sink = [&events](EventTypeId type, const EventPreamble&,
-                                  const std::span<const std::uint8_t> payload) {
-        if (type == EventTypeId::kSyscall) {
-            events.emplace_back(payload.begin(), payload.end());
-        }
-    };
+    // The loader additions use the raw event tier. An existing typed syscall
+    // verifies the same x64 hook and name map also decode a stack parameter.
+    state_.policy.set_builtin(0x350, syscalls::BuiltinHandler::kProtectVirtualMemory);
+    const std::uint64_t base_pointer = kWritePage + 0x600;
+    const std::uint64_t size_pointer = base_pointer + 8;
+    const std::uint64_t size = 0x1000;
+    const std::uint64_t protection = 4;
+    ASSERT_EQ(uc_mem_write(uc_, base_pointer, &kWritePage, sizeof kWritePage), UC_ERR_OK);
+    ASSERT_EQ(uc_mem_write(uc_, size_pointer, &size, sizeof size), UC_ERR_OK);
+    ASSERT_EQ(uc_mem_write(uc_, rsp + 0x28, &slot, sizeof slot), UC_ERR_OK);
+    ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_RDX, &base_pointer), UC_ERR_OK);
+    ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_R8, &size_pointer), UC_ERR_OK);
+    ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_R9, &protection), UC_ERR_OK);
+    execute_stub("NtProtectVirtualMemory", syscalls::kStatusSuccess);
+    expect_stack_parameters({slot});
+}
 
-    constexpr std::uint64_t kSlot = kWritePage + 0x500;
-    // NtCreateEvent: success, one event, the decoded name survives the join.
-    syscalls::SyscallFrame create_frame{};
-    create_frame.number = 0x48;
-    create_frame.rcx = kSlot;
-    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, create_frame).status,
-              syscalls::kStatusSuccess);
-    ASSERT_EQ(events.size(), 1U);
-    {
-        const auto view = read_syscall(events.back());
-        ASSERT_TRUE(view.has_value());
-        EXPECT_EQ(view->fields.number, 0x48U);
-        EXPECT_EQ(view->fields.status, syscalls::kStatusSuccess);
-        EXPECT_NE(state_.syscall_names.at(view->fields.number).find("NtCreateEvent"),
-                  std::string::npos);
-    }
+TEST_F(LoaderBuiltinsRegistrationTest, Wow64StubsUseEspAndPreserveStackParameterRecords)
+{
+    load_stub_ntdll(
+        {{"NtDuplicateObject", 0x440}, {"NtQueryVirtualMemory", 0x441}, {"NtReadFile", 0x442}},
+        UC_MODE_32);
+    constexpr std::uint32_t kSlot = static_cast<std::uint32_t>(kWritePage + 0x100);
+    constexpr std::uint32_t kBuffer = static_cast<std::uint32_t>(kWritePage + 0x200);
+    constexpr std::uint64_t kWindow = kStubPage + 0x40;
+    const auto window_before = read_bytes(uc_, kWindow, 0x28);
 
-    // NtDuplicateObject: pseudo-handle self-duplication, one event with the
-    // final status.
-    syscalls::SyscallFrame dup_frame{};
-    dup_frame.number = 0x3C;
-    dup_frame.rcx = kProcessPseudo64;
-    dup_frame.rdx = kThreadPseudo64;
-    dup_frame.r8 = kProcessPseudo64;
-    dup_frame.r9 = kSlot + 0x40;
-    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, dup_frame).status,
-              syscalls::kStatusSuccess);
-    ASSERT_EQ(events.size(), 2U);
-    {
-        const auto view = read_syscall(events.back());
-        ASSERT_TRUE(view.has_value());
-        EXPECT_EQ(view->fields.number, 0x3CU);
-        EXPECT_EQ(view->fields.status, syscalls::kStatusSuccess);
-        EXPECT_NE(state_.syscall_names.at(view->fields.number).find("NtDuplicateObject"),
-                  std::string::npos);
-    }
+    set_transition_args(
+        std::array<std::uint32_t, 7>{0xFFFFFFFFU, 0xFFFFFFFEU, 0xFFFFFFFFU, kSlot, 1, 2, 3});
+    execute_stub("NtDuplicateObject", syscalls::kStatusSuccess);
+    EXPECT_EQ(read_bytes(uc_, kSlot, 4), (std::vector<std::uint8_t>{3, 0, 0xCD, 0x5E}));
+
+    state_.policy.set_builtin(0x441, syscalls::BuiltinHandler::kQueryVirtualMemory);
+    set_transition_args(std::array<std::uint32_t, 6>{
+        0xFFFFFFFFU, static_cast<std::uint32_t>(kWritePage), 0, kBuffer, 0x1C, kSlot});
+    execute_stub("NtQueryVirtualMemory", syscalls::kStatusSuccess);
+    EXPECT_EQ(read_bytes(uc_, kSlot, 4), (std::vector<std::uint8_t>{0x1C, 0, 0, 0}));
+    expect_stack_parameters({0x1C, kSlot});
+    EXPECT_EQ(read_bytes(uc_, kWindow, 0x28), window_before);
+
+    set_transition_args(std::array<std::uint32_t, 6>{
+        0xFFFFFFFFU, static_cast<std::uint32_t>(kWritePage), 0x0E, kBuffer, 0x18, kSlot});
+    execute_stub("NtQueryVirtualMemory", syscalls::kStatusSuccess);
+    EXPECT_EQ(read_bytes(uc_, kSlot, 8), (std::vector<std::uint8_t>{0x18, 0, 0, 0, 0, 0, 0, 0}));
+    expect_stack_parameters({0x18, kSlot});
+
+    state_.policy.set_builtin(0x442, syscalls::BuiltinHandler::kReadFile);
+    const std::vector<std::uint8_t> content{0xAB, 0xCD, 0xEF};
+    state_.files.push_back({.content = content});
+    const std::vector<std::uint8_t> dirty_window(0x28, 0xA5);
+    write_bytes(uc_, kWindow, dirty_window);
+    set_transition_args(
+        std::array<std::uint32_t, 9>{static_cast<std::uint32_t>(engine::kFileHandleBase), 0, 0, 0,
+                                     kSlot, kBuffer, 12, 0x12345678, 0x87654321});
+    execute_stub("NtReadFile", syscalls::kStatusSuccess);
+    EXPECT_EQ(read_bytes(uc_, kBuffer, content.size()), content);
+    EXPECT_EQ(read_bytes(uc_, kSlot, 4), (std::vector<std::uint8_t>{0x18, 0, 0, 0}));
+    auto expected_window = dirty_window;
+    sheller::le::store_le32(expected_window.data(), syscalls::kStatusSuccess);
+    sheller::le::store_le64(expected_window.data() + 8, content.size());
+    EXPECT_EQ(read_bytes(uc_, kWindow, 0x28), expected_window);
+    // The ninth argument was never marshalled; the old emitter recorded the
+    // page word there, and the host window keeps that historical value.
+    expect_stack_parameters({0, 3, 12, 0x12345678, 0xA5A5A5A5A5A5A5A5ULL});
 }
 
 TEST_F(LoaderBuiltinsRegistrationTest, OccupiedNumberKeepsExistingPolicy)
@@ -603,12 +791,183 @@ TEST_F(LoaderBuiltinsRegistrationTest, OtherNtNameOnTheNumberSkipsTheNewBinding)
     EXPECT_EQ(state_.policy.entry_for(0x60).kind, syscalls::EntryKind::kReject);
 }
 
+// ---- reservation gating ---------------------------------------------------
+
+TEST_F(LoaderBuiltinsTest, ReservedPageRefusalDependsOnTheLiveReservation)
+{
+    open_engine(UC_MODE_32);
+    ASSERT_EQ(uc_mem_map(uc_, kStubPage - 0x1000, 0x2000, UC_PROT_ALL), UC_ERR_OK);
+    regions_.push_back(RegionRecord{kStubPage - 0x1000, 0x2000, 0x04, 0x20000});
+    ledger_ = std::make_unique<engine::MemWriteLedger>(regions_);
+    state_.write_ledger = ledger_.get();
+    // Table reattachment may set loader_route with ordinary memory here; only
+    // the page-live marker reserves the address.
+    state_.loader_route = true;
+    auto frame = frame_for(0x1234, syscalls::BuiltinHandler::kDuplicateObject);
+    frame.rcx = kProcessPseudo32;
+    frame.rdx = kProcessPseudo32;
+    frame.r8 = kProcessPseudo32;
+    for (const auto target : {kStubPage + 0x800, kStubPage - 2}) {
+        frame.r9 = target;
+        state_.wow64_stub_seeded = false;
+        EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, frame).status,
+                  syscalls::kStatusSuccess);
+
+        const std::vector<std::uint8_t> before(4, 0xAB);
+        write_bytes(uc_, target, before);
+        state_.wow64_stub_seeded = true;
+        EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, frame).status,
+                  syscalls::kStatusAccessViolation);
+        EXPECT_EQ(read_bytes(uc_, target, before.size()), before);
+    }
+    // The 32-bit loader route maps the page without the capture seed: its
+    // marker reserves it for this answer.
+    state_.wow64_stub_seeded = false;
+    state_.wow64_stub_page_live = true;
+    frame.r9 = kStubPage + 0x800;
+    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, frame).status,
+              syscalls::kStatusAccessViolation);
+}
+
+// ---- x86 int-2E marshalling ----------------------------------------------
+
+TEST_F(LoaderBuiltinsTest, Int2eDispatchNeverWidensIntoGuestMemory)
+{
+    open_engine(UC_MODE_32);
+    ASSERT_EQ(uc_mem_map(uc_, kStubPage, 0x1000, UC_PROT_ALL), UC_ERR_OK);
+    constexpr std::uint64_t kWindow = kStubPage + 0x40;
+    auto window_before = read_bytes(uc_, kWindow, 0x20);
+
+    // The argument block the int-2E convention points edx at: four real
+    // arguments plus four nonzero stack-class arguments the old code widened
+    // into the stub page before dispatch.
+    constexpr std::uint64_t kArgs = kWritePage + 0x800;
+    constexpr std::uint64_t kSlot = kWritePage + 0x100;
+    const std::array<std::uint32_t, 8> args{
+        0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU, static_cast<std::uint32_t>(kSlot),
+        0x11111111U, 0x22222222U, 0x33333333U, 0x44444444U};
+    ASSERT_EQ(uc_mem_write(uc_, kArgs, args.data(), sizeof args), UC_ERR_OK);
+    state_.policy.set_builtin(0x3C, syscalls::BuiltinHandler::kDuplicateObject);
+    std::vector<std::vector<std::uint8_t>> events;
+    state_.event_sink = [&events](EventTypeId type, const EventPreamble&,
+                                  const std::span<const std::uint8_t> payload) {
+        if (type == EventTypeId::kSyscall) {
+            events.emplace_back(payload.begin(), payload.end());
+        }
+    };
+    const auto invoke = [&] {
+        std::uint32_t eax = 0x3C;
+        std::uint32_t edx = static_cast<std::uint32_t>(kArgs);
+        std::uint32_t eip = static_cast<std::uint32_t>(kWritePage + 0x900);
+        std::uint32_t esp = static_cast<std::uint32_t>(kWritePage + 0xA00);
+        EXPECT_EQ(uc_reg_write(uc_, UC_X86_REG_EAX, &eax), UC_ERR_OK);
+        EXPECT_EQ(uc_reg_write(uc_, UC_X86_REG_EDX, &edx), UC_ERR_OK);
+        EXPECT_EQ(uc_reg_write(uc_, UC_X86_REG_EIP, &eip), UC_ERR_OK);
+        EXPECT_EQ(uc_reg_write(uc_, UC_X86_REG_ESP, &esp), UC_ERR_OK);
+        engine::on_intr_callback(uc_, 0x2E, &state_);
+        std::uint32_t status = 0;
+        EXPECT_EQ(uc_reg_read(uc_, UC_X86_REG_EAX, &status), UC_ERR_OK);
+        return status;
+    };
+
+    // Dirty the page's ninth slot first: the old marshaller wrote only four
+    // slots, so the old emitter recorded this page word. The host window seeds
+    // it, keeping the completion record identical.
+    const std::uint64_t dirty_ninth = 0xA5A5A5A5A5A5A5A5ULL;
+    ASSERT_EQ(uc_mem_write(uc_, kWindow + 4 * 8, &dirty_ninth, sizeof dirty_ninth), UC_ERR_OK);
+    window_before = read_bytes(uc_, kWindow, 0x20 + 8);
+    EXPECT_EQ(invoke(), syscalls::kStatusSuccess);
+    std::uint32_t written = 0;
+    ASSERT_EQ(uc_mem_read(uc_, kSlot, &written, sizeof written), UC_ERR_OK);
+    EXPECT_EQ(written, static_cast<std::uint32_t>(kProcessCopyHandle));
+    ASSERT_EQ(events.size(), 1U);
+    EXPECT_EQ(read_syscall(events.back())->fields.status, syscalls::kStatusSuccess);
+    // The widening window is untouched: the args ride the frame, not guest
+    // memory.
+    EXPECT_EQ(read_bytes(uc_, kWindow, 0x28), window_before);
+
+    // Ninth argument: map the number to a ten-parameter name so the decoded
+    // tier emits it. The old emitter read the page's ninth slot (the
+    // marshaller never wrote it); the host window seeds that word, so the
+    // record keeps the historical value. The page itself stays untouched.
+    state_.syscall_names[0x3C] = "NtMapViewOfSection";
+    state_.policy.set_builtin(0x3C, syscalls::BuiltinHandler::kMapViewOfSection);
+    (void)invoke();
+    ASSERT_EQ(events.size(), 2U);
+    {
+        std::array<std::uint8_t, 8> dirty{};
+        for (int byte = 0; byte < 8; ++byte) {
+            dirty[static_cast<std::size_t>(byte)] =
+                static_cast<std::uint8_t>(dirty_ninth >> (8 * byte));
+        }
+        const auto& payload = events.back();
+        EXPECT_NE(std::search(payload.begin(), payload.end(), dirty.begin(), dirty.end()),
+                  payload.end());
+    }
+    state_.syscall_names.erase(0x3C);
+    state_.policy.set_builtin(0x3C, syscalls::BuiltinHandler::kDuplicateObject);
+
+    // Refusal through the same path: an out-span inside the reserved stub
+    // page answers ACCESS_VIOLATION and leaves every byte of the window (the
+    // refused span) as it was.
+    state_.wow64_stub_seeded = true;
+    const std::uint32_t window_slot = static_cast<std::uint32_t>(kWindow + 0x10);
+    ASSERT_EQ(uc_mem_write(uc_, kArgs + 12, &window_slot, sizeof window_slot), UC_ERR_OK);
+    EXPECT_EQ(invoke(), syscalls::kStatusAccessViolation);
+    ASSERT_EQ(events.size(), 3U);
+    EXPECT_EQ(read_syscall(events.back())->fields.status, syscalls::kStatusAccessViolation);
+    EXPECT_EQ(read_bytes(uc_, kWindow, 0x28), window_before);
+}
+
+// ---- registration: refusal statuses, overrides, undecodable stubs ---------
+
+TEST_F(LoaderBuiltinsRegistrationTest, RefusalAndOverrideEmitTheFinalStatus)
+{
+    load_stub_ntdll({{"NtCreateEvent", 0x48}, {"NtDuplicateObject", 0x3C}});
+    std::vector<std::vector<std::uint8_t>> events;
+    state_.event_sink = [&events](EventTypeId type, const EventPreamble&,
+                                  const std::span<const std::uint8_t> payload) {
+        if (type == EventTypeId::kSyscall) {
+            events.emplace_back(payload.begin(), payload.end());
+        }
+    };
+    syscalls::SyscallFrame frame{};
+    frame.number = 0x3C;
+    frame.rcx = kProcessPseudo64;
+    frame.rdx = 0x40; // an unknown source handle
+    frame.r8 = kProcessPseudo64;
+    frame.r9 = kWritePage + 0x600;
+    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, frame).status,
+              syscalls::kStatusInvalidHandle);
+    ASSERT_EQ(events.size(), 1U);
+    EXPECT_EQ(read_syscall(events.back())->fields.number, 0x3CU);
+    EXPECT_EQ(read_syscall(events.back())->fields.status, syscalls::kStatusInvalidHandle);
+    EXPECT_EQ(state_.syscall_names.at(0x3C), "NtDuplicateObject");
+
+    // An explicit reject override applied after the deferred commit wins.
+    state_.policy.set_entry(0x3C,
+                            syscalls::PolicyEntry{.kind = syscalls::EntryKind::kReject,
+                                                  .reject_status = syscalls::kStatusAccessDenied,
+                                                  .builtin = syscalls::BuiltinHandler::kNone});
+    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, frame).status,
+              syscalls::kStatusAccessDenied);
+    ASSERT_EQ(events.size(), 2U);
+    EXPECT_EQ(read_syscall(events.back())->fields.status, syscalls::kStatusAccessDenied);
+}
+
 TEST_F(LoaderBuiltinsRegistrationTest, UndecodableStubLeavesTheNumberUnbound)
 {
-    // The enumerator skips a stub whose bytes are not the canonical prefix,
-    // so the resolved list simply lacks the name.
-    const std::vector<syscalls::SyscallNumberEntry> resolved{
-        number_entry("NtDuplicateObject", 0x3C)};
+    open_engine(UC_MODE_64);
+    ASSERT_EQ(uc_mem_map(uc_, kStubNtdllBase, kStubNtdllSize, UC_PROT_ALL), UC_ERR_OK);
+    const auto image = build_stub_ntdll({{"NtCreateEvent", 0x48}, {"NtDuplicateObject", 0x3C}});
+    ASSERT_EQ(uc_mem_write(uc_, kStubNtdllBase, image.data(), image.size()), UC_ERR_OK);
+    // Break the first export's canonical stub prefix: the enumerator skips it.
+    const std::array<std::uint8_t, 8> garbage{0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90};
+    ASSERT_EQ(uc_mem_write(uc_, kStubNtdllBase + 0x3000, garbage.data(), garbage.size()),
+              UC_ERR_OK);
+    const auto resolved = syscalls::enumerate_ntdll_syscalls(uc_, kStubNtdllBase);
+    ASSERT_EQ(resolved.size(), 1U);
+    EXPECT_STREQ(resolved.front().name.data(), "NtDuplicateObject");
     engine::commit_deferred_name_builtins(state_.policy, resolved);
     EXPECT_TRUE(state_.policy.contains(0x3C));
     EXPECT_FALSE(state_.policy.contains(0x48));

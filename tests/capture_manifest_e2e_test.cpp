@@ -351,10 +351,12 @@ class CaptureManifestE2E : public testing::Test {
   protected:
     void SetUp() override
     {
-        dir_ = fs::temp_directory_path() /
-               ("sheller_capture_manifest_e2e_" + std::to_string(::GetCurrentProcessId()) + "_" +
-                std::to_string(++counter_));
-        ASSERT_TRUE(fs::create_directories(dir_));
+        const auto candidate =
+            fs::temp_directory_path() /
+            ("sheller_capture_manifest_e2e_" + std::to_string(::GetCurrentProcessId()) + "_" +
+             std::to_string(++counter_));
+        ASSERT_TRUE(fs::create_directory(candidate));
+        dir_ = candidate;
         original_path_ = dir_ / "manifest_sample.exe";
         snap_path_ = dir_ / "manifest_sample.snap";
 
@@ -372,8 +374,10 @@ class CaptureManifestE2E : public testing::Test {
 
     void TearDown() override
     {
-        std::error_code ec;
-        fs::remove_all(dir_, ec);
+        if (!dir_.empty()) {
+            std::error_code ec;
+            fs::remove_all(dir_, ec);
+        }
     }
 
     static inline int counter_{};
@@ -410,6 +414,74 @@ TEST_F(CaptureManifestE2E, UnelevatedSpawnOfTheOriginalAnswers740)
     }
     EXPECT_EQ(created, FALSE);
     EXPECT_EQ(GetLastError(), ERROR_ELEVATION_REQUIRED);
+}
+
+TEST_F(CaptureManifestE2E, OutputCannotBeTheInputFile)
+{
+    // The writer truncates its target: an output path naming the sample -
+    // directly or through a hard link - must be refused before the spawn,
+    // leaving the original bytes untouched.
+    const auto original_bytes = read_bytes(original_path_);
+    capture::Options direct{.sample_path = original_path_, .output_path = original_path_};
+    const auto refused = capture::detail::run_impl(direct);
+    EXPECT_EQ(refused.status, capture::Status::kWriteFailed) << refused.detail;
+    EXPECT_EQ(read_bytes(original_path_), original_bytes);
+
+    const auto alias_path = dir_ / "sample_alias.exe";
+    ASSERT_TRUE(CreateHardLinkW(alias_path.c_str(), original_path_.c_str(), nullptr) != 0);
+    capture::Options aliased{.sample_path = original_path_, .output_path = alias_path};
+    const auto alias_refused = capture::detail::run_impl(aliased);
+    EXPECT_EQ(alias_refused.status, capture::Status::kWriteFailed) << alias_refused.detail;
+    EXPECT_EQ(read_bytes(original_path_), original_bytes);
+    EXPECT_EQ(read_bytes(alias_path), original_bytes);
+    // Replace the destination after preflight but before the verified open.
+    const auto redirected =
+        capture::detail::run_impl({.sample_path = original_path_, .output_path = snap_path_}, [&] {
+            ASSERT_TRUE(CreateHardLinkW(snap_path_.c_str(), original_path_.c_str(), nullptr));
+        });
+    EXPECT_EQ(redirected.status, capture::Status::kWriteFailed) << redirected.detail;
+    // The input is pinned with FILE_SHARE_READ only, so the alias cannot even be
+    // opened for writing (sharing violation) - the identity comparison is the
+    // fallback when a destination could be opened. Either refusal is correct;
+    // the bytes staying intact is the property that matters.
+    const bool refused_by_identity =
+        redirected.detail.find("output path is the input sample file") != std::string::npos;
+    const bool refused_by_sharing =
+        redirected.detail.find("cannot open or identify output") != std::string::npos;
+    EXPECT_TRUE(refused_by_identity || refused_by_sharing) << redirected.detail;
+    EXPECT_EQ(read_bytes(original_path_), original_bytes);
+    EXPECT_EQ(read_bytes(snap_path_), original_bytes);
+}
+
+TEST_F(CaptureManifestE2E, InvalidManifestFailsBeforeStagingOrSpawn)
+{
+    auto malformed = original_bytes_;
+    const auto xml = std::search(malformed.begin(), malformed.end(), std::begin(kManifestXml),
+                                 std::end(kManifestXml) - 1);
+    ASSERT_NE(xml, malformed.end());
+    *xml = '!';
+    write_bytes(original_path_, malformed);
+
+    const auto staged_paths = [] {
+        std::vector<fs::path> paths;
+        for (const auto& entry : fs::directory_iterator(fs::temp_directory_path())) {
+            if (entry.path().filename().wstring().starts_with(L"sheller_stage_")) {
+                paths.push_back(entry.path());
+            }
+        }
+        std::sort(paths.begin(), paths.end());
+        return paths;
+    };
+    const auto before = staged_paths();
+    int spawn_attempts = 0;
+    const auto result = capture::detail::run_impl(
+        {.sample_path = original_path_, .output_path = snap_path_}, [&] { ++spawn_attempts; });
+    EXPECT_EQ(result.status, capture::Status::kCaptureFailed) << result.detail;
+    EXPECT_EQ(result.detail.find("manifest-invalid-xml"), 0U) << result.detail;
+    EXPECT_EQ(spawn_attempts, 0);
+    EXPECT_EQ(staged_paths(), before);
+    EXPECT_FALSE(fs::exists(snap_path_));
+    EXPECT_EQ(read_bytes(original_path_), malformed);
 }
 
 TEST_F(CaptureManifestE2E, CaptureStagesAndNeutralizesThenReplays)
