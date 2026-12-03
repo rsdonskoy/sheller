@@ -299,7 +299,19 @@ isolation:
   loader finish and the main thread spin at the entry. The photographer reads
   registers, TEB and every committed region, then the process is terminated.
   `--shellcode` blobs ride the same route inside a generated minimal wrapper
-  PE (one RX section, entry at its start).
+  PE (one RX section, entry at its start). A standard EXE whose embedded
+  `RT_MANIFEST` (numeric ID `1`, one language entry) declares
+  `requestedExecutionLevel level="requireAdministrator"` would otherwise fail
+  the spawn with `ERROR_ELEVATION_REQUIRED` (740) on an unelevated host; the
+  capture rewrites that attribute to `asInvoker` in memory - the value and its
+  closing quote are replaced, the 11-byte difference is padded with spaces so
+  the file length and every byte outside the span are preserved - publishes
+  the complete copy under the original file name in a private
+  `%TEMP%\sheller_stage_<random>\` directory, and spawns that copy. The
+  original file's bytes never change. Manifests without the numeric ID 1 or
+  without that level pass through untouched; unsupported encodings, malformed
+  XML, multiple language entries and staging failures end the capture with a
+  named `manifest-*` reason instead of spawning.
 * **`run`, `unpack` and `analyze` execute the guest only inside the unicorn
   user-mode emulator** (see the emulator paragraph above). Guest syscalls are
   answered by the engine's policy table (default deny); the guest has no
@@ -311,11 +323,14 @@ isolation:
 Two honest caveats. The capture process still maps the sample's image and runs
 the Windows loader across it, so security software on the host may flag or
 quarantine the sample file - a suspended process is not a containment
-boundary. And sheller is a user-mode analysis tool, not a hardened sandbox
-product: the isolation above is the designed, tested behavior, not an escape
-guarantee. If the sample is hostile enough that you would rather not bet on
-either, run sheller inside a virtual machine - the snapshot, report and dumps
-all stay inside it.
+boundary. A neutralized manifest copy also runs from the staging directory, so
+the application directory (and therefore DLL search) moves with it, and any
+Authenticode signature the original carried no longer covers the copy - the
+engine does not verify signatures, but the host or EDR might. And sheller is a
+user-mode analysis tool, not a hardened sandbox product: the isolation above is
+the designed, tested behavior, not an escape guarantee. If the sample is
+hostile enough that you would rather not bet on either, run sheller inside a
+virtual machine - the snapshot, report and dumps all stay inside it.
 
 ## Build
 

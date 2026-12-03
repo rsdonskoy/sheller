@@ -10,6 +10,7 @@
 
 #include "capture_detail.h"
 #include "dll_admission.h"
+#include "manifest.h"
 #include "pe_headers.h"
 #include "wrapper.h"
 #include <memory>
@@ -32,6 +33,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -800,6 +802,40 @@ class TempFileGuard {
     std::filesystem::path path_;
 };
 
+// RAII guard for the neutralized-manifest staging directory: the spawned
+// process maps the copy until the capture is done, so removal waits and
+// retries the way TempFileGuard does. The run paths clean up explicitly (to
+// record a cleanup failure in the result) and then disarm; every early return
+// still removes the directory here.
+class StagedCopyGuard {
+  public:
+    explicit StagedCopyGuard(std::filesystem::path directory) : directory_(std::move(directory))
+    {
+    }
+    ~StagedCopyGuard()
+    {
+        static_cast<void>(cleanup());
+    }
+    // Removes now (the spawned process must be gone first). Returns the host
+    // error text on failure, nullopt on success.
+    std::optional<std::string> cleanup()
+    {
+        if (directory_.empty()) {
+            return std::nullopt;
+        }
+        auto cleanup_error = remove_staged_copy(directory_);
+        if (!cleanup_error.has_value()) {
+            directory_.clear();
+        }
+        return cleanup_error;
+    }
+    StagedCopyGuard(const StagedCopyGuard&) = delete;
+    StagedCopyGuard& operator=(const StagedCopyGuard&) = delete;
+
+  private:
+    std::filesystem::path directory_;
+};
+
 // Input normalization: a bare shellcode blob -
 // auto-detected by the missing MZ, or forced by the flag - is wrapped into
 // a minimal PE and the capture proceeds against that temp file. A DLL
@@ -816,6 +852,11 @@ struct EffectiveCapture {
     // DLL-input route (empty for EXE/blob inputs):
     std::optional<snapshot::PendingModule> pending{}; // sample bytes + arrival name
     std::optional<Result> admission_failure{};        // named pre-spawn rejection
+    // Manifest-neutralization route (standard EXE only): the staged copy's
+    // lifetime guard and the original-input fact the result detail carries.
+    std::optional<Result> manifest_failure{}; // named pre-spawn rejection
+    std::unique_ptr<StagedCopyGuard> staged{};
+    std::string manifest_note{};
 };
 
 // DLL-input route. Returns true when the route took over (either the
@@ -885,7 +926,35 @@ EffectiveCapture normalize_input(const Options& options)
             if (normalize_dll_input(options, bytes, effective)) {
                 return effective; // DLL route handled (pending armed or named failure)
             }
-            effective.options = options; // standard PE input: pass through
+            // Standard EXE: neutralize a requireAdministrator manifest before
+            // the spawn. The original path passes through unchanged when no
+            // target manifest exists; a target one is rewritten into a staged
+            // copy and only that copy is launched.
+            const auto neutralized = neutralize_require_administrator(bytes);
+            if (!neutralized.has_value()) {
+                effective.manifest_failure =
+                    fail(Status::kCaptureFailed,
+                         std::format("{}: {}", manifest_error_message(neutralized.error()),
+                                     options.sample_path.string()));
+                return effective;
+            }
+            if (!neutralized->has_value()) {
+                effective.options = options;
+                return effective;
+            }
+            const auto staged = stage_sample_copy((*neutralized)->bytes, options.sample_path);
+            if (!staged.has_value()) {
+                effective.manifest_failure =
+                    fail(Status::kCaptureFailed,
+                         std::format("manifest-stage-failed: {}", staged.error()));
+                return effective;
+            }
+            effective.options = options;
+            effective.options.sample_path = staged->file;
+            effective.staged = std::make_unique<StagedCopyGuard>(staged->directory);
+            effective.manifest_note =
+                std::format("manifest-neutralized from {} to {}", options.sample_path.string(),
+                            staged->file.string());
             return effective;
         }
     }
@@ -947,6 +1016,51 @@ std::expected<SpawnedSample, Result> start_capture(const Options& options,
     return sample;
 }
 
+namespace {
+
+// The writer sequence both entries share: photograph the suspended sample
+// into the container (pending module and clock block included).
+Result capture_into_stream(SpawnedSample& sample, const EffectiveCapture& effective,
+                           std::ostream& out)
+{
+    snapshot::Writer writer{out};
+    const auto captured =
+        capture_state(sample, writer, effective.pending ? &*effective.pending : nullptr);
+    if (!captured) {
+        return captured.error();
+    }
+    if (const auto finalized = writer.finalize_region_count(); !finalized) {
+        return fail(Status::kWriteFailed, std::string(snapshot::error_message(finalized.error())));
+    }
+    if (effective.pending) {
+        if (const auto written = writer.write_pending(*effective.pending); !written) {
+            return fail(Status::kWriteFailed,
+                        std::string(snapshot::error_message(written.error())));
+        }
+    }
+    if (const auto written = writer.write_clock(snapshot::default_clock_policy()); !written) {
+        return fail(Status::kWriteFailed, std::string(snapshot::error_message(written.error())));
+    }
+    return {Status::kOk, *captured};
+}
+
+// The staged manifest copy's lifecycle facts: cleanup runs after the spawned
+// process is gone, and its failure (path + host error) joins the detail.
+void finish_staged_copy(EffectiveCapture& effective, Result& result)
+{
+    if (!effective.staged) {
+        return;
+    }
+    if (const auto cleanup = effective.staged->cleanup(); cleanup.has_value()) {
+        result.detail += "; staged copy cleanup failed: " + *cleanup;
+    }
+    if (!effective.manifest_note.empty()) {
+        result.detail = effective.manifest_note + "; " + result.detail;
+    }
+}
+
+} // namespace
+
 namespace detail {
 
 // The snapshot-production entry, under its internal name: the public
@@ -963,41 +1077,41 @@ Result run_impl(const Options& options)
     if (effective.admission_failure) {
         return *effective.admission_failure; // named pre-spawn rejection
     }
-    auto sample =
-        start_capture(effective.options, effective.pending ? effective.wrapper->path().parent_path()
-                                                           : std::filesystem::path{});
-    if (!sample) {
-        return sample.error();
+    if (effective.manifest_failure) {
+        return *effective.manifest_failure; // named pre-spawn rejection
     }
 
-    std::ofstream out(options.output_path, std::ios::binary | std::ios::trunc);
-    if (!out) {
-        return fail(Status::kWriteFailed,
-                    std::format("cannot open output: {}", options.output_path.string()));
-    }
-    snapshot::Writer writer{out};
-    const auto captured =
-        capture_state(*sample, writer, effective.pending ? &*effective.pending : nullptr);
-    if (!captured) {
-        return captured.error();
-    }
-    if (const auto finalized = writer.finalize_region_count(); !finalized) {
-        return fail(Status::kWriteFailed, std::string(snapshot::error_message(finalized.error())));
-    }
-    if (effective.pending) {
-        if (const auto written = writer.write_pending(*effective.pending); !written) {
-            return fail(Status::kWriteFailed,
-                        std::string(snapshot::error_message(written.error())));
+    Result result;
+    {
+        // The sample lives in this scope: destroying it terminates the spawned
+        // process, which releases the staged copy's image mapping before the
+        // cleanup below (or the guard) removes the directory.
+        auto sample = start_capture(effective.options, effective.pending
+                                                           ? effective.wrapper->path().parent_path()
+                                                           : std::filesystem::path{});
+        if (!sample) {
+            result = sample.error();
+        } else {
+            std::ofstream out(options.output_path, std::ios::binary | std::ios::trunc);
+            if (!out) {
+                result = fail(Status::kWriteFailed,
+                              std::format("cannot open output: {}", options.output_path.string()));
+            } else {
+                result = capture_into_stream(*sample, effective, out);
+                if (result.status == Status::kOk) {
+                    out.flush();
+                    if (!out) {
+                        result = fail(Status::kWriteFailed, "cannot flush the snapshot file");
+                    }
+                }
+            }
         }
     }
-    if (const auto written = writer.write_clock(snapshot::default_clock_policy()); !written) {
-        return fail(Status::kWriteFailed, std::string(snapshot::error_message(written.error())));
+    finish_staged_copy(effective, result);
+    if (result.status == Status::kOk) {
+        result.detail += std::format(", -> {}", options.output_path.string());
     }
-    out.flush();
-    if (!out) {
-        return fail(Status::kWriteFailed, "cannot flush the snapshot file");
-    }
-    return {Status::kOk, std::format("{}, -> {}", *captured, options.output_path.string())};
+    return result;
 }
 
 } // namespace detail
@@ -1012,35 +1126,28 @@ Result run_to_buffer(const Options& options, std::vector<std::uint8_t>& snapshot
     if (effective.admission_failure) {
         return *effective.admission_failure; // named pre-spawn rejection
     }
-    auto sample =
-        start_capture(effective.options, effective.pending ? effective.wrapper->path().parent_path()
-                                                           : std::filesystem::path{});
-    if (!sample) {
-        return sample.error();
+    if (effective.manifest_failure) {
+        return *effective.manifest_failure; // named pre-spawn rejection
     }
 
+    Result result;
     std::ostringstream out(std::ios::binary);
-    snapshot::Writer writer{out};
-    const auto captured =
-        capture_state(*sample, writer, effective.pending ? &*effective.pending : nullptr);
-    if (!captured) {
-        return captured.error();
-    }
-    if (const auto finalized = writer.finalize_region_count(); !finalized) {
-        return fail(Status::kWriteFailed, std::string(snapshot::error_message(finalized.error())));
-    }
-    if (effective.pending) {
-        if (const auto written = writer.write_pending(*effective.pending); !written) {
-            return fail(Status::kWriteFailed,
-                        std::string(snapshot::error_message(written.error())));
+    {
+        auto sample = start_capture(effective.options, effective.pending
+                                                           ? effective.wrapper->path().parent_path()
+                                                           : std::filesystem::path{});
+        if (!sample) {
+            result = sample.error();
+        } else {
+            result = capture_into_stream(*sample, effective, out);
         }
     }
-    if (const auto written = writer.write_clock(snapshot::default_clock_policy()); !written) {
-        return fail(Status::kWriteFailed, std::string(snapshot::error_message(written.error())));
+    finish_staged_copy(effective, result);
+    if (result.status == Status::kOk) {
+        const std::string bytes = out.str();
+        snapshot.assign(bytes.begin(), bytes.end());
     }
-    const std::string bytes = out.str();
-    snapshot.assign(bytes.begin(), bytes.end());
-    return {Status::kOk, std::format("{}", *captured)};
+    return result;
 }
 
 } // namespace sheller::capture

@@ -522,6 +522,17 @@ sheller_apply_common(syscall_loader_builtins_test)
 
 add_test(NAME syscall_loader_builtins COMMAND syscall_loader_builtins_test)
 
+# Manifest neutralization: the RT_MANIFEST resource walk (declared vs actual
+# file bounds), the named failure classes, the equal-length level rewrite, and
+# the staging writer. Portable: the walker carries no Win32 headers.
+add_executable(manifest_test manifest_test.cpp)
+target_include_directories(manifest_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/capture")
+target_link_libraries(manifest_test PRIVATE GTest::gtest_main sheller_capture)
+sheller_apply_common(manifest_test)
+
+add_test(NAME manifest_neutralize COMMAND manifest_test)
+
 # KnownDLL section views: the world-sourced backfill
 # contract - byte-pinned against an independent expectation over a
 # hand-built guest (fixture resident module + region map); no host
@@ -1471,6 +1482,23 @@ if(WIN32)
   sheller_apply_common(capture_x86_service_stub_e2e_test)
   add_dependencies(capture_x86_service_stub_e2e_test byhash_blob)
   add_test(NAME capture_x86_service_stub_e2e COMMAND capture_x86_service_stub_e2e_test)
+
+  # Manifest-neutralized capture e2e: an unelevated PE32 fixture whose ID-1
+  # manifest demands requireAdministrator. CreateProcessW on the original
+  # answers 740; the capture rewrites the level into a staged equal-length
+  # copy, photographs that copy, keeps the original bytes, and replays to the
+  # fixture's exit code.
+  add_executable(capture_manifest_e2e_test capture_manifest_e2e_test.cpp)
+  target_include_directories(capture_manifest_e2e_test PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/capture")
+  target_compile_definitions(capture_manifest_e2e_test PRIVATE
+    SHELLER_QIP_X86_BIN="${CMAKE_CURRENT_BINARY_DIR}/qip_stub_x86.bin")
+  target_link_libraries(capture_manifest_e2e_test
+    PRIVATE GTest::gtest_main sheller_engine sheller_capture)
+  sheller_apply_common(capture_manifest_e2e_test)
+  add_dependencies(capture_manifest_e2e_test byhash_blob)
+  add_test(NAME capture_manifest_e2e COMMAND capture_manifest_e2e_test)
 
   # multi-thread scheduler e2e: create + cross-thread handoff +
   # blocking wait + exit, all via raw synthetic syscalls.

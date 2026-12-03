@@ -1,7 +1,7 @@
 # tests/
 
 GoogleTest suites plus the synthetic samples, thunks, blobs and golden
-baselines they drive: 93 ctest tests register on a Windows host, 74 on a Linux
+baselines they drive: 95 ctest tests register on a Windows host, 75 on a Linux
 host (both measured on the current tree; the admission differential target
 registers on both). Portable units run on every platform
 and CI job; Windows-only ones need a real capture host (real loader, real
@@ -12,14 +12,14 @@ verification gates" below.
 Two of them are the shared-library faces: `shared_api` (direct calls
 through the shared interface library) and `export_surface` (its symbol face
 reconciled against a checked-in list). Two numbers are worth keeping apart when a count is quoted. Locally the whole
-registered set runs (`ctest --preset windows-release` -> 93, Linux -> 74); CI
+registered set runs (`ctest --preset windows-release` -> 95, Linux -> 75); CI
 excludes the corpus-heavy live-capture entries, so its suite is smaller - with
 `-E "event_baseline|exception_e2e|behavior_e2e|loader_byhash_x86_e2e|capture_x86_e2e"`
-Windows runs 88 (measured on the 93-test set) and Linux runs 73 (only
+Windows runs 90 (measured on the 95-test set) and Linux runs 74 (only
 `event_baseline` of those five registers there, so the exclusion removes one).
 Registration is configuration-independent (every `add_test` is unconditional; the
 `$<CONFIG:Debug>` uses are compile flags only), so Windows Debug registers the same
-93, and the new portable target was not re-run in the Debug configuration. The
+95, and the new portable targets were not re-run in the Debug configuration. The
 Debug `event_baseline` digest golden is stale at HEAD (a clean
 `b5e3828` worktree reproduces the same drifted digests while the Debug product
 reports stay byte-identical to the Release baseline); it is recorded, not
@@ -90,6 +90,7 @@ for reading these files: the six product names (`analyze` x2, `unpack_sample`,
 | `native_gate_test` | `native_gate` | loop-native gate: Zydis closed-CFG classification over fixture bytes (accept/reject classes, self-write, exit targets, malformed-stream soundness) + verdict-slot ABI |
 | `syscall_number_map_test` | `syscall_number_map` | ntdll export enumeration + stub-immediate decode; semantic policy dispatch (the synthetic ntdll image builder lives in `fake_ntdll.hpp`, shared with `run_facts`) |
 | `syscall_loader_builtins_test` | `syscall_loader_builtins` | NtCreateEvent/NtDuplicateObject builtins: per-width event-handle write-back with adjacent sentinels, the pseudo-handle duplication against the write ledger (process/thread copy handles, x64-only-low-32 and issued section/file handles refused with `STATUS_INVALID_HANDLE`, unregistered/read-only/guard/cross-page/reserved-transition spans refused with `STATUS_ACCESS_VIOLATION` and zero write-back, unicorn-stripped-write success, cross-page success), unregistered-number default deny and existing builtins unchanged, and the deferred name-parsed registration over a real stub-shape ntdll (bind, occupied-number preservation, shared-number and undecodable skips, one completion event per call with the API name join) |
+| `manifest_test` | `manifest_neutralize` | the portable manifest neutralizer: RT_MANIFEST tree walk (type 24 -> numeric ID 1 -> single language entry) with declared-vs-actual bounds (invalid directory, truncated, out of bounds, zero length, unsupported encoding, malformed XML, multiple entries), equal-length `requireAdministrator -> asInvoker` rewrite (quote style and `=` whitespace preserved, 11-byte fill, idempotent, XML re-parsed), pass-through cells (no directory/type/ID, absent or different level, comment text), named-section location, and the staging writer (published under the original name, no residue, cleanup, creation/publish failures) |
 | `known_dll_view_test` | `known_dll_view` | the section-view content contract over a hand-built guest (fixture resident module + region map, every view byte pinned against an independently recomputed expectation: resident copy + this-base relocation delta + bitness-aware hygiene + the foreign-thunk compat patch): the full transform set observable in one view (checksum/security zeroed, the adjacent words the old wrong-offset hygiene cleared surviving, the reloc self-pointer shifted, the unbound thunk repointed at the tail stub, the bound-shape export untouched, tail-page bytes riding), the same section handle mapped at two bases with each view carrying its own delta (KnownDll path and file-bound `NtCreateSection` path alike), a 48-63 character folded name opening through its module-index identity, a sparse resident module serving its gap pages as the world's own zeros, hostile headers (truncated optional header / out-of-bounds section table) rejected before the parser's unbounded reads with the zero-filled view and the run intact, and the PE32 hygiene clearing the Security entry at the PE32 data-directory base - portable by design, the fixture matches no host system image so byte equality is the no-host-read proof on every platform |
 | `write_ledger_test` | `write_ledger` | page-dirty write ledger (`on_write`, runtime `add_region`) + original-bytes dump export and manifest |
 | `run_facts_test` | `run_facts` | the read-only run-facts layer the run-state assembly consumes: the PEB-derived current directory on the happy path (Windows-only, because the captured separator is a backslash; it also exercises the appended-separator branch) plus its degradation cells (no PEB, null ProcessParameters, odd UNICODE_STRING length, unreadable path buffer, non-absolute path, not a directory - each keeps the guest's own base), the sample module's region-map record on a hit (known/index/SizeOfImage) and its no-match cell, the syscall number <-> name tables over the shared fake ntdll (both directions built together, a non-Nt export in neither), and the assembly-stage failure's raw `uc_err` on a crafted v1 container whose entry address is unmapped - pinned to `UC_ERR_WRITE_UNMAPPED` with every statistic still zero (the entry-byte restore is the first write, so it fails before any state or hook exists; the assertion was proven red against the old zero placeholder) |
@@ -391,6 +392,7 @@ the debug/release comparison is ringed in `#if defined(_WIN32)` because
 | `seh_x86_smoke_test` | `seh_x86_smoke` | x86 raw FS:[0] SEH registration, AV, handler continues execution |
 | `capture_x86_e2e_test` | `capture_x86` | x86 snapshot route: capture a real WOW64 process, rebuild and run in 32-bit mode |
 | `capture_x86_service_stub_e2e_test` | `capture_x86_service_stub_e2e` | x86 capture route over the wow64 transition seed: the blob resolves NtQueryInformationProcess and NtTerminateProcess from the captured world's real SysWOW64 ntdll (PEB32/Ldr walk + export parse) and calls them through the REAL wow64 stubs - both dispatch shapes land on the seeded int-2E stub page; a converged run terminates with the encoded exit code and the query's syscall count is stable across double runs (without the seed the blob dies on the wow64 gate page) |
+| `capture_manifest_e2e_test` | `capture_manifest_e2e` | manifest-neutralized capture over an unelevated host: the PE32 fixture's ID-1 `requireAdministrator` manifest answers 740 to a direct `CreateProcessW` (the pre-change control) while the capture stages an equal-length patched copy, records the original/patch/staged-path facts, keeps the original bytes, photographs the patched XML at `image_base + RVA`, carries the staged identity in PEB `ImagePathName`/`CommandLine` and Ldr `FullDllName` with the original `BaseDllName`, and replays to the fixture's exit code |
 | `thread_e2e_test` | `thread_e2e` | cooperative scheduler: thread create, cross-thread handoff, blocking wait, exit |
 | `thread_x86_smoke_test` | `thread_x86_smoke` | same scheduler semantics via int 2e in 32-bit |
 | `shim_pf_test` | `shim_pf` | AVX shim memory-failure semantics: VEX.256 load/store on unmapped memory synthesizes AV, never #UD |
