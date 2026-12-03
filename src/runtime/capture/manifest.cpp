@@ -1442,24 +1442,38 @@ bool publish_no_replace(const std::filesystem::path& source, const std::filesyst
                         std::string& error)
 {
 #ifdef _WIN32
-    // A file that was just closed is regularly held open for a moment by
-    // real-time scanners, and MoveFileExW answers ERROR_SHARING_VIOLATION
-    // while that happens. Retry that one verdict for a bounded window; every
-    // other answer (an invalid target name, an existing destination, a
-    // missing directory) is final on the first call.
-    constexpr int kPublishAttempts = 200;
+    // Win32 refuses a handful of characters in a file name on every volume;
+    // deciding that here keeps the verdict independent of any scanner hold on
+    // the written copy (MoveFileEx would otherwise report the sharing
+    // violation first and only then the name).
+    for (const wchar_t character : target.filename().native()) {
+        if (character < 0x20 || character == L'<' || character == L'>' || character == L':' ||
+            character == L'"' || character == L'|' || character == L'?' || character == L'*') {
+            error = win32_error_text(target, "cannot publish", ERROR_INVALID_NAME);
+            return false;
+        }
+    }
+    // A freshly written image is regularly held open by on-access scanners
+    // (real-time protection keeps the handle through its cloud lookup), and
+    // MoveFileExW answers ERROR_SHARING_VIOLATION while that happens. The
+    // hold is bounded by the scanner, not by us, so the window is generous;
+    // every other answer (an existing destination, a missing directory) is
+    // final on the first call.
+    constexpr int kPublishAttempts = 3000;
     constexpr auto kPublishRetryDelay = std::chrono::milliseconds(10);
-    for (int attempt = 0;; ++attempt) {
+    DWORD last_code = ERROR_SUCCESS;
+    for (int attempt = 0; attempt < kPublishAttempts; ++attempt) {
         if (MoveFileExW(source.c_str(), target.c_str(), MOVEFILE_WRITE_THROUGH) != 0) {
             return true;
         }
-        const DWORD code = GetLastError();
-        if (code != ERROR_SHARING_VIOLATION || attempt + 1 >= kPublishAttempts) {
-            error = win32_error_text(target, "cannot publish", code);
-            return false;
+        last_code = GetLastError();
+        if (last_code != ERROR_SHARING_VIOLATION) {
+            break;
         }
         std::this_thread::sleep_for(kPublishRetryDelay);
     }
+    error = win32_error_text(target, "cannot publish", last_code);
+    return false;
 #else
     if (::link(source.c_str(), target.c_str()) != 0) {
         error = posix_error_text(target, "cannot publish", errno);
