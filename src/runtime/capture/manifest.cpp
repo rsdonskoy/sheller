@@ -1442,11 +1442,24 @@ bool publish_no_replace(const std::filesystem::path& source, const std::filesyst
                         std::string& error)
 {
 #ifdef _WIN32
-    if (MoveFileExW(source.c_str(), target.c_str(), MOVEFILE_WRITE_THROUGH) == 0) {
-        error = win32_error_text(target, "cannot publish", GetLastError());
-        return false;
+    // A file that was just closed is regularly held open for a moment by
+    // real-time scanners, and MoveFileExW answers ERROR_SHARING_VIOLATION
+    // while that happens. Retry that one verdict for a bounded window; every
+    // other answer (an invalid target name, an existing destination, a
+    // missing directory) is final on the first call.
+    constexpr int kPublishAttempts = 200;
+    constexpr auto kPublishRetryDelay = std::chrono::milliseconds(10);
+    for (int attempt = 0;; ++attempt) {
+        if (MoveFileExW(source.c_str(), target.c_str(), MOVEFILE_WRITE_THROUGH) != 0) {
+            return true;
+        }
+        const DWORD code = GetLastError();
+        if (code != ERROR_SHARING_VIOLATION || attempt + 1 >= kPublishAttempts) {
+            error = win32_error_text(target, "cannot publish", code);
+            return false;
+        }
+        std::this_thread::sleep_for(kPublishRetryDelay);
     }
-    return true;
 #else
     if (::link(source.c_str(), target.c_str()) != 0) {
         error = posix_error_text(target, "cannot publish", errno);
