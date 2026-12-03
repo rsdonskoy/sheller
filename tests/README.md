@@ -1,7 +1,7 @@
 # tests/
 
 GoogleTest suites plus the synthetic samples, thunks, blobs and golden
-baselines they drive: 91 ctest tests register on a Windows host, 73 on a Linux
+baselines they drive: 92 ctest tests register on a Windows host, 73 on a Linux
 host (both measured on the current tree; the admission differential target
 registers on both). Portable units run on every platform
 and CI job; Windows-only ones need a real capture host (real loader, real
@@ -12,14 +12,14 @@ verification gates" below.
 Two of them are the shared-library faces: `shared_api` (direct calls
 through the shared interface library) and `export_surface` (its symbol face
 reconciled against a checked-in list). Two numbers are worth keeping apart when a count is quoted. Locally the whole
-registered set runs (`ctest --preset windows-release` -> 91, Linux -> 73); CI
+registered set runs (`ctest --preset windows-release` -> 92, Linux -> 73); CI
 excludes the corpus-heavy live-capture entries, so its suite is smaller - with
 `-E "event_baseline|exception_e2e|behavior_e2e|loader_byhash_x86_e2e|capture_x86_e2e"`
-Windows runs 86 (measured on the 91-test set) and Linux runs 72 (only
+Windows runs 87 (measured on the 92-test set) and Linux runs 72 (only
 `event_baseline` of those five registers there, so the exclusion removes one).
 Registration is configuration-independent (every `add_test` is unconditional; the
 `$<CONFIG:Debug>` uses are compile flags only), so Windows Debug registers the same
-91, and the new portable target was not re-run in the Debug configuration. The
+92, and the new portable target was not re-run in the Debug configuration. The
 Debug `event_baseline` digest golden is stale at HEAD (a clean
 `b5e3828` worktree reproduces the same drifted digests while the Debug product
 reports stay byte-identical to the Release baseline); it is recorded, not
@@ -389,6 +389,7 @@ the debug/release comparison is ringed in `#if defined(_WIN32)` because
 | `loader_imports_x86_e2e_test` | `loader_imports_x86_e2e` | x86 stdcall IAT calls through the interception layer (SysWOW64 modules) |
 | `seh_x86_smoke_test` | `seh_x86_smoke` | x86 raw FS:[0] SEH registration, AV, handler continues execution |
 | `capture_x86_e2e_test` | `capture_x86` | x86 snapshot route: capture a real WOW64 process, rebuild and run in 32-bit mode |
+| `capture_x86_service_stub_e2e_test` | `capture_x86_service_stub_e2e` | x86 capture route over the wow64 transition seed: the blob resolves NtQueryInformationProcess and NtTerminateProcess from the captured world's real SysWOW64 ntdll (PEB32/Ldr walk + export parse) and calls them through the REAL wow64 stubs - both dispatch shapes land on the seeded int-2E stub page; a converged run terminates with the encoded exit code and the query's syscall count is stable across double runs (without the seed the blob dies on the wow64 gate page) |
 | `thread_e2e_test` | `thread_e2e` | cooperative scheduler: thread create, cross-thread handoff, blocking wait, exit |
 | `thread_x86_smoke_test` | `thread_x86_smoke` | same scheduler semantics via int 2e in 32-bit |
 | `shim_pf_test` | `shim_pf` | AVX shim memory-failure semantics: VEX.256 load/store on unmapped memory synthesizes AV, never #UD |
