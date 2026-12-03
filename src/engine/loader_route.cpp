@@ -2067,6 +2067,7 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams,
                         std::move(intercepts),
                         std::move(world->module_entry_vas)};
     guest.loader_route = true; // synthetic Ldr: LdrLoadDll misses stay answered
+    guest.wow64_stub_page_live = mode == GuestMode::kX86;
     // directory-mode world facts: empty in the synthetic/host routes
     guest.directory_mode = !system_modules_dir.empty();
     guest.kuser_host_page = std::move(kuser_page);

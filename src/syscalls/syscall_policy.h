@@ -156,6 +156,8 @@ struct PolicyEntry {
 };
 
 // Register state at the syscall interception point, laid out for handlers.
+inline constexpr std::size_t kFrameStackArgCount = 5; // arguments 5..9
+
 struct SyscallFrame {
     std::uint32_t number{}; // eax
     std::uint32_t tid{0};   // executing thread (scheduler; 0 = main)
@@ -166,6 +168,11 @@ struct SyscallFrame {
     std::uint64_t r8{};
     std::uint64_t r9{};
     std::uint64_t rsp{};
+    // Arguments 5..9. The x86 int-2E marshalling supplies them out of band
+    // (the guest stack carries 4-byte values, so widening them into guest
+    // memory would write bytes the syscall must not touch); null means the
+    // x64 shape reads them from the guest stack at RSP+0x28.
+    std::array<std::uint64_t, kFrameStackArgCount>* stack_args{};
 };
 
 struct SyscallOutcome {
@@ -233,12 +240,12 @@ struct SyscallOutcome {
     std::uint64_t file_io_status{};  // guest IO_STATUS_BLOCK*
     std::uint64_t file_objattr{};    // guest OBJECT_ATTRIBUTES*
     // kReadFile: NtReadFile request. The engine copies host file bytes into
-    // the caller's buffer and fills the IO_STATUS_BLOCK.
+    // the caller's buffer and writes the legacy IO_STATUS_BLOCK result.
     bool read_file{};
     std::uint64_t read_handle{};    // FileHandle in
     std::uint64_t read_buffer{};    // guest Buffer
     std::uint64_t read_length{};    // Length
-    std::uint64_t read_io_status{}; // guest IO_STATUS_BLOCK*
+    std::uint64_t read_io_status{}; // legacy IOSB destination (argument 5 slot)
     // kQueryInformationFile: the engine answers FileStandardInformation
     // (file size) from the bound host file; other classes reject.
     bool query_file{};
@@ -268,6 +275,18 @@ struct SyscallOutcome {
     std::uint64_t dup_target_process{}; // TargetProcess (arg2)
     std::uint64_t dup_target_handle{};  // guest *TargetHandle (arg3)
 };
+
+// One stack-resident argument (5..9): the frame's out-of-band window when the
+// ABI marshalled it (x86 int-2E), the guest stack slot at RSP+0x28+8*index
+// otherwise (x64). The read width is one 8-byte slot - the same shape both
+// paths always had.
+bool read_stack_argument(uc_engine* uc, const SyscallFrame& frame, std::size_t index,
+                         std::uint64_t& value);
+
+// The same slot read as a 32-bit value (a 4-byte guest read on the x64 path,
+// the low half of the marshalled slot on the x86 path).
+bool read_stack_argument_u32(uc_engine* uc, const SyscallFrame& frame, std::size_t index,
+                             std::uint32_t& value);
 
 class PolicyTable {
   public:

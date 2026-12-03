@@ -673,10 +673,19 @@ void apply_read_file(SyscallRunState& state, uc_engine* uc, const syscalls::Sysc
         return;
     }
     file.offset += serve;
-    // IO_STATUS_BLOCK: status + bytes-transferred (0 at EOF = STATUS_END_OF_FILE)
-    uc_mem_write(uc, outcome.read_io_status, &outcome.status, sizeof outcome.status);
-    uc_mem_write(uc, outcome.read_io_status + 8, &serve, sizeof serve);
-    static_cast<void>(frame);
+    const auto status_write =
+        uc_mem_write(uc, outcome.read_io_status, &outcome.status, sizeof outcome.status);
+    const auto count_write = uc_mem_write(uc, outcome.read_io_status + 8, &serve, sizeof serve);
+    // PE32 completion records used to observe the IOSB stores in the guest
+    // argument window. Mirror them in the frame's host window.
+    if (frame.stack_args != nullptr) {
+        if (status_write == UC_ERR_OK) {
+            (*frame.stack_args)[0] = static_cast<std::uint32_t>(outcome.status);
+        }
+        if (count_write == UC_ERR_OK) {
+            (*frame.stack_args)[1] = serve;
+        }
+    }
 }
 
 void apply_query_file(SyscallRunState& state, uc_engine* uc,

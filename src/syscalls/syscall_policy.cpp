@@ -11,7 +11,7 @@ namespace {
 // Real NT ABI: arguments 5+ travel on the guest stack, the first of them at
 // RSP + 0x28 (0x20 shadow space + 0x8 return address).
 constexpr std::uint64_t kStackArgsOffset = 0x28;
-constexpr std::size_t kStackArgCount = 5;
+constexpr std::size_t kStackArgCount = kFrameStackArgCount;
 
 constexpr std::uint64_t kAllocationPageMask = 0xFFF;
 
@@ -26,6 +26,18 @@ bool read_guest_memory(uc_engine* uc, const std::uint64_t va, void* const dst,
                        const std::size_t size)
 {
     return uc_mem_read(uc, va, dst, size) == UC_ERR_OK;
+}
+
+// Arguments 5..9: the frame's out-of-band window when the ABI marshalled them
+// (x86 int-2E), the guest stack at RSP+0x28 otherwise (x64 syscall).
+bool read_stack_arguments(uc_engine* uc, const SyscallFrame& frame,
+                          std::array<std::uint64_t, kStackArgCount>& out)
+{
+    if (frame.stack_args != nullptr) {
+        out = *frame.stack_args;
+        return true;
+    }
+    return read_guest_memory(uc, frame.rsp + kStackArgsOffset, out.data(), sizeof out);
 }
 
 // Guest pointer width from the live engine mode: PE32 replays (the WOW64
@@ -48,6 +60,32 @@ constexpr std::uint64_t address_limit_for(const std::size_t width)
 }
 
 } // namespace
+
+bool read_stack_argument(uc_engine* uc, const SyscallFrame& frame, const std::size_t index,
+                         std::uint64_t& value)
+{
+    if (index >= kFrameStackArgCount) {
+        return false;
+    }
+    if (frame.stack_args != nullptr) {
+        value = (*frame.stack_args)[index];
+        return true;
+    }
+    return read_guest_memory(uc, frame.rsp + kStackArgsOffset + 8 * index, &value, sizeof value);
+}
+
+bool read_stack_argument_u32(uc_engine* uc, const SyscallFrame& frame, const std::size_t index,
+                             std::uint32_t& value)
+{
+    if (index >= kFrameStackArgCount) {
+        return false;
+    }
+    if (frame.stack_args != nullptr) {
+        value = static_cast<std::uint32_t>((*frame.stack_args)[index]);
+        return true;
+    }
+    return read_guest_memory(uc, frame.rsp + kStackArgsOffset + 8 * index, &value, sizeof value);
+}
 
 PolicyTable::PolicyTable()
 {
@@ -92,6 +130,9 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
     }
 
     SyscallOutcome outcome{.status = kStatusSuccess};
+    // Arguments 5..9, filled per handler by read_stack_arguments: one
+    // declaration serves every case (a per-case local would cross case labels).
+    std::array<std::uint64_t, kStackArgCount> stack_args{};
     switch (entry.builtin) {
     case BuiltinHandler::kTerminateProcess:
         // NtTerminateProcess(NULL) marks the process terminating and returns
@@ -109,9 +150,7 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
     case BuiltinHandler::kDelayExecution:
         break; // no-op by contract: the guest keeps running immediately
     case BuiltinHandler::kWriteFile: {
-        std::array<std::uint64_t, kStackArgCount> stack_args{};
-        if (!read_guest_memory(uc, frame.rsp + kStackArgsOffset, stack_args.data(),
-                               sizeof stack_args)) {
+        if (!read_stack_arguments(uc, frame, stack_args)) {
             outcome.status = kStatusAccessViolation;
             break;
         }
@@ -149,8 +188,8 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
             break;
         }
         std::uint32_t allocation_protect = 0;
-        static_cast<void>(read_guest_memory(uc, frame.rsp + kStackArgsOffset + 0x8,
-                                            &allocation_protect, sizeof allocation_protect));
+        // Protect is argument 6, a ULONG even on x64.
+        static_cast<void>(read_stack_argument_u32(uc, frame, 1, allocation_protect));
         outcome.map_base = requested_base;
         outcome.map_size = requested_size;
         outcome.alloc_protection = allocation_protect;
@@ -173,8 +212,7 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
             uc_mem_write(uc, frame.r8, zeros.data(), length);
         }
         std::uint64_t return_length_pointer = 0;
-        if (read_guest_memory(uc, frame.rsp + kStackArgsOffset, &return_length_pointer,
-                              sizeof return_length_pointer) &&
+        if (read_stack_argument(uc, frame, 0, return_length_pointer) &&
             return_length_pointer != 0) {
             const std::uint64_t written = length;
             uc_mem_write(uc, return_length_pointer, &written, sizeof written);
@@ -194,8 +232,7 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         std::uint64_t old_protect_pointer = 0;
         if (!read_guest_memory(uc, frame.rdx, &base, sizeof base) ||
             !read_guest_memory(uc, frame.r8, &size, sizeof size) || size == 0 ||
-            !read_guest_memory(uc, frame.rsp + kStackArgsOffset, &old_protect_pointer,
-                               sizeof old_protect_pointer)) {
+            !read_stack_argument(uc, frame, 0, old_protect_pointer)) {
             outcome.status = kStatusAccessViolation;
             break;
         }
@@ -269,9 +306,7 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         outcome.section_objattr = frame.r8;
         static_cast<void>(read_guest_memory(uc, frame.r9, &outcome.section_maxsize,
                                             sizeof outcome.section_maxsize));
-        static_cast<void>(read_guest_memory(uc, frame.rsp + kStackArgsOffset + 0x10,
-                                            &outcome.section_file_handle,
-                                            sizeof outcome.section_file_handle));
+        static_cast<void>(read_stack_argument(uc, frame, 2, outcome.section_file_handle));
         break;
     case BuiltinHandler::kCreateFile:
         // NtCreateFile(*FileHandle=rcx, Access=rdx, OBJECT_ATTRIBUTES=r8,
@@ -291,11 +326,10 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         // the IO_STATUS_BLOCK (Information = bytes transferred).
         outcome.read_file = true;
         outcome.read_handle = frame.rcx;
-        outcome.read_io_status = frame.rsp + 0x28;
-        static_cast<void>(read_guest_memory(uc, frame.rsp + 0x30, &outcome.read_buffer,
-                                            sizeof outcome.read_buffer));
-        static_cast<void>(read_guest_memory(uc, frame.rsp + 0x38, &outcome.read_length,
-                                            sizeof outcome.read_length));
+        // The legacy IOSB write targets the slot itself.
+        outcome.read_io_status = frame.rsp + kStackArgsOffset;
+        static_cast<void>(read_stack_argument(uc, frame, 1, outcome.read_buffer)); // Buffer
+        static_cast<void>(read_stack_argument(uc, frame, 2, outcome.read_length)); // Length
         break;
     case BuiltinHandler::kQueryInformationFile:
         // NtQueryInformationFile(FileHandle=rcx, IoStatusBlock=rdx,
@@ -306,8 +340,7 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         outcome.query_file_iosb = frame.rdx;
         outcome.query_file_out = frame.r8;
         outcome.query_file_len = frame.r9;
-        static_cast<void>(read_guest_memory(uc, frame.rsp + 0x28, &outcome.query_file_class,
-                                            sizeof outcome.query_file_class));
+        static_cast<void>(read_stack_argument(uc, frame, 0, outcome.query_file_class));
         break;
     case BuiltinHandler::kQueryAttributesFile:
         // NtQueryAttributesFile(OBJECT_ATTRIBUTES=rcx,
@@ -390,9 +423,7 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         outcome.map_view_handle = frame.rcx;
         outcome.map_view_base_ptr = frame.r8;
         {
-            std::array<std::uint64_t, kStackArgCount> stack_args{};
-            if (read_guest_memory(uc, frame.rsp + kStackArgsOffset, stack_args.data(),
-                                  sizeof stack_args)) {
+            if (read_stack_arguments(uc, frame, stack_args)) {
                 outcome.map_view_size_ptr = stack_args[2]; // argument 7: *ViewSize
             }
             // unreadable stack = no size answer; the engine keeps the base

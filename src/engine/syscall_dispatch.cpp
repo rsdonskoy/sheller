@@ -101,9 +101,14 @@ void apply_duplicate_object(SyscallRunState* state, uc_engine* const uc,
         return;
     }
     // Any intersection with the reserved transition page, including a span
-    // reaching into it from below. last never overflows (guarded above).
+    // reaching into it from below. last never overflows (guarded above). The
+    // page is only reserved when a wow64 stub is live: the capture route
+    // seeds it for 32-bit worlds, the loader route maps it for 32-bit
+    // samples; the same address is ordinary memory in an x64 world.
+    const bool stub_page_reserved = state->wow64_stub_seeded || state->wow64_stub_page_live;
     const std::uint64_t last = target + (width - 1);
-    if (target < kLoaderWow64StubBase + kStubPageSize && last >= kLoaderWow64StubBase) {
+    if (stub_page_reserved && target < kLoaderWow64StubBase + kStubPageSize &&
+        last >= kLoaderWow64StubBase) {
         outcome.status = syscalls::kStatusAccessViolation;
         return;
     }
@@ -269,6 +274,8 @@ syscalls::SyscallOutcome dispatch_one_syscall(SyscallRunState* state, uc_engine*
                 std::uint64_t value = 0;
                 if (i < 4) {
                     value = regs[i];
+                } else if (i - 4 < syscalls::kFrameStackArgCount) {
+                    static_cast<void>(syscalls::read_stack_argument(uc, frame, i - 4, value));
                 } else {
                     // arg5+ rides the caller's stack above the shadow zone
                     static_cast<void>(

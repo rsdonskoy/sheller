@@ -64,6 +64,28 @@ void emit_exception_payload(SyscallRunState& state, const std::uint32_t code,
     state.event_sink(EventTypeId::kException, preamble, fields);
 }
 
+// True when [address, address + size) lies inside one mapped region. This is
+// the availability test the old argument-window widening had: uc_mem_write
+// bypasses unicorn page permissions (the same behavior the write-ledger tests
+// rely on), so only an unmapped span made that write fail.
+bool guest_range_mapped(uc_engine* const uc, const std::uint64_t address, const std::uint64_t size)
+{
+    uc_mem_region* regions = nullptr;
+    std::uint32_t count = 0;
+    if (uc_mem_regions(uc, &regions, &count) != UC_ERR_OK) {
+        return false;
+    }
+    bool mapped = false;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        if (regions[i].begin <= address && address + size <= regions[i].end) {
+            mapped = true;
+            break;
+        }
+    }
+    uc_free(regions);
+    return mapped;
+}
+
 } // namespace
 
 // Interrupt hook: software exceptions surface here. Breakpoint vectors
@@ -112,8 +134,7 @@ void on_intr_callback(uc_engine* const uc, const std::uint32_t vector, void* con
         // the thunk's address, not an argument block), while the engine's
         // synthetic samples pass edx = argument block. Both carry 4-byte
         // arguments; the policy handlers read 8-byte stack slots, so args
-        // 5..8 are re-assembled into a zero-extended window on the stub
-        // page and frame.rsp aims that window at [rsp+0x28].
+        // 5..8 are zero-extended into the host-side window.
         const bool transition_call = frame.rip == kLoaderWow64StubBase + 2;
         std::uint64_t esp = 0;
         uc_reg_read(uc, UC_X86_REG_ESP, &esp);
@@ -126,11 +147,33 @@ void on_intr_callback(uc_engine* const uc, const std::uint32_t vector, void* con
         frame.rdx = arg(1);
         frame.r8 = arg(2);
         frame.r9 = arg(3);
+        // Arguments 5..8 travel out of band: the guest stack holds 4-byte
+        // values, so widening them into guest memory would write bytes the
+        // syscall's own semantics must not touch (a refused out-span must
+        // stay byte-identical). The handlers and the completion event read
+        // this window through the frame.
+        //
+        // Two historical facts come from the old widening write and are kept
+        // without touching guest memory: the window was only readable when the
+        // page was mapped (the write bypasses permissions, but an unmapped span
+        // made it fail), and its ninth slot kept whatever the page held (the
+        // marshaller wrote only four slots) - that page word is seeded into the
+        // host window so the completion records stay byte-identical.
         constexpr std::uint64_t kArgWindow = kLoaderWow64StubBase + 0x40;
-        for (std::size_t i = 0; i < 4; ++i) {
-            const std::uint64_t wide = arg(4 + i);
-            uc_mem_write(uc, kArgWindow + 8 * i, &wide, sizeof wide);
+        std::array<std::uint64_t, syscalls::kFrameStackArgCount> stack_args{};
+        const bool window_live =
+            guest_range_mapped(uc, kArgWindow, sizeof stack_args) &&
+            uc_mem_read(uc, kArgWindow, stack_args.data(), sizeof stack_args) == UC_ERR_OK;
+        if (window_live) {
+            for (std::size_t i = 0; i < 4; ++i) {
+                stack_args[i] = arg(4 + i);
+            }
+            frame.stack_args = &stack_args;
         }
+        // Without a live window the handlers fall back to reading the guest
+        // window and fail exactly as they did before.
+        // The event's return-address and shallow-stack reads keep their old
+        // address (the stub page's window head).
         frame.rsp = kArgWindow - 0x28;
         auto outcome = dispatch_one_syscall(state, uc, frame);
         // the INTR hook is post-instruction: rip already sits past the int
@@ -333,7 +376,7 @@ void apply_query_virtual_memory(SyscallRunState* state, uc_engine* const uc,
     base_address = frame.rdx;
     information_class = frame.r8;
     buffer = frame.r9;
-    return_length_ptr = read_guest_u64(uc, frame.rsp + 0x30); // arg6
+    static_cast<void>(syscalls::read_stack_argument(uc, frame, 1, return_length_ptr));
     if (buffer == 0) {
         outcome.status = syscalls::kStatusInvalidParameter;
         outcome.rejected = true;
@@ -448,7 +491,8 @@ void apply_query_virtual_memory(SyscallRunState* state, uc_engine* const uc,
                 }
             }
             if (return_length_ptr != 0) {
-                const std::uint64_t requested_length = read_guest_u64(uc, frame.rsp + 0x28);
+                std::uint64_t requested_length = 0;
+                static_cast<void>(syscalls::read_stack_argument(uc, frame, 0, requested_length));
                 uc_mem_write(uc, return_length_ptr, &requested_length, sizeof requested_length);
             }
             outcome.status = syscalls::kStatusSuccess;
