@@ -1086,7 +1086,8 @@ seed_wow64_transition_capture(UnicornEngine& unicorn, const GuestMode mode,
     if (!ntdll.has_value() || ntdll->size < 4 || ntdll->size > loader::kMaxImageSize) {
         return true;
     }
-    const auto slot_va_opt = syscalls::resolve_export(unicorn.get(), ntdll->base, "Wow64Transition");
+    const auto slot_va_opt =
+        syscalls::resolve_export(unicorn.get(), ntdll->base, "Wow64Transition");
     if (!slot_va_opt.has_value()) {
         return true;
     }
