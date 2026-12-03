@@ -28,6 +28,25 @@ bool read_guest_memory(uc_engine* uc, const std::uint64_t va, void* const dst,
     return uc_mem_read(uc, va, dst, size) == UC_ERR_OK;
 }
 
+// Guest pointer width from the live engine mode: PE32 replays (the WOW64
+// capture route) answer 4-byte handles, x64 replays 8-byte ones. A null
+// engine (policy-layer probes without a guest) reads as x64.
+std::size_t guest_pointer_bytes(uc_engine* const uc)
+{
+    uc_mode mode = UC_MODE_64;
+    if (uc != nullptr && uc_ctl_get_mode(uc, &mode) == UC_ERR_OK && (mode & UC_MODE_32) != 0) {
+        return 4;
+    }
+    return 8;
+}
+
+// The client addressable limit for a guest pointer width: a span whose last
+// byte passes this limit does not exist in the guest address space.
+constexpr std::uint64_t address_limit_for(const std::size_t width)
+{
+    return width == 4 ? 0xFFFFFFFFull : ~std::uint64_t{0};
+}
+
 } // namespace
 
 PolicyTable::PolicyTable()
@@ -52,6 +71,11 @@ const PolicyEntry& PolicyTable::entry_for(const SyscallNumber number) const
     static const PolicyEntry kDefaultDeny{};
     const auto it = entries_.find(number);
     return it != entries_.end() ? it->second : kDefaultDeny;
+}
+
+bool PolicyTable::contains(const SyscallNumber number) const
+{
+    return entries_.find(number) != entries_.end();
 }
 
 SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const SyscallFrame& frame,
@@ -310,6 +334,38 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         }
         break;
     }
+    case BuiltinHandler::kCreateEvent: {
+        // NtCreateEvent(*EventHandle=rcx, DesiredAccess, ObjectAttributes,
+        // EventType): the same deterministic constant handle as NtOpenEvent
+        // (no event object namespace, no "already exists" distinction). The
+        // handle is written at the guest pointer width; the whole output span
+        // must be mapped first - an invalid span answers ACCESS_VIOLATION
+        // with zero write-back instead of faulting the run.
+        constexpr std::uint64_t kEventHandle = 0x5ECB0001;
+        const std::size_t width = guest_pointer_bytes(uc);
+        const std::uint64_t pointer = frame.rcx;
+        bool written = false;
+        if (pointer != 0 && pointer <= address_limit_for(width) - (width - 1)) {
+            std::array<std::uint8_t, sizeof(std::uint64_t)> probe{};
+            if (read_guest_memory(uc, pointer, probe.data(), width)) {
+                written = uc_mem_write(uc, pointer, &kEventHandle, width) == UC_ERR_OK;
+            }
+        }
+        outcome.status = written ? kStatusSuccess : kStatusAccessViolation;
+        break;
+    }
+    case BuiltinHandler::kDuplicateObject:
+        // NtDuplicateObject(SourceProcess=rcx, SourceHandle=rdx,
+        // TargetProcess=r8, *TargetHandle=r9): parse only - the engine
+        // applier matches the pseudo process/thread handles per guest width,
+        // validates the out-span on the write ledger and writes the per-kind
+        // copy handle (the policy layer owns no guest ledger access here).
+        outcome.duplicate_object = true;
+        outcome.dup_source_process = frame.rcx;
+        outcome.dup_source_handle = frame.rdx;
+        outcome.dup_target_process = frame.r8;
+        outcome.dup_target_handle = frame.r9;
+        break;
     case BuiltinHandler::kQueryPerformanceCounter:
         // NtQueryPerformanceCounter(PLARGE_INTEGER Counter=rcx,
         // PLARGE_INTEGER Frequency=rdx optional): parse only - the engine

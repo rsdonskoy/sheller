@@ -106,6 +106,17 @@ enum class BuiltinHandler : std::uint8_t {
     // nothing dereferences (NtClose is unconditional, kWaitSingle is a
     // bounded no-op) - a denial makes the loader treat the check as fatal.
     kOpenEvent, // NtOpenEvent: deterministic handle, no event state
+    // NtCreateEvent(*EventHandle, DesiredAccess, ObjectAttributes, EventType):
+    // same dedicated constant event handle as kOpenEvent - no event object
+    // namespace and no "already exists" distinction. The out-span is checked
+    // against the guest region map before the write-back (fail-soft).
+    kCreateEvent,
+    // NtDuplicateObject(SourceProcess, SourceHandle, TargetProcess,
+    // *TargetHandle): the pseudo-handle self-duplication the shell corpus
+    // issues. The policy case parses only - the engine applier matches the
+    // pseudo values per guest width, validates the out-span on the write
+    // ledger and writes the per-kind copy handle.
+    kDuplicateObject,
     // NtQueryPerformanceCounter(PLARGE_INTEGER out
     // rcx, PLARGE_INTEGER frequency out rdx). The loader's mapped-module
     // path issues it; the replay answers "time stands still" - deterministic
@@ -247,6 +258,15 @@ struct SyscallOutcome {
     bool query_performance{};
     std::uint64_t qpc_counter_ptr{};   // guest PLARGE_INTEGER Counter
     std::uint64_t qpc_frequency_ptr{}; // guest PLARGE_INTEGER Frequency (optional)
+    // kDuplicateObject: the handler parses the request only; the engine
+    // applier matches the pseudo process/thread handles per guest width,
+    // validates the out-span against the write ledger and answers the
+    // per-kind copy handle.
+    bool duplicate_object{};
+    std::uint64_t dup_source_process{}; // SourceProcess (arg0)
+    std::uint64_t dup_source_handle{};  // SourceHandle (arg1)
+    std::uint64_t dup_target_process{}; // TargetProcess (arg2)
+    std::uint64_t dup_target_handle{};  // guest *TargetHandle (arg3)
 };
 
 class PolicyTable {
@@ -260,6 +280,12 @@ class PolicyTable {
 
     // Unregistered numbers read as default deny (STATUS_ACCESS_DENIED).
     const PolicyEntry& entry_for(SyscallNumber number) const;
+
+    // True when the number carries an explicit entry (a registered builtin or
+    // a rejection override). Unknown numbers read the default-deny entry but
+    // are not contained - the late name-parsed bindings use this to leave an
+    // occupied number's policy untouched.
+    [[nodiscard]] bool contains(SyscallNumber number) const;
 
   private:
     std::map<SyscallNumber, PolicyEntry> entries_;

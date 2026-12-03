@@ -163,8 +163,17 @@ byte-for-byte.
 Inside the emulator the guest is treated as a real Windows process: syscalls answer
 from a data-driven policy table with ntdll numbers resolved from the guest's own
 image, catchable exceptions walk the guest's SEH and C++ EH tables, and extra guest
-threads turn under a cooperative scheduler - x64 and WoW64 alike. Guest time never
-reads the wall clock: every clock face (KUSER_SHARED_DATA ticks, RDTSC/RDTSCP,
+threads turn under a cooperative scheduler - x64 and WoW64 alike. A handful of
+loader-critical names carry deterministic builtins instead of the default deny:
+`NtCreateEvent` answers the constant event handle `0x5ECB0001` (the same no-state
+handle `NtOpenEvent` answers), and `NtDuplicateObject` answers the pseudo-handle
+self-duplication - `0x5ECD0002` for the current-process source, `0x5ECD0003` for
+the current-thread source, `STATUS_INVALID_HANDLE` for anything else (access masks
+and copy options are accepted but ignored). Both write at the guest pointer width
+(PE32 4 bytes, x64 8 bytes); a null out-span, a span past the guest address width,
+or one without a writable write-ledger region (including the reserved WOW64
+transition page) answers `STATUS_ACCESS_VIOLATION` with zero write-back. Guest
+time never reads the wall clock: every clock face (KUSER_SHARED_DATA ticks, RDTSC/RDTSCP,
 `NtQueryPerformanceCounter`, the CPUID 0x15/0x16 time leaves) is a pure function of
 the executed block count under a fixed clock policy, so delay loops and spin
 counters cost emulation time only, the answers cannot depend on how the run's legs

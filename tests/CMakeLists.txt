@@ -507,6 +507,21 @@ sheller_apply_common(syscall_number_map_test)
 
 add_test(NAME syscall_number_map COMMAND syscall_number_map_test)
 
+# Loader syscall builtins: NtCreateEvent's constant event handle write-back,
+# NtDuplicateObject's pseudo-handle self-duplication against the write ledger,
+# the deferred name-parsed registration (conflict/skip rules), and the
+# per-call completion event. Portable: unicorn fixture pages only.
+add_executable(syscall_loader_builtins_test syscall_loader_builtins_test.cpp)
+target_include_directories(syscall_loader_builtins_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/syscalls")
+target_include_directories(syscall_loader_builtins_test SYSTEM PRIVATE
+  ${SHELLER_UNICORN_INCLUDE_DIR})
+target_link_libraries(syscall_loader_builtins_test PRIVATE GTest::gtest_main sheller_engine)
+sheller_apply_common(syscall_loader_builtins_test)
+
+add_test(NAME syscall_loader_builtins COMMAND syscall_loader_builtins_test)
+
 # KnownDLL section views: the world-sourced backfill
 # contract - byte-pinned against an independent expectation over a
 # hand-built guest (fixture resident module + region map); no host

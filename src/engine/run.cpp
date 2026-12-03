@@ -22,6 +22,9 @@
 #include <algorithm>
 #include <chrono>
 #include <format>
+#include <map>
+#include <span>
+#include <string_view>
 
 namespace sheller::engine {
 namespace {
@@ -42,6 +45,67 @@ void on_block_callback(uc_engine*, const std::uint64_t address, const std::uint3
     if (address == block_counters->entry_address) {
         ++block_counters->entry_hits;
     }
+}
+
+// The name-parsed builtin seeds (real ntdll numbers resolved by name). The
+// six contract APIs are deliberately absent: their semantics come from
+// kSyntheticSyscalls, matched by name, so an API cannot answer with one
+// builtin on the synthetic side and another here.
+constexpr std::array<std::pair<std::string_view, syscalls::BuiltinHandler>, 22> kSeedBuiltins{
+    std::pair<std::string_view, syscalls::BuiltinHandler>{
+        "NtAllocateVirtualMemory", syscalls::BuiltinHandler::kAllocateMemory},
+    {"NtCreateSection", syscalls::BuiltinHandler::kCreateSection},
+    {"NtOpenSection", syscalls::BuiltinHandler::kOpenSection},
+    {"NtMapViewOfSection", syscalls::BuiltinHandler::kMapViewOfSection},
+    {"NtQueryInformationProcess", syscalls::BuiltinHandler::kQueryZero},
+    // The real Ldr's post-map policy
+    // check reads the WNF-published loader policy state and
+    // fails the load (FAST_FAIL path) when the query is denied
+    // (packed corpus, 2026-09-30). Zeroed state = policy not
+    // enforced - the deterministic desktop answer.
+    {"NtQueryWnfStateData", syscalls::BuiltinHandler::kQueryZero},
+    {"NtQueryWnfStateNameInformation", syscalls::BuiltinHandler::kQueryZero},
+    // the post-map policy flow emits a trace event and maps a
+    // denial of the emit into a fatal load failure
+    {"NtTraceEvent", syscalls::BuiltinHandler::kAccept},
+    {"NtQuerySystemInformation", syscalls::BuiltinHandler::kQueryZero},
+    {"NtOpenEvent", syscalls::BuiltinHandler::kOpenEvent},
+    {"NtSetInformationProcess", syscalls::BuiltinHandler::kAccept},
+    {"NtQueryInformationJobObject", syscalls::BuiltinHandler::kQueryZero},
+    {"NtQueryDebugFilterState", syscalls::BuiltinHandler::kAccept},
+    {"NtSetSystemInformation", syscalls::BuiltinHandler::kAccept},
+    {"NtProtectVirtualMemory", syscalls::BuiltinHandler::kProtectVirtualMemory},
+    {"NtWaitForMultipleObjects", syscalls::BuiltinHandler::kWaitMultiple},
+    {"NtRaiseException", syscalls::BuiltinHandler::kRaiseException},
+    {"NtQueryVirtualMemory", syscalls::BuiltinHandler::kQueryVirtualMemory},
+    // The loader's AppPolicy preamble queries the
+    // calling thread (class 0x2a) between the token check and
+    // the DLL open; the desktop answers it, a denial there is
+    // an error branch native never walks
+    {"NtQueryInformationThread", syscalls::BuiltinHandler::kQueryZero},
+    // The loader's mapped-module path issues a QPC
+    // after the file-backed map; the desktop answers it, a
+    // rejection there ends the load
+    {"NtQueryPerformanceCounter", syscalls::BuiltinHandler::kQueryPerformanceCounter},
+    // Loader-initiated event/handle objects (the shell corpus's init chain).
+    // Committed after every existing seed (see kDeferredSeedNames): a name
+    // that resolves onto an occupied number must leave that policy alone.
+    {"NtCreateEvent", syscalls::BuiltinHandler::kCreateEvent},
+    {"NtDuplicateObject", syscalls::BuiltinHandler::kDuplicateObject}};
+
+// The seeds committed only after every pre-existing binding: set_builtin
+// overwrites, so a late name-parsed binding must never replace a policy an
+// earlier seed (or an explicit rejection override still to come) owns.
+constexpr std::array<std::string_view, 2> kDeferredSeedNames{"NtCreateEvent", "NtDuplicateObject"};
+
+constexpr bool is_deferred_seed(const std::string_view name)
+{
+    for (const auto deferred : kDeferredSeedNames) {
+        if (name == deferred) {
+            return true;
+        }
+    }
+    return false;
 }
 
 } // namespace
@@ -100,6 +164,45 @@ assemble_run_state(PreparedGuest& guest, const SyscallRunOptions& options, const
     return apply_run_plan(guest, options, facts, guest_facts, *plan, state);
 }
 
+// The deferred name-parsed bindings (D3). Each binds only when its stub
+// decoded into a number, exactly one resolved Nt* name carries that number,
+// and no existing policy entry owns it: set_builtin overwrites, and a
+// name-parsed late binding must never replace an earlier seed. A number
+// shared with another resolved name keeps its existing default deny.
+void commit_deferred_name_builtins(syscalls::PolicyTable& policy,
+                                   const std::span<const syscalls::SyscallNumberEntry> resolved)
+{
+    std::map<std::uint32_t, std::size_t> names_per_number;
+    for (const auto& entry : resolved) {
+        ++names_per_number[entry.number];
+    }
+    for (const auto name : kDeferredSeedNames) {
+        auto builtin = syscalls::BuiltinHandler::kNone;
+        for (const auto& seed : kSeedBuiltins) {
+            if (seed.first == name) {
+                builtin = seed.second;
+                break;
+            }
+        }
+        if (builtin == syscalls::BuiltinHandler::kNone) {
+            continue; // no seed row: nothing to commit
+        }
+        const auto hit = std::find_if(resolved.begin(), resolved.end(), [name](const auto& entry) {
+            return name == std::string_view(entry.name.data());
+        });
+        if (hit == resolved.end()) {
+            continue; // stub absent or undecodable
+        }
+        if (names_per_number[hit->number] != 1) {
+            continue; // another resolved Nt* name shares the number
+        }
+        if (policy.contains(hit->number)) {
+            continue; // an existing seed or override owns the number
+        }
+        policy.set_builtin(hit->number, builtin);
+    }
+}
+
 // Seeds the policy table with the built-in semantics (real numbers resolved
 // from the guest ntdll), applies the caller's rejection overrides and runs
 // the environment self-consistency passes. Returns the resolved ntdll base.
@@ -137,46 +240,13 @@ std::uint64_t seed_policy_and_normalize(PreparedGuest& guest, const SyscallRunOp
         // The six contract APIs are deliberately absent: their semantics come
         // from kSyntheticSyscalls below, matched by name, so an API cannot
         // answer with one builtin on the synthetic side and another here.
-        static constexpr std::array<std::pair<std::string_view, syscalls::BuiltinHandler>, 20>
-            kSeedBuiltins{
-                std::pair<std::string_view, syscalls::BuiltinHandler>{
-                    "NtAllocateVirtualMemory", syscalls::BuiltinHandler::kAllocateMemory},
-                {"NtCreateSection", syscalls::BuiltinHandler::kCreateSection},
-                {"NtOpenSection", syscalls::BuiltinHandler::kOpenSection},
-                {"NtMapViewOfSection", syscalls::BuiltinHandler::kMapViewOfSection},
-                {"NtQueryInformationProcess", syscalls::BuiltinHandler::kQueryZero},
-                // The real Ldr's post-map policy
-                // check reads the WNF-published loader policy state and
-                // fails the load (FAST_FAIL path) when the query is denied
-                // (packed corpus, 2026-09-30). Zeroed state = policy not
-                // enforced - the deterministic desktop answer.
-                {"NtQueryWnfStateData", syscalls::BuiltinHandler::kQueryZero},
-                {"NtQueryWnfStateNameInformation", syscalls::BuiltinHandler::kQueryZero},
-                // the post-map policy flow emits a trace event and maps a
-                // denial of the emit into a fatal load failure
-                {"NtTraceEvent", syscalls::BuiltinHandler::kAccept},
-                {"NtQuerySystemInformation", syscalls::BuiltinHandler::kQueryZero},
-                {"NtOpenEvent", syscalls::BuiltinHandler::kOpenEvent},
-                {"NtSetInformationProcess", syscalls::BuiltinHandler::kAccept},
-                {"NtQueryInformationJobObject", syscalls::BuiltinHandler::kQueryZero},
-                {"NtQueryDebugFilterState", syscalls::BuiltinHandler::kAccept},
-                {"NtSetSystemInformation", syscalls::BuiltinHandler::kAccept},
-                {"NtProtectVirtualMemory", syscalls::BuiltinHandler::kProtectVirtualMemory},
-                {"NtWaitForMultipleObjects", syscalls::BuiltinHandler::kWaitMultiple},
-                {"NtRaiseException", syscalls::BuiltinHandler::kRaiseException},
-                {"NtQueryVirtualMemory", syscalls::BuiltinHandler::kQueryVirtualMemory},
-                // The loader's AppPolicy preamble queries the
-                // calling thread (class 0x2a) between the token check and
-                // the DLL open; the desktop answers it, a denial there is
-                // an error branch native never walks
-                {"NtQueryInformationThread", syscalls::BuiltinHandler::kQueryZero},
-                // The loader's mapped-module path issues a QPC
-                // after the file-backed map; the desktop answers it, a
-                // rejection there ends the load
-                {"NtQueryPerformanceCounter", syscalls::BuiltinHandler::kQueryPerformanceCounter}};
-        for (const auto& resolved :
-             syscalls::enumerate_ntdll_syscalls(guest.unicorn.get(), ntdll_base)) {
+        const auto resolved_syscalls =
+            syscalls::enumerate_ntdll_syscalls(guest.unicorn.get(), ntdll_base);
+        for (const auto& resolved : resolved_syscalls) {
             for (const auto& seed : kSeedBuiltins) {
+                if (is_deferred_seed(seed.first)) {
+                    continue; // committed after every existing binding (D3)
+                }
                 if (std::string_view(resolved.name.data()) == seed.first) {
                     state.policy.set_builtin(resolved.number, seed.second);
                 }
@@ -239,6 +309,9 @@ std::uint64_t seed_policy_and_normalize(PreparedGuest& guest, const SyscallRunOp
                 state.policy.set_builtin(resolved.number, syscalls::BuiltinHandler::kContinue);
             }
         }
+        // Deferred name-parsed bindings last: every existing seed is in
+        // place, so the conflict checks below can see what owns a number.
+        commit_deferred_name_builtins(state.policy, resolved_syscalls);
     }
 
     for (const auto& [number, status] : options.reject_overrides) {
@@ -562,7 +635,6 @@ run_syscalls(PreparedGuest& guest, const SyscallRunOptions& options, const FactC
     // state only carries its pointer).
     const std::uint64_t sample_image_size = guest_facts.sample_image_size;
     MemWriteLedger write_ledger(guest.regions, guest.metadata.image_base, sample_image_size);
-
     uc_hook mem_write_hook = 0;
     if (uc_hook_add(guest.unicorn.get(), &mem_write_hook, UC_HOOK_MEM_WRITE_PROT,
                     reinterpret_cast<void*>(on_mem_write_prot_callback), &state, 1,

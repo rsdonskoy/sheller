@@ -1,7 +1,7 @@
 # tests/
 
 GoogleTest suites plus the synthetic samples, thunks, blobs and golden
-baselines they drive: 92 ctest tests register on a Windows host, 73 on a Linux
+baselines they drive: 93 ctest tests register on a Windows host, 74 on a Linux
 host (both measured on the current tree; the admission differential target
 registers on both). Portable units run on every platform
 and CI job; Windows-only ones need a real capture host (real loader, real
@@ -12,14 +12,14 @@ verification gates" below.
 Two of them are the shared-library faces: `shared_api` (direct calls
 through the shared interface library) and `export_surface` (its symbol face
 reconciled against a checked-in list). Two numbers are worth keeping apart when a count is quoted. Locally the whole
-registered set runs (`ctest --preset windows-release` -> 92, Linux -> 73); CI
+registered set runs (`ctest --preset windows-release` -> 93, Linux -> 74); CI
 excludes the corpus-heavy live-capture entries, so its suite is smaller - with
 `-E "event_baseline|exception_e2e|behavior_e2e|loader_byhash_x86_e2e|capture_x86_e2e"`
-Windows runs 87 (measured on the 92-test set) and Linux runs 72 (only
+Windows runs 88 (measured on the 93-test set) and Linux runs 73 (only
 `event_baseline` of those five registers there, so the exclusion removes one).
 Registration is configuration-independent (every `add_test` is unconditional; the
 `$<CONFIG:Debug>` uses are compile flags only), so Windows Debug registers the same
-92, and the new portable target was not re-run in the Debug configuration. The
+93, and the new portable target was not re-run in the Debug configuration. The
 Debug `event_baseline` digest golden is stale at HEAD (a clean
 `b5e3828` worktree reproduces the same drifted digests while the Debug product
 reports stay byte-identical to the Release baseline); it is recorded, not
@@ -89,6 +89,7 @@ for reading these files: the six product names (`analyze` x2, `unpack_sample`,
 | `mem_region_map_test` | `mem_region_map` | PE32+ section-table parse (+ SizeOfImage legality) + three-tier attribution queries (hierarchical adjudication: section refinement beats protection-split region fragments); runtime evolution (`register_region`, page-granular `apply_protection` carve with origin/flag inheritance), region classification pure function, stable interval identity keys under split/re-sort; module ownership truth table (overlap / adjacency / orphan) + xfer territory and edge truth tables; unknown-image group synthesis (instoll-shape 8-region chain, chain ordering/no-overlap/capacity self-clamp/determinism); the real-unicorn Ldr walk folding legacy narrow-ASCII and UTF-16 names identically in one chain |
 | `native_gate_test` | `native_gate` | loop-native gate: Zydis closed-CFG classification over fixture bytes (accept/reject classes, self-write, exit targets, malformed-stream soundness) + verdict-slot ABI |
 | `syscall_number_map_test` | `syscall_number_map` | ntdll export enumeration + stub-immediate decode; semantic policy dispatch (the synthetic ntdll image builder lives in `fake_ntdll.hpp`, shared with `run_facts`) |
+| `syscall_loader_builtins_test` | `syscall_loader_builtins` | NtCreateEvent/NtDuplicateObject builtins: per-width event-handle write-back with adjacent sentinels, the pseudo-handle duplication against the write ledger (process/thread copy handles, x64-only-low-32 and issued section/file handles refused with `STATUS_INVALID_HANDLE`, unregistered/read-only/guard/cross-page/reserved-transition spans refused with `STATUS_ACCESS_VIOLATION` and zero write-back, unicorn-stripped-write success, cross-page success), unregistered-number default deny and existing builtins unchanged, and the deferred name-parsed registration over a real stub-shape ntdll (bind, occupied-number preservation, shared-number and undecodable skips, one completion event per call with the API name join) |
 | `known_dll_view_test` | `known_dll_view` | the section-view content contract over a hand-built guest (fixture resident module + region map, every view byte pinned against an independently recomputed expectation: resident copy + this-base relocation delta + bitness-aware hygiene + the foreign-thunk compat patch): the full transform set observable in one view (checksum/security zeroed, the adjacent words the old wrong-offset hygiene cleared surviving, the reloc self-pointer shifted, the unbound thunk repointed at the tail stub, the bound-shape export untouched, tail-page bytes riding), the same section handle mapped at two bases with each view carrying its own delta (KnownDll path and file-bound `NtCreateSection` path alike), a 48-63 character folded name opening through its module-index identity, a sparse resident module serving its gap pages as the world's own zeros, hostile headers (truncated optional header / out-of-bounds section table) rejected before the parser's unbounded reads with the zero-filled view and the run intact, and the PE32 hygiene clearing the Security entry at the PE32 data-directory base - portable by design, the fixture matches no host system image so byte equality is the no-host-read proof on every platform |
 | `write_ledger_test` | `write_ledger` | page-dirty write ledger (`on_write`, runtime `add_region`) + original-bytes dump export and manifest |
 | `run_facts_test` | `run_facts` | the read-only run-facts layer the run-state assembly consumes: the PEB-derived current directory on the happy path (Windows-only, because the captured separator is a backslash; it also exercises the appended-separator branch) plus its degradation cells (no PEB, null ProcessParameters, odd UNICODE_STRING length, unreadable path buffer, non-absolute path, not a directory - each keeps the guest's own base), the sample module's region-map record on a hit (known/index/SizeOfImage) and its no-match cell, the syscall number <-> name tables over the shared fake ntdll (both directions built together, a non-Nt export in neither), and the assembly-stage failure's raw `uc_err` on a crafted v1 container whose entry address is unmapped - pinned to `UC_ERR_WRITE_UNMAPPED` with every statistic still zero (the entry-byte restore is the first write, so it fails before any state or hook exists; the assertion was proven red against the old zero placeholder) |
