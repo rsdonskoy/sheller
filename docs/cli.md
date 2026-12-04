@@ -412,11 +412,22 @@ corpus, and a micro-benchmark gate holds the full syscall chain under a 10 us/ca
 red line.
 
 Diagnostic traces (`SHELLER_SEH_TRACE`, `SHELLER_LOOP_GATE_TRACE`,
-`SHELLER_FILE_TRACE`, `SHELLER_HOOK_TRACE`) are `kDebug` log records, rendered only
-when their site switch is set *and* the host's sink threshold takes them; they reach
-the sink the host installed. The shipped CLI is one such host: its sink writes through
-spdlog, with the level decoration on standard output, and its threshold is `warn`
-unless you say otherwise - so setting a variable alone changes nothing.
+`SHELLER_FILE_TRACE`, `SHELLER_HOOK_TRACE`, `SHELLER_ALLOC_TRACE`) are `kDebug` log
+records, rendered only when their site switch is set *and* the host's sink
+threshold takes them; they reach the sink the host installed. The shipped CLI is
+one such host: its sink writes through spdlog, with the level decoration on
+standard output, and its threshold is `warn` unless you say otherwise - so
+setting a variable alone changes nothing.
+`SHELLER_ALLOC_TRACE` makes the allocation answers observable - a syscall event
+carries only the request's argument slots, not the span the engine mapped. The
+x86 NT seam prints two lines per call: the raw 8 bytes at each `ULONG_PTR` slot
+with the parsed base/size, then the mapped base/size with its
+explicit/sample-issued flags. `route=virtualalloc` and `route=mapview` are the
+other two seams (one line each, no raw-slot line); the thread TEB/stack seam
+prints nothing. `[dup]` prints one line per `NtDuplicateObject` call that reaches
+the write attempt - the out-span, its writability answer, the handle written, the
+source pseudo-handle and the final status - so a call refused earlier (invalid
+pseudo-handles, reserved page) has no `[dup]` line.
 `SHELLER_HOOK_TRACE` prints the code-hook registration inventory once per run: the
 trap/stub half at apply time (`[hookinv] traps=N unique=N spans=N stubmods=N`, then
 one line per registered span) and the intercept/window half at hook registration

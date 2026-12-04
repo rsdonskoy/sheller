@@ -174,6 +174,12 @@ struct RegionRecord {
     std::uint32_t type{};
     std::uint32_t origin{};
     bool runtime_registered{};
+    // Engine-mapped infrastructure registered during this run (the x86 SEH
+    // transition/scratch range): committed, queryable, engine-owned. Kept
+    // distinct from every other runtime registration because the engine maps
+    // it for its own dispatcher - it is not sample territory and not system-
+    // issued machinery either.
+    bool engine_origin{};
 };
 
 // Errors of pe_parse_error / parse_section_table only - the map
@@ -301,6 +307,8 @@ struct MemAttribution {
                                               // contiguous module span (image gaps,
                                               // companion thunk pages), if any
     std::uint32_t origin{};                   // region attributions: allocation identity
+    bool engine_origin{};                     // region attributions: engine-mapped
+                                              // infrastructure (x86 SEH range)
     std::size_t module_index{};               // image attributions only
     std::string_view module_name{};
     std::size_t section_index{}; // 0 = headers pseudo-section
@@ -376,6 +384,12 @@ class MemRegionMap {
     // same sequence, same map.
     void register_region(std::uint64_t base, std::uint64_t size, std::uint32_t protection,
                          std::uint32_t type, bool sample_issued);
+    // Run-time registration of an engine-mapped infrastructure range (the x86
+    // SEH transition/scratch block): committed, engine-owned, never sample
+    // territory and never "system-issued allocation". Same sequence rule as
+    // register_region.
+    void register_engine_region(std::uint64_t base, std::uint64_t size, std::uint32_t protection,
+                                std::uint32_t type);
     // Run-time registration of a synthesized module image (the DLL-input
     // route's synthetic load): the span becomes a MEM_IMAGE region record
     // (infrastructure-issued - the engine maps it, not the sample) refined
@@ -435,6 +449,11 @@ class MemRegionMap {
     };
 
     void sort_intervals();
+
+    // Shared body of register_region / register_engine_region: the two
+    // callers differ only in the flag pair (sample-issued vs engine origin).
+    void register_region_impl(std::uint64_t base, std::uint64_t size, std::uint32_t protection,
+                              std::uint32_t type, bool sample_issued, bool engine_origin);
 
     // Resolves one region record's module owner: a module whose span it
     // overlaps (image alignment gaps sit inside the module span) or is

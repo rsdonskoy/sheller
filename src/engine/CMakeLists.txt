@@ -1,5 +1,7 @@
 target_sources(sheller_engine PRIVATE
   engine.cpp
+  alloc_space.cpp
+  alloc_space.h
   rebuild.cpp
   rebuild_probe.h
   rebuild_state.cpp

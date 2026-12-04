@@ -1,5 +1,6 @@
 #include "intercept.h"
 
+#include "alloc_space.h"
 #include "diag_trace.h"
 #include "dll_loader.h"
 #include "engine_hooks.h"
@@ -209,15 +210,38 @@ void intercept_virtual_alloc(SyscallRunState& state)
     const auto size = intercept_arg(state, 1);
     const auto protect = intercept_arg(state, 3);
     const auto aligned = (size + 0xFFF) & ~0xFFFULL;
-    const auto alloc_end = layout_for(state.guest_mode).alloc_end;
-    if (aligned == 0 || state.valloc_cursor + aligned > alloc_end) {
-        intercept_return(state, 0, 16); // NULL: out of the deterministic range
-        return;
+    const auto& layout = layout_for(state.guest_mode);
+    std::uint64_t base = 0;
+    if (state.guest_mode == GuestMode::kX86) {
+        // Full-span first-fit over the live mapping: the x86 space is shared
+        // with the snapshot's captured regions, so the bump cursor alone can
+        // land on occupied pages. The cursor is the floor and only advances
+        // on a real commit.
+        const auto reserved =
+            standard_reserved_spans(state.wow64_stub_seeded || state.wow64_stub_page_live);
+        const auto span = find_free_alloc_span(state.uc, state.valloc_cursor, aligned,
+                                               layout.alloc_end, reserved);
+        if (!span.has_value()) {
+            intercept_return(state, 0, 16); // NULL: out of the deterministic range
+            return;
+        }
+        base = *span;
+        if (uc_mem_map(state.uc, base, static_cast<std::size_t>(aligned),
+                       protect_to_perms(static_cast<std::uint32_t>(protect))) != UC_ERR_OK) {
+            intercept_return(state, 0, 16); // map refused: no record, no cursor move
+            return;
+        }
+        state.valloc_cursor = base + aligned;
+    } else {
+        if (aligned == 0 || state.valloc_cursor + aligned > layout.alloc_end) {
+            intercept_return(state, 0, 16); // NULL: out of the deterministic range
+            return;
+        }
+        base = state.valloc_cursor;
+        state.valloc_cursor += aligned;
+        static_cast<void>(uc_mem_map(state.uc, base, static_cast<std::size_t>(aligned),
+                                     protect_to_perms(static_cast<std::uint32_t>(protect))));
     }
-    const auto base = state.valloc_cursor;
-    state.valloc_cursor += aligned;
-    uc_mem_map(state.uc, base, static_cast<std::size_t>(aligned),
-               protect_to_perms(static_cast<std::uint32_t>(protect)));
     if (state.write_ledger != nullptr) {
         state.write_ledger->add_region(base, aligned, static_cast<std::uint32_t>(protect) & 0xFF,
                                        kMemPrivate);
@@ -233,6 +257,9 @@ void intercept_virtual_alloc(SyscallRunState& state)
         state.region_map->register_region(base, aligned, static_cast<std::uint32_t>(protect) & 0xFF,
                                           kMemPrivate, sample_issued);
     }
+    diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+               "[alloc] route=virtualalloc base=0x{:x} size=0x{:x} prot=0x{:x} sample={}", base,
+               aligned, protect & 0xFF, sample_issued);
     intercept_return(state, base, 16);
 }
 
@@ -245,13 +272,26 @@ void intercept_virtual_protect(SyscallRunState& state)
     const auto old_ptr = intercept_arg(state, 3);
     const auto aligned_base = address & ~0xFFFULL;
     const auto aligned_size = (size + 0xFFF) & ~0xFFFULL;
-    uc_mem_protect(state.uc, aligned_base, static_cast<std::size_t>(aligned_size),
-                   protect_to_perms(static_cast<std::uint32_t>(protect)));
+    const auto requested = static_cast<std::uint32_t>(protect);
+    // Unicorn refuses a span that is not fully mapped; the real kernel
+    // answers FALSE for the same request, so no ledger or query state may be
+    // updated on a refused flip.
+    const bool applied =
+        aligned_size != 0 &&
+        uc_mem_protect(state.uc, aligned_base, static_cast<std::size_t>(aligned_size),
+                       protect_to_perms(requested)) == UC_ERR_OK;
     // Symmetric with the syscall route's protect consumption: the covered
-    // interval is carved at page granularity in the attribution map.
-    if (state.region_map != nullptr) {
-        state.region_map->apply_protection(aligned_base, aligned_size,
-                                           static_cast<std::uint32_t>(protect) & 0xFF);
+    // interval is carved at page granularity in the attribution map, and only
+    // when the permission change actually landed.
+    if (applied && state.region_map != nullptr) {
+        state.region_map->apply_protection(aligned_base, aligned_size, requested & 0xFF);
+    }
+    // The engine-owned query record follows a successful flip that covers it,
+    // keeping the identity and origin the range was registered with. The
+    // unmasked request is recorded so a PAGE_GUARD request still answers "not
+    // writable" (a guard page never takes a guest store).
+    if (applied && state.seh_region_registered && state.write_ledger != nullptr) {
+        state.write_ledger->set_engine_protection(aligned_base, aligned_size, requested);
     }
     // The behavior fact rides the issuer (direct-issuance): a system module
     // protecting its own memory is infrastructure and stays event-silent.

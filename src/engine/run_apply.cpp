@@ -229,6 +229,17 @@ apply_run_plan(PreparedGuest& guest, const SyscallRunOptions& options, const Fac
     state.seh.scratch = plan.seh_scratch;
     state.valloc_cursor = plan.valloc_cursor;
     state.heap_cursor = plan.heap_cursor;
+    // x86 SEH transition + scratch range joins the attribution map as an
+    // engine-owned run-time range: MEM_PRIVATE / PAGE_EXECUTE_READWRITE (the
+    // mapping is UC_PROT_ALL), never sample-issued. The explicit engine origin
+    // is what distinguishes it from both sample territory and a system-issued
+    // allocation - it is infrastructure the engine mapped for its own
+    // dispatcher, and the xfer attribution keeps its previous-block identity.
+    if (guest.guest_mode == GuestMode::kX86) {
+        state.region_map->register_engine_region(plan.seh_trampoline, 0x21000,
+                                                 kPageExecuteReadwrite, kMemPrivate);
+        state.seh_region_registered = true;
+    }
     return {};
 }
 

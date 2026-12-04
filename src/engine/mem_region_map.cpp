@@ -606,6 +606,19 @@ void MemRegionMap::register_region(const std::uint64_t base, const std::uint64_t
                                    const std::uint32_t protection, const std::uint32_t type,
                                    const bool sample_issued)
 {
+    register_region_impl(base, size, protection, type, sample_issued, false);
+}
+
+void MemRegionMap::register_engine_region(const std::uint64_t base, const std::uint64_t size,
+                                          const std::uint32_t protection, const std::uint32_t type)
+{
+    register_region_impl(base, size, protection, type, false, true);
+}
+
+void MemRegionMap::register_region_impl(const std::uint64_t base, const std::uint64_t size,
+                                        const std::uint32_t protection, const std::uint32_t type,
+                                        const bool sample_issued, const bool engine_origin)
+{
     if (size == 0 || base + size < base) {
         return; // nothing mappable was registered; overflow-guarded no-op
     }
@@ -616,6 +629,7 @@ void MemRegionMap::register_region(const std::uint64_t base, const std::uint64_t
     record.type = type;
     record.origin = next_origin_++;
     record.runtime_registered = sample_issued;
+    record.engine_origin = engine_origin;
     regions_.push_back(record);
     // Registered allocations never overlap a module span; the issuer flag
     // already decided their territory.
@@ -679,6 +693,7 @@ void MemRegionMap::apply_protection(const std::uint64_t base, const std::uint64_
         carved.type = record.type;
         carved.origin = record.origin;
         carved.runtime_registered = record.runtime_registered;
+        carved.engine_origin = record.engine_origin;
         regions_.push_back(carved);
         region_runtime_event_.push_back(region_runtime_event_[interval.region_index]);
         region_module_owner_.push_back(region_module_owner_[interval.region_index]);
@@ -753,6 +768,7 @@ std::optional<MemAttribution> MemRegionMap::query(const std::uint64_t address) c
     result.runtime_event = region_runtime_event_[interval.region_index] != 0;
     result.module_owner = region_module_owner_[interval.region_index];
     result.origin = record.origin;
+    result.engine_origin = record.engine_origin;
     if (interval.image) {
         result.kind = interval.section_index == 0 ? AttributionKind::kImageHeaders
                                                   : AttributionKind::kImageSection;

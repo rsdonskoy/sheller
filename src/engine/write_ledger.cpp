@@ -135,7 +135,7 @@ bool MemWriteLedger::tracks_writable(const std::uint64_t address) const
     return region.writable && address < region.base + region.size;
 }
 
-std::uint32_t MemWriteLedger::writable_protection_at(const std::uint64_t address) const
+std::uint32_t MemWriteLedger::tracked_protection_at(const std::uint64_t address) const
 {
     // Same binary search as tracks_writable.
     std::size_t lo = 0;
@@ -152,6 +152,119 @@ std::uint32_t MemWriteLedger::writable_protection_at(const std::uint64_t address
         return 0;
     }
     const auto& region = regions_[lo - 1];
+    if (!region.writable || address >= region.base + region.size) {
+        return 0;
+    }
+    return region.protection;
+}
+
+std::uint32_t MemWriteLedger::writable_protection_at(const std::uint64_t address) const
+{
+    // Out-parameter validation asks a different question than the fault hook:
+    // "may the guest legally store here?" - the tracked regions answer as
+    // before, and the engine-owned ranges answer their real protection. The
+    // fault hook keeps using tracked_protection_at, so an engine page never
+    // grants a first-touch write, accumulates a dirty page or joins the writer
+    // verdict.
+    if (const auto tracked = tracked_protection_at(address); tracked != 0) {
+        return tracked;
+    }
+    return engine_protection_at(address);
+}
+
+void MemWriteLedger::add_engine_region(const std::uint64_t base, const std::uint64_t size,
+                                       const std::uint32_t protection)
+{
+    if (size == 0) {
+        return;
+    }
+    EngineRegion entry{base, size, protection, snapshot_protection_writable(protection)};
+    const auto at = std::lower_bound(
+        engine_regions_.begin(), engine_regions_.end(), base,
+        [](const EngineRegion& region, std::uint64_t value) { return region.base < value; });
+    engine_regions_.insert(at, entry);
+}
+
+void MemWriteLedger::set_engine_protection(const std::uint64_t base, const std::uint64_t size,
+                                           const std::uint32_t protection)
+{
+    if (size == 0) {
+        return;
+    }
+    // Page-granular carve: only the pages the request covers take the new
+    // protection; the rest of an engine range keeps its own. Mirrors the
+    // attribution map's apply_protection granularity.
+    const std::uint64_t page_mask = kLedgerPageSize - 1;
+    const std::uint64_t aligned_base = base & ~page_mask;
+    const std::uint64_t aligned_end = (base + size + page_mask) & ~page_mask;
+    if (aligned_end <= aligned_base) {
+        return;
+    }
+    const bool covers = snapshot_protection_writable(protection);
+    std::vector<EngineRegion> carved;
+    for (auto& region : engine_regions_) {
+        const std::uint64_t region_end = region.base + region.size;
+        const std::uint64_t overlap_start = (std::max)(region.base, aligned_base);
+        const std::uint64_t overlap_end = (std::min)(region_end, aligned_end);
+        if (overlap_start >= overlap_end) {
+            continue; // untouched
+        }
+        if (region.base < overlap_start) {
+            carved.push_back(
+                {region.base, overlap_start - region.base, region.protection, region.writable});
+        }
+        carved.push_back({overlap_start, overlap_end - overlap_start, protection, covers});
+        if (overlap_end < region_end) {
+            carved.push_back(
+                {overlap_end, region_end - overlap_end, region.protection, region.writable});
+        }
+        region.size = 0; // retired: replaced by the carved pieces below
+    }
+    std::erase_if(engine_regions_, [](const EngineRegion& region) { return region.size == 0; });
+    for (const auto& piece : carved) {
+        const auto at = std::lower_bound(
+            engine_regions_.begin(), engine_regions_.end(), piece.base,
+            [](const EngineRegion& region, std::uint64_t value) { return region.base < value; });
+        engine_regions_.insert(at, piece);
+    }
+}
+
+bool MemWriteLedger::engine_owned(const std::uint64_t address) const
+{
+    std::size_t lo = 0;
+    std::size_t hi = engine_regions_.size();
+    while (lo < hi) {
+        const auto mid = lo + (hi - lo) / 2;
+        if (engine_regions_[mid].base <= address) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    if (lo == 0) {
+        return false;
+    }
+    // Ownership ignores writability: a read-only engine page is still the
+    // engine's, and the first-write hook must not grant a store there.
+    return address < engine_regions_[lo - 1].base + engine_regions_[lo - 1].size;
+}
+
+std::uint32_t MemWriteLedger::engine_protection_at(const std::uint64_t address) const
+{
+    std::size_t lo = 0;
+    std::size_t hi = engine_regions_.size();
+    while (lo < hi) {
+        const auto mid = lo + (hi - lo) / 2;
+        if (engine_regions_[mid].base <= address) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    if (lo == 0) {
+        return 0;
+    }
+    const auto& region = engine_regions_[lo - 1];
     if (!region.writable || address >= region.base + region.size) {
         return 0;
     }

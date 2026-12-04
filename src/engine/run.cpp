@@ -642,6 +642,15 @@ run_syscalls(PreparedGuest& guest, const SyscallRunOptions& options, const FactC
         return std::unexpected(SyscallRunFailure{SyscallRunError::kUnicornFailure, {}, {}, {}});
     }
     state.write_ledger = &write_ledger;
+    // x86 SEH transition + scratch range: the engine maps it UC_PROT_ALL, so
+    // the engine itself edits it (dispatcher staging, callback structs). The
+    // out-parameter validation must see it writable, but it must NOT join the
+    // fault-based dirty tracking (no first-touch grant, no dirty page, no
+    // sample-writer verdict, no dump selection). The engine-owned query record
+    // gives exactly that split.
+    if (guest.guest_mode == GuestMode::kX86) {
+        write_ledger.add_engine_region(state.seh.trampoline, 0x21000, kPageExecuteReadwrite);
+    }
 
     if (const auto hooks = register_run_hooks(guest, options, state, sample_image_size); !hooks) {
         return std::unexpected(hooks.error());
