@@ -720,6 +720,17 @@ sheller_apply_common(rebuild_test)
 
 add_test(NAME rebuild COMMAND rebuild_test)
 
+# Capture region-walk rules: portable fixed-input replay (no live process),
+# so the x64 record set is compared byte for byte against the pre-change
+# algorithm and the WOW64 reserved-image rule runs on every host.
+add_executable(capture_region_walk_test capture_region_walk_test.cpp)
+target_include_directories(capture_region_walk_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/capture")
+target_link_libraries(capture_region_walk_test PRIVATE GTest::gtest_main)
+sheller_apply_common(capture_region_walk_test)
+
+add_test(NAME capture_region_walk COMMAND capture_region_walk_test)
+
 # Wow64 gate dispatch: portable bitness=32 snapshots drive the capture route's
 # execution-prep transition seed and both real ntdll dispatch shapes through
 # the engine's int-2E answer (FS pointer and global slot).
@@ -1473,6 +1484,7 @@ if(WIN32)
   add_executable(capture_x86_e2e_test capture_x86_e2e_test.cpp)
   target_include_directories(capture_x86_e2e_test PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/behavior"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/loader"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/capture")
   target_compile_definitions(capture_x86_e2e_test PRIVATE

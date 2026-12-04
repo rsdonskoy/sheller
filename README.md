@@ -69,13 +69,19 @@ three consecutive exact exports) is PE32-only; PE32+ keeps its long-validated
 whole-image scan so its output and verdicts stay byte-identical to the pre-PE32
 corpora (proven on a fixed snapshot+dump pair).
 
-x86/WOW64 capture gap (recorded here, not repaired in this change): a PE32
-sample's capture world can omit a KnownDll's body (on the development host
-`kernel32.dll` contributes only its header page), so those exports cannot be
-resolved from the world and the affected thunks stay `partial` - the report
-keeps `covered + uncovered` exact and names what it could not attribute instead
-of inventing coverage. The x64 packed corpora carry their kernel32 body and
-stay `complete`.
+x86/WOW64 KnownDll bodies: a PE32 sample's world carries the resident
+KnownDll bodies, so their exports resolve from the world's own bytes and the
+PE32 corpora repair `complete` (`DD[1]` walked with every thunk a name record,
+`DD[3]` untouched). The capture enumerates the whole address space without
+stopping at a failed query or a hole; on a WOW64 target it also records the
+`MEM_RESERVE|MEM_IMAGE` 64 KiB padding between a 32-bit image's map chunks as
+content-absent regions (protection 0). Without those records a module's
+`SizeOfImage` is not contiguous in the rebuilt world and the export table never
+registers. The padding carries no image data and reads back as zeros; the
+record cost is 25 bytes per reserved span (kernel32 contributes seven), and
+pre-existing snapshots keep their old behavior. On the development host
+`000a1a3e` moves from `partial` 18/20 to `complete` 20/20 and `0000b871` from
+3/7 to 7/7; the x64 packed corpora stay byte-identical.
 
 `--stop xfer=<n>` stops before the landing block of the Nth execution transfer
 (1-based; 0 = off) as a successful stop: the dump and report are written and the
@@ -355,7 +361,9 @@ isolation:
   (`EB FE`) and its TLS callback array - the other auto-run entry a PE has -
   is zeroed before the process is resumed; the resume only lets the Windows
   loader finish and the main thread spin at the entry. The photographer reads
-  registers, TEB and every committed region, then the process is terminated.
+  registers, TEB and every committed region (plus, for a WOW64 target, the
+  `MEM_RESERVE|MEM_IMAGE` padding between image map chunks, recorded
+  content-absent), then the process is terminated.
   `--shellcode` blobs ride the same route inside a generated minimal wrapper
   PE (one RX section, entry at its start). A standard EXE whose embedded
   `RT_MANIFEST` (numeric ID `1`, one language entry) declares

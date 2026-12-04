@@ -303,9 +303,14 @@ into an in-place spin (`EB FE`) and its TLS callback array zeroed, then resumed
 only until the loader has finished and the main thread spins at the entry: the
 sample executes zero instructions of its own in the real process. The
 photographer reads registers, TEB and every committed region, and the process
-is terminated once the snapshot is complete. `--shellcode` blobs are embedded
-verbatim into a generated minimal wrapper PE (one RX section, entry at its
-start) and ride the same route.
+is terminated once the snapshot is complete. A PE32 EXE runs as a WOW64 world
+(a 32-bit PEB/Ldr photograph); only DLL inputs are x64-only. For a WOW64 target
+the enumeration also records the `MEM_RESERVE|MEM_IMAGE` 64 KiB padding between
+a 32-bit image's map chunks as content-absent regions (protection 0): without
+them a module's `SizeOfImage` is not contiguous in the rebuilt world, and its
+export table cannot be read back. The padding carries no image data and reads
+back as zeros. `--shellcode` blobs are embedded verbatim into a generated
+minimal wrapper PE (one RX section, entry at its start) and ride the same route.
 
 The replay side never runs guest code natively: `run`, `unpack` and `analyze`
 execute the snapshot inside the user-mode emulator, guest syscalls are answered
