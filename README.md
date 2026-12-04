@@ -52,6 +52,31 @@ plus one report (`--report`, default `packed.exe.unp.report.json`) and a one-lin
 repair verdict summary; the per-region conclusions are also structured in the
 returned `UnpackOutcome`, not a report file.
 
+The repair core selects its import-table layout from `OptionalHeader.Magic`
+(PE32: data-directory base `0x60`, 4-byte thunks, ordinal bit31; PE32+: `0x70`,
+8-byte, bit63) and walks the declared directory with a bounded reader - an
+out-of-image read is a failure, never a zero. `complete` also requires the
+repaired copy to pass a structural self-check (header/alignment,
+`PointerToRawData == VirtualAddress`, table and hint/name bounds, OEP inside the
+image) and a zero residual audit; a non-zero import directory that cannot be
+walked is a named failure, never `complete`, and a wiped table reaches
+`complete` only through a reconstructed table that passes the same check.
+Ordinal-only exports resolve as `module!#n` (name precedence), and the report
+carries a relocation annotation when the capture-time base differs from
+`ImageBase` - the product keeps both `ImageBase` and the relocation directory,
+nothing is rewritten. The stricter address-run scan (verified section ranges,
+three consecutive exact exports) is PE32-only; PE32+ keeps its long-validated
+whole-image scan so its output and verdicts stay byte-identical to the pre-PE32
+corpora (proven on a fixed snapshot+dump pair).
+
+x86/WOW64 capture gap (recorded here, not repaired in this change): a PE32
+sample's capture world can omit a KnownDll's body (on the development host
+`kernel32.dll` contributes only its header page), so those exports cannot be
+resolved from the world and the affected thunks stay `partial` - the report
+keeps `covered + uncovered` exact and names what it could not attribute instead
+of inventing coverage. The x64 packed corpora carry their kernel32 body and
+stay `complete`.
+
 `--stop xfer=<n>` stops before the landing block of the Nth execution transfer
 (1-based; 0 = off) as a successful stop: the dump and report are written and the
 exit code stays 0. It competes with `-b/--budget` and `--timeout-ms` by arrival,
