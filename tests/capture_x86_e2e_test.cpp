@@ -5,6 +5,7 @@
 // int 2e whose number is resolved from the captured SysWOW64 ntdll.
 
 #include "capture_detail.h"
+#include "rebuild_probe.h"
 #include "wrapper.h"
 
 #include "imports.h"
@@ -12,6 +13,7 @@
 
 #include <sheller/capture.h>
 #include <sheller/peloader.h>
+#include <sheller/snapshot.h>
 #include <sheller/syscallrun.h>
 
 #include <windows.h>
@@ -24,6 +26,7 @@
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -178,4 +181,151 @@ TEST(CaptureX86E2E, DeterministicAcrossRuns)
     EXPECT_TRUE(first.terminated);
     EXPECT_EQ(first.exit_code, second.exit_code);
     EXPECT_GT(first.exit_code, 0U);
+}
+
+namespace {
+
+std::string_view module_name(const sheller::engine::detail::ModuleImageProbe& probe)
+{
+    return std::string_view(probe.module.name.data());
+}
+
+// Independent PE32 export lookup over a module image read from the rebuilt
+// world; proves a module's export table came back with the body, not just
+// the header page.
+bool pe32_has_export(const std::vector<std::uint8_t>& image, const std::string_view name)
+{
+    if (image.size() < 0x40 || image[0] != 'M' || image[1] != 'Z') {
+        return false;
+    }
+    const auto read16 = [&image](const std::size_t offset) {
+        std::uint16_t value = 0;
+        std::memcpy(&value, image.data() + offset, sizeof value);
+        return value;
+    };
+    const auto read32 = [&image](const std::size_t offset) {
+        std::uint32_t value = 0;
+        std::memcpy(&value, image.data() + offset, sizeof value);
+        return value;
+    };
+    const std::uint32_t pe = read32(0x3C);
+    if (pe + 24 > image.size() || std::memcmp(image.data() + pe, "PE", 2) != 0) {
+        return false;
+    }
+    const std::uint32_t optional = pe + 24;
+    if (optional + 0x60 > image.size() || read16(optional) != 0x10B) {
+        return false;
+    }
+    const std::uint32_t export_rva = read32(optional + 0x60);
+    if (export_rva == 0 || export_rva + 40 > image.size()) {
+        return false;
+    }
+    const std::uint32_t name_count = read32(export_rva + 24);
+    const std::uint32_t names_rva = read32(export_rva + 32);
+    if (names_rva == 0 || names_rva + 4 * name_count > image.size()) {
+        return false;
+    }
+    for (std::uint32_t i = 0; i < name_count; ++i) {
+        const std::uint32_t entry_rva = read32(names_rva + 4 * i);
+        if (entry_rva >= image.size()) {
+            return false;
+        }
+        const auto* text = reinterpret_cast<const char*>(image.data() + entry_rva);
+        const auto max_length = image.size() - entry_rva;
+        const auto length = std::strlen(text);
+        if (length < max_length && name == std::string_view(text, length)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(CaptureX86E2E, KnownDllBodiesAreReadableAndExportsRegister)
+{
+    const auto number = wow64_terminate_number();
+    ASSERT_TRUE(number.has_value());
+
+    auto blob = read_bytes(SHELLER_BYHASH_X86_BIN);
+    ASSERT_FALSE(blob.empty());
+    ASSERT_TRUE(patch_terminate_number(blob, *number));
+
+    const auto dir = fs::temp_directory_path() / "sheller_capture_x86_known_dll";
+    fs::create_directories(dir);
+    const auto pe_path = dir / "byhash_x86_known_dll.exe";
+    const auto snap_path = dir / "known_dll.snap";
+    const auto wrapped = sheller::capture::wrap_blob(sheller::capture::WrapArch::kX86, blob);
+    ASSERT_TRUE(wrapped.has_value());
+    {
+        std::ofstream out(pe_path, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(wrapped->data()),
+                  static_cast<std::streamsize>(wrapped->size()));
+    }
+
+    const auto result = sheller::capture::detail::run_impl(
+        sheller::capture::Options{.sample_path = pe_path, .output_path = snap_path});
+    ASSERT_EQ(result.status, sheller::capture::Status::kOk) << result.detail;
+
+    const auto snapshot = read_bytes(snap_path);
+    ASSERT_FALSE(snapshot.empty());
+    const auto modules = sheller::engine::detail::read_module_images(snapshot);
+    ASSERT_TRUE(modules.has_value());
+
+    const auto find =
+        [&modules](
+            const std::string_view leaf) -> const sheller::engine::detail::ModuleImageProbe* {
+        for (const auto& probe : *modules) {
+            auto name = module_name(probe);
+            const auto at = name.rfind('\\');
+            if (at != std::string_view::npos) {
+                name.remove_prefix(at + 1);
+            }
+            if (name.size() == leaf.size()) {
+                bool equal = true;
+                for (std::size_t i = 0; i < name.size(); ++i) {
+                    const char a = static_cast<char>(name[i] | 0x20);
+                    const char b = static_cast<char>(leaf[i] | 0x20);
+                    equal = equal && a == b;
+                }
+                if (equal) {
+                    return &probe;
+                }
+            }
+        }
+        return nullptr;
+    };
+
+    const auto* kernel32 = find("kernel32.dll");
+    ASSERT_NE(kernel32, nullptr) << "kernel32.dll was skipped by read_module_images";
+    EXPECT_EQ(kernel32->image.size(), kernel32->module.size);
+    EXPECT_TRUE(pe32_has_export(kernel32->image, "CreateFileW"));
+
+    const auto* ntdll32 = find("ntdll.dll");
+    ASSERT_NE(ntdll32, nullptr) << "the 32-bit ntdll was skipped by read_module_images";
+    EXPECT_EQ(ntdll32->image.size(), ntdll32->module.size);
+    EXPECT_TRUE(pe32_has_export(ntdll32->image, "NtQueryInformationProcess"));
+
+    // The reserved 64 KiB image padding is recorded (so replay maps it) but
+    // stays content-absent: the existing "unreadable region" semantics are
+    // unchanged.
+    std::ifstream in(snap_path, std::ios::binary);
+    ASSERT_TRUE(in);
+    sheller::snapshot::Reader reader{in};
+    const auto header = reader.read_header();
+    ASSERT_TRUE(header.has_value());
+    ASSERT_TRUE(reader.read_registers().has_value());
+    ASSERT_TRUE(reader.read_metadata().has_value());
+    bool reserved_pad_absent = false;
+    for (std::uint32_t i = 0; i < header->region_count; ++i) {
+        const auto region = reader.read_region();
+        ASSERT_TRUE(region.has_value());
+        if (region->header.base_address >= kernel32->module.base &&
+            region->header.base_address < kernel32->module.base + kernel32->module.size &&
+            region->header.protection == 0) {
+            EXPECT_TRUE(region->content.empty());
+            reserved_pad_absent = true;
+        }
+    }
+    EXPECT_TRUE(reserved_pad_absent) << "the reserved image padding was not recorded";
 }

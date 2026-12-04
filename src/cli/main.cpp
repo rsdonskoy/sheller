@@ -4,7 +4,7 @@
 // subcommands are thin shells over the analysis facade (analyze /
 // unpack_sample): run states its route - with --from-snapshot the positional
 // is a snapshot container (v1/v2/v3) replayed, without it the positional is
-// an x64 PE sample
+// a PE32/x64 PE sample (PE32 EXE runs as a WOW64 world)
 // run as a pass-through on the host platform - and unpack is the one-shot
 // pipeline on every host. capture re-photographs a suspended sample process
 // into a snapshot container - v3, with the clock block (Windows hosts only).
@@ -696,7 +696,8 @@ int main(int argc, char* argv[])
     auto disable_aslr = false;
     auto* capture_command = app.add_subcommand(
         "capture", "re-photograph a suspended sample process into a snapshot container (v3)");
-    capture_command->add_option("sample", sample_path, "path to the x64 PE sample")->required();
+    capture_command->add_option("sample", sample_path, "path to the PE32/x64 PE sample")
+        ->required();
     capture_command->add_option("-o,--output", output_path, "path of the snapshot file to write")
         ->required();
     auto capture_shellcode = false;
@@ -721,8 +722,9 @@ int main(int argc, char* argv[])
     auto* run_command = app.add_subcommand("run", "run a sample until termination or budget end "
                                                   "(--from-snapshot replays a snapshot container)");
     run_command
-        ->add_option("sample", run_input,
-                     "path to an x64 PE sample (a snapshot container path with --from-snapshot)")
+        ->add_option(
+            "sample", run_input,
+            "path to a PE32/x64 PE sample (a snapshot container path with --from-snapshot)")
         ->required();
     auto run_from_snapshot = false;
     run_command->add_flag("--from-snapshot", run_from_snapshot,
@@ -795,7 +797,8 @@ int main(int argc, char* argv[])
     auto unpack_keep = false;
     auto* unpack_command = app.add_subcommand(
         "unpack", "one-shot unpack: capture (Windows) / loader route, run with dump and repair");
-    unpack_command->add_option("sample", unpack_sample_path, "path to the packed x64 PE sample")
+    unpack_command
+        ->add_option("sample", unpack_sample_path, "path to the packed PE32/x64 PE sample")
         ->required();
     unpack_command->add_option("-o,--output", unpack_out, "output file (default: <sample>.unp)");
     auto unpack_shellcode = false;

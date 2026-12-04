@@ -12,6 +12,7 @@
 #include "dll_admission.h"
 #include "manifest.h"
 #include "pe_headers.h"
+#include "region_walk.h"
 #include "wrapper.h"
 #include <memory>
 #include <optional>
@@ -299,26 +300,6 @@ std::expected<void, DWORD> patch_image_memory(const HANDLE process, const std::u
         FlushInstructionCache(process, reinterpret_cast<LPCVOID>(address), size);
     }
     return written;
-}
-
-// Guard pages and no-access pages carry facts (protection, type) but no
-// readable payload; the engine maps them as UC_PROT_NONE, same semantics.
-bool protection_readable(const DWORD protect)
-{
-    if ((protect & PAGE_GUARD) != 0) {
-        return false;
-    }
-    switch (protect & 0xFF) {
-    case PAGE_READONLY:
-    case PAGE_READWRITE:
-    case PAGE_WRITECOPY:
-    case PAGE_EXECUTE_READ:
-    case PAGE_EXECUTE_READWRITE:
-    case PAGE_EXECUTE_WRITECOPY:
-        return true;
-    default:
-        return false;
-    }
 }
 
 Result fail(const Status status, std::string detail)
@@ -697,52 +678,64 @@ std::expected<std::string, Result> capture_state(SpawnedSample& sample, snapshot
         return std::unexpected(write_fail(written.error()));
     }
 
+    // The enumeration rules live in region_walk.h so fixed query/read inputs
+    // can be replayed without a live process. A WOW64 target also records
+    // the MEM_RESERVE padding inside image views: the 32-bit KnownDlls are
+    // mapped in 64 KiB chunks whose gaps are reserved, and a module's
+    // SizeOfImage can only be read back when those gaps are mapped too.
     auto region_count = std::uint32_t{0};
     auto region_bytes = std::uint64_t{0};
-    auto address = std::uint64_t{0};
-    for (;;) {
-        MEMORY_BASIC_INFORMATION mbi{};
-        if (VirtualQueryEx(sample.proc_handle.get(), reinterpret_cast<LPCVOID>(address), &mbi,
-                           sizeof mbi) == 0) {
-            break;
-        }
-        const auto region_base = reinterpret_cast<std::uint64_t>(mbi.BaseAddress);
-        const auto region_size = static_cast<std::uint64_t>(mbi.RegionSize);
-        if ((mbi.State & MEM_COMMIT) != 0 && region_size > 0) {
-            snapshot::RegionHeader region_header{
-                .base_address = region_base,
-                .size = region_size,
+    std::optional<snapshot::Error> write_error;
+    const auto walked = detail::walk_regions(
+        [&](const std::uint64_t address) -> std::optional<detail::RegionQuery> {
+            MEMORY_BASIC_INFORMATION mbi{};
+            if (VirtualQueryEx(sample.proc_handle.get(), reinterpret_cast<LPCVOID>(address), &mbi,
+                               sizeof mbi) == 0) {
+                return std::nullopt;
+            }
+            return detail::RegionQuery{
+                .base = reinterpret_cast<std::uint64_t>(mbi.BaseAddress),
+                .size = static_cast<std::uint64_t>(mbi.RegionSize),
+                .state = mbi.State,
                 .protection = mbi.Protect,
                 .type = mbi.Type,
-                .content = snapshot::kContentAbsent,
             };
-            std::vector<std::uint8_t> bytes;
-            if (protection_readable(mbi.Protect)) {
-                bytes.resize(static_cast<std::size_t>(region_size));
-                if (const auto read = read_process_memory(sample.proc_handle.get(), region_base,
-                                                          bytes.data(), bytes.size());
-                    !read) {
-                    return std::unexpected(
-                        fail(Status::kCaptureFailed,
-                             std::format("ReadProcessMemory failed for readable region at 0x{:X} "
-                                         "(Win32 error {})",
-                                         region_base, read.error())));
-                }
-                region_header.content = snapshot::kContentPresent;
+        },
+        [&](const std::uint64_t base,
+            const std::uint64_t size) -> std::expected<std::vector<std::uint8_t>, std::uint32_t> {
+            std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+            if (const auto read =
+                    read_process_memory(sample.proc_handle.get(), base, bytes.data(), bytes.size());
+                !read) {
+                return std::unexpected(read.error());
             }
-            if (const auto written =
-                    writer.write_region(region_header, bytes.empty() ? nullptr : bytes.data());
-                !written) {
-                return std::unexpected(write_fail(written.error()));
+            return bytes;
+        },
+        [&](const detail::CapturedRegion& region) {
+            const snapshot::RegionHeader region_header{
+                .base_address = region.base,
+                .size = region.size,
+                .protection = region.protection,
+                .type = region.type,
+                .content =
+                    region.content_present ? snapshot::kContentPresent : snapshot::kContentAbsent,
+            };
+            const auto written = writer.write_region(
+                region_header, region.content_present ? region.content.data() : nullptr);
+            if (!written) {
+                write_error = written.error();
+                return false;
             }
             ++region_count;
-            region_bytes += bytes.size();
+            region_bytes += region.content.size();
+            return true;
+        },
+        sample.is_wow64);
+    if (!walked) {
+        if (write_error) {
+            return std::unexpected(write_fail(*write_error));
         }
-        const auto next = region_base + region_size;
-        if (next <= address) {
-            break; // address space wrapped around
-        }
-        address = next;
+        return std::unexpected(fail(Status::kCaptureFailed, walked.error().message()));
     }
     return std::format("{} regions, {} bytes", region_count, region_bytes);
 }
@@ -1198,6 +1191,7 @@ Result run_impl(const Options& options, const std::function<void()>& before_spaw
         return *effective.manifest_failure; // named pre-spawn rejection
     }
     Result result;
+    bool output_opened = false;
     {
         // The sample lives in this scope: destroying it terminates the spawned
         // process, which releases the staged copy's image mapping before the
@@ -1234,6 +1228,7 @@ Result run_impl(const Options& options, const std::function<void()>& before_spaw
                               std::format("cannot truncate output: {} (Win32 error {})",
                                           options.output_path.string(), GetLastError()));
             } else {
+                output_opened = true;
                 SnapshotFileBuffer buffer(output.get());
                 std::ostream out(&buffer);
                 result = capture_into_stream(*sample, effective, out);
@@ -1244,6 +1239,17 @@ Result run_impl(const Options& options, const std::function<void()>& before_spaw
                     result = fail(Status::kWriteFailed, "cannot write the snapshot file");
                 }
             }
+        }
+    }
+    if (result.status != Status::kOk && output_opened) {
+        // A failed capture never publishes a half-written container: the
+        // output was truncated for this attempt, so remove it (the sample and
+        // any earlier file at that path are already gone either way).
+        std::error_code remove_ec;
+        std::filesystem::remove(options.output_path, remove_ec);
+        if (remove_ec) {
+            result.detail +=
+                std::format("; cannot remove the partial snapshot: {}", remove_ec.message());
         }
     }
     finish_staged_copy(effective, result);
