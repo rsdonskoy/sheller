@@ -254,14 +254,26 @@ auditable.
 * **32-bit PE (PE32)** - supported on Windows through the real WOW64 loader:
   the capture reads the 32-bit PEB/TEB and the replay runs in 32-bit guest
   mode. At execution preparation the replay seeds the wow64 transition: an
-  `int 2Eh` stub page is welded at `0x7FFD0000` and both dispatch identifiers
-  (the captured `TEB+0xC0` pointer and the ntdll `Wow64Transition` export
-  slot, located by export parsing and validated against the captured pointer)
-  are pointed at it, so real SysWOW64 service stubs - both the `fs:[0xC0]`
-  and the global-slot dispatch shapes - are answered by the engine's native
-  int-2E path instead of dying on the wow64 gate page. The Linux sample route
-  refuses PE32 with a named failure (32-bit container replay is not
-  supported).
+  `int 2Eh` stub page is placed at the preferred `0x7FFD0000` and both
+  dispatch identifiers (the captured `TEB+0xC0` pointer and the ntdll
+  `Wow64Transition` export slot, located by export parsing and validated
+  against the captured pointer) are pointed at it, so real SysWOW64 service
+  stubs - both the `fs:[0xC0]` and the global-slot dispatch shapes - are
+  answered by the engine's native int-2E path instead of dying on the wow64
+  gate page. The placement is execution state, not a constant: when the
+  captured world already maps the preferred page and that page is not an
+  already-seeded stub, the seed walks downward one page at a time to
+  `0x7FF00000` and takes the first completely free page, so a sample whose
+  own layout rides over `0x7FFD0000` (the MPRESS packers do) replays with its
+  mapping left byte for byte; an exhausted band is a named rebuild failure
+  (an opt-in, engine-internal fallback takes the top of the x86 allocation
+  band instead, never moving the allocation cursor). Every run-time consumer
+  - the int-2E entry check, the argument window, the reserved spans, the
+  section-view, out-parameter and handle-duplication refusals, the
+  allocation search - derives from the selected page, which is engine-owned
+  (no sample-writer attribution, no dump entry). The loader route keeps the
+  fixed `0x7FFD0000`. The Linux sample route refuses PE32 with a named
+  failure (32-bit container replay is not supported).
   * Run-time allocation selects its span from the live mapping instead of a
     bare bump cursor. `NtAllocateVirtualMemory` reads and writes its
     `*BaseAddress` / `*RegionSize` slots at the guest pointer width (4 bytes
