@@ -26,6 +26,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -83,6 +84,25 @@ std::string hex16(const std::uint64_t value)
     return buf;
 }
 
+// Environment lookup without the MSVC deprecation warning (the harness is
+// opt-in through three variables).
+std::string env_value(const char* const name)
+{
+#ifdef _WIN32
+    char* value = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&value, &length, name) != 0 || value == nullptr) {
+        return {};
+    }
+    std::string out(value);
+    std::free(value);
+    return out;
+#else
+    const char* const value = std::getenv(name);
+    return value != nullptr ? std::string{value} : std::string{};
+#endif
+}
+
 // -- byte-crafting helpers ----------------------------------------------------
 
 constexpr std::uint64_t kFakeModuleBase = 0x60000000;
@@ -122,6 +142,8 @@ std::vector<std::uint8_t> make_export_pe()
     w16(0x54, 0xF0);       // size of optional header
     w16(0x56, 0x0022);     // characteristics: executable + large address aware
     w16(0x58, 0x020B);     // PE32+ magic
+    w32(0x78, 0x1000);     // SectionAlignment
+    w32(0x7C, 0x200);      // FileAlignment
     w32(0x90, 0x2000);     // SizeOfImage
     w32(0x94, 0x200);      // SizeOfHeaders
     w32(0xC4, 16);         // NumberOfRvaAndSizes (opt + 0x6C)
@@ -183,8 +205,10 @@ std::vector<std::uint8_t> make_import_image(const std::vector<std::uint64_t>& th
     w16(0x54, 0xF0);
     w16(0x56, 0x0022);
     w16(0x58, 0x020B);
+    w32(0x78, 0x1000); // SectionAlignment
+    w32(0x7C, 0x200);  // FileAlignment
     w32(0x90, 0x3000); // SizeOfImage
-    w32(0x94, 0x300);  // SizeOfHeaders
+    w32(0x94, 0x400);  // SizeOfHeaders
     w32(0xC4, 16);     // NumberOfRvaAndSizes
     w32(0xD0, 0x2000); // DataDirectory[1] (import) RVA
     w32(0xD4, 40);     // size: one descriptor + terminator
@@ -933,6 +957,269 @@ TEST(RepairPipeline, PackedSampleRepairsCompletely)
 
 #endif // _WIN32
 
+// Zero-drift harness for the x64 corpora: repair a pre-captured
+// snapshot+dump pair (no live capture), so two builds see byte-identical
+// inputs. `.unp` bytes across separate captures are NOT comparable - the
+// image keeps ASLR-bound runtime VAs - so the drift gate must feed one fixed
+// pair. Configure with SHELLER_REPAIR_SNAP / SHELLER_REPAIR_DUMP /
+// SHELLER_REPAIR_OUT; skips otherwise.
+TEST(RepairPipeline, FixedCorpusZeroDriftHarness)
+{
+    const auto snap = env_value("SHELLER_REPAIR_SNAP");
+    const auto dump = env_value("SHELLER_REPAIR_DUMP");
+    const auto out = env_value("SHELLER_REPAIR_OUT");
+    if (snap.empty() || dump.empty() || out.empty()) {
+        GTEST_SKIP() << "fixed corpus inputs not configured";
+    }
+    const fs::path out_dir{out};
+    fs::remove_all(out_dir);
+    fs::create_directories(out_dir);
+    const auto summary = unpack::repair_dump(fs::path{snap}, fs::path{dump}, out_dir);
+    ASSERT_TRUE(summary.has_value()) << "repair error=" << static_cast<int>(summary.error());
+    std::ofstream text(out_dir / "summary.txt");
+    for (const auto& region : summary->regions) {
+        text << std::hex << region.base << ' ' << region.size << ' '
+             << static_cast<int>(region.verdict) << ' ' << std::dec << region.truncated << ' '
+             << region.expected_bytes << ' ' << region.actual_bytes << ' ' << region.covered << ' '
+             << region.uncovered.size() << ' ' << region.residual_abs_va.size() << ' '
+             << region.detail << '\n';
+    }
+    text << "oep " << summary->oep_found << ' ' << std::hex << summary->oep_va << ' '
+         << summary->oep_rva << '\n';
+}
+
+// -- PE32 crafting helpers ----------------------------------------------------
+
+struct Pe32ExportSpec {
+    std::uint32_t rva{};
+    const char* name{}; // nullptr = unnamed ordinal export
+};
+
+// A flat PE32 image exporting the requested table. Positions are the same
+// RVAs the PE32+ helper uses (0x1000 export dir, 0x1100 functions,
+// 0x1200 names, 0x1300 ordinals, 0x1400 strings); function bodies live at
+// the caller-chosen RVAs.
+std::vector<std::uint8_t> make_pe32_export_module(const char* module_name,
+                                                  const std::vector<Pe32ExportSpec>& exports)
+{
+    std::vector<std::uint8_t> image(0x2000, std::uint8_t{0});
+    const auto w16 = [&](const std::uint32_t rva, const std::uint16_t value) {
+        image[rva] = static_cast<std::uint8_t>(value);
+        image[rva + 1] = static_cast<std::uint8_t>(value >> 8);
+    };
+    const auto w32 = [&](const std::uint32_t rva, const std::uint32_t value) {
+        w16(rva, static_cast<std::uint16_t>(value));
+        w16(rva + 2, static_cast<std::uint16_t>(value >> 16));
+    };
+    const auto wstr = [&](const std::uint32_t rva, const char* const text) {
+        for (std::size_t i = 0; i <= std::strlen(text); ++i) {
+            image[rva + i] = static_cast<std::uint8_t>(text[i]);
+        }
+    };
+
+    w16(0, 0x5A4D);
+    w32(0x3C, 0x40);
+    w32(0x40, 0x00004550);
+    w16(0x44, 0x014C); // machine: i386
+    w16(0x46, 1);
+    w16(0x54, 0xE0);       // PE32 optional header size
+    w16(0x58, 0x010B);     // PE32 magic
+    w32(0x74, 0x10000000); // ImageBase (unused by the mapper)
+    w32(0x78, 0x1000);     // SectionAlignment
+    w32(0x7C, 0x200);      // FileAlignment
+    w32(0x90, 0x2000);     // SizeOfImage
+    w32(0x94, 0x200);      // SizeOfHeaders
+    w32(0xB4, 16);         // NumberOfRvaAndSizes (optional + 0x5C)
+    w32(0xB8, 0x1000);     // DataDirectory[0] export RVA
+    w32(0xBC, 0x100);
+
+    wstr(0x138, ".edata");
+    w32(0x140, 0x1000); // virtual size
+    w32(0x144, 0x1000); // virtual address
+    w32(0x148, 0x1000); // raw size
+    w32(0x14C, 0x1000); // raw pointer
+    w32(0x158, 0x40000040);
+
+    std::uint32_t named = 0;
+    for (const auto& export_entry : exports) {
+        if (export_entry.name != nullptr) {
+            ++named;
+        }
+    }
+    w32(0x1000 + 0x0C, 0x1050); // module name RVA
+    w32(0x1000 + 0x10, 1);      // ordinal base
+    w32(0x1000 + 0x14, static_cast<std::uint32_t>(exports.size()));
+    w32(0x1000 + 0x18, named);
+    w32(0x1000 + 0x1C, 0x1100); // functions
+    w32(0x1000 + 0x20, 0x1200); // names
+    w32(0x1000 + 0x24, 0x1300); // ordinals
+    wstr(0x1050, module_name);
+    for (std::size_t i = 0; i < exports.size(); ++i) {
+        w32(static_cast<std::uint32_t>(0x1100 + i * 4), exports[i].rva);
+    }
+    std::uint32_t name_rva = 0x1400;
+    std::uint32_t name_index = 0;
+    for (std::size_t i = 0; i < exports.size(); ++i) {
+        if (exports[i].name == nullptr) {
+            continue;
+        }
+        w32(static_cast<std::uint32_t>(0x1200 + name_index * 4), name_rva);
+        w16(static_cast<std::uint32_t>(0x1300 + name_index * 2), static_cast<std::uint16_t>(i));
+        wstr(name_rva, exports[i].name);
+        name_rva += static_cast<std::uint32_t>(std::strlen(exports[i].name) + 1);
+        ++name_index;
+    }
+    return image;
+}
+
+enum class Pe32DirMode {
+    kValid,  // DataDirectory[1] points at a real descriptor
+    kAbsent, // DataDirectory[1] RVA zero; candidate words sit at 0x2400
+    kWiped,  // DataDirectory[1] non-zero but its first descriptor is zero
+};
+
+// A flat PE32 import image. DataDirectory[3] (the exception slot) is always
+// non-zero garbage so the mis-offset read is observable. Thunk slots are
+// 4 bytes at 0x2200 (valid) or 0x2400 (absent/wiped scan candidates).
+std::vector<std::uint8_t> make_pe32_import_image(const std::vector<std::uint32_t>& thunks,
+                                                 const Pe32DirMode mode)
+{
+    std::vector<std::uint8_t> image(0x3000, std::uint8_t{0});
+    const auto w16 = [&](const std::uint32_t rva, const std::uint16_t value) {
+        image[rva] = static_cast<std::uint8_t>(value);
+        image[rva + 1] = static_cast<std::uint8_t>(value >> 8);
+    };
+    const auto w32 = [&](const std::uint32_t rva, const std::uint32_t value) {
+        w16(rva, static_cast<std::uint16_t>(value));
+        w16(rva + 2, static_cast<std::uint16_t>(value >> 16));
+    };
+    const auto wstr = [&](const std::uint32_t rva, const char* const text) {
+        for (std::size_t i = 0; i <= std::strlen(text); ++i) {
+            image[rva + i] = static_cast<std::uint8_t>(text[i]);
+        }
+    };
+
+    w16(0, 0x5A4D);
+    w32(0x3C, 0x40);
+    w32(0x40, 0x00004550);
+    w16(0x44, 0x014C);
+    w16(0x46, 1);
+    w16(0x54, 0xE0);
+    w16(0x58, 0x010B);
+    w32(0x74, 0x100000); // ImageBase
+    w32(0x78, 0x1000);   // SectionAlignment
+    w32(0x7C, 0x200);    // FileAlignment
+    w32(0x90, 0x3000);   // SizeOfImage
+    w32(0x94, 0x400);    // SizeOfHeaders
+    w32(0xB4, 16);       // NumberOfRvaAndSizes
+    // DataDirectory[3] at optional + 0x60 + 3*8 = 0xD0: nonzero garbage.
+    w32(0xD0, 0x2F00);
+    w32(0xD4, 0x10);
+    if (mode != Pe32DirMode::kAbsent) {
+        w32(0xC0, 0x2000); // DataDirectory[1] import RVA (PE32 base 0x60)
+        w32(0xC4, 40);
+    }
+    wstr(0x138, ".idata");
+    w32(0x140, 0x1000);
+    w32(0x144, 0x2000);
+    w32(0x148, 0x1000);
+    w32(0x14C, 0x2000);
+    w32(0x158, 0xC0000040);
+    if (mode == Pe32DirMode::kValid) {
+        w32(0x2000, 0);      // OriginalFirstThunk absent: merged IAT
+        w32(0x200C, 0x2300); // module name
+        w32(0x2010, 0x2200); // FirstThunk
+        for (std::size_t i = 0; i < thunks.size(); ++i) {
+            w32(static_cast<std::uint32_t>(0x2200 + i * 4), thunks[i]);
+        }
+        wstr(0x2300, "pe32.dll");
+    } else {
+        for (std::size_t i = 0; i < thunks.size(); ++i) {
+            w32(static_cast<std::uint32_t>(0x2400 + i * 4), thunks[i]);
+        }
+    }
+    return image;
+}
+
+std::uint32_t read32_at(const std::vector<std::uint8_t>& image, const std::size_t at)
+{
+    return static_cast<std::uint32_t>(image[at]) |
+           (static_cast<std::uint32_t>(image[at + 1]) << 8) |
+           (static_cast<std::uint32_t>(image[at + 2]) << 16) |
+           (static_cast<std::uint32_t>(image[at + 3]) << 24);
+}
+
+void write_bytes_file(const fs::path& path, const std::vector<std::uint8_t>& bytes)
+{
+    std::ofstream out(path, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(bytes.data()),
+              static_cast<std::streamsize>(bytes.size()));
+}
+
+// A one-module snapshot for the PE32 pipeline tests: the module image lives
+// at kFakeModuleBase and the Ldr scaffolding lets read_module_images rebuild
+// its export table. The sample image itself is dump-only (no snapshot region
+// at its base), so repair consumes the .bin bytes directly.
+void write_pe32_module_snapshot(const fs::path& path, const std::vector<std::uint8_t>& module_image)
+{
+    std::ofstream out(path, std::ios::binary);
+    sheller::snapshot::Writer writer(out);
+    static_cast<void>(writer.write_header({1, 64, 0}));
+    sheller::snapshot::Registers registers{};
+    registers.rip = kFakeModuleBase + 0x1100;
+    static_cast<void>(writer.write_registers(registers));
+    sheller::snapshot::Metadata metadata;
+    metadata.teb_address = 0x10000;
+    metadata.image_base = kFakeModuleBase;
+    metadata.entry_address = registers.rip;
+    static_cast<void>(writer.write_metadata(metadata));
+    const auto put = [](std::vector<std::uint8_t>& bytes, const std::size_t offset,
+                        const std::uint64_t value, const std::size_t width) {
+        for (std::size_t i = 0; i < width; ++i) {
+            bytes[offset + i] = static_cast<std::uint8_t>(value >> (8 * i));
+        }
+    };
+    const auto write_region = [&](const std::uint64_t base,
+                                  const std::vector<std::uint8_t>& bytes) {
+        sheller::snapshot::RegionHeader header;
+        header.base_address = base;
+        header.size = bytes.size();
+        header.protection = 0x40;
+        header.type = 0x01000000;
+        header.content = sheller::snapshot::kContentPresent;
+        static_cast<void>(writer.write_region(header, bytes.data()));
+    };
+    write_region(kFakeModuleBase, module_image);
+    std::vector<std::uint8_t> teb(0x1000, 0);
+    put(teb, 0x60, 0x11000, 8);
+    write_region(0x10000, teb);
+    std::vector<std::uint8_t> peb(0x1000, 0);
+    put(peb, 0x18, 0x12000, 8);
+    write_region(0x11000, peb);
+    std::vector<std::uint8_t> ldr(0x1000, 0);
+    put(ldr, 0x10, 0x13000, 8);
+    write_region(0x12000, ldr);
+    std::vector<std::uint8_t> entry(0x1000, 0);
+    put(entry, 0x00, 0x13000, 8);
+    put(entry, 0x08, 0x13000, 8);
+    put(entry, 0x30, kFakeModuleBase, 8);
+    put(entry, 0x40, 0x2000, 4);
+    put(entry, 0x58, 8, 2);
+    put(entry, 0x60, 0x14000, 8);
+    write_region(0x13000, entry);
+    std::vector<std::uint8_t> name(0x1000, 0);
+    name[0] = 'f';
+    name[1] = 0;
+    name[2] = 'a';
+    name[3] = 0;
+    name[4] = 'k';
+    name[5] = 0;
+    name[6] = 'e';
+    name[7] = 0; // UTF-16 "fake"
+    write_region(0x14000, name);
+    static_cast<void>(writer.finalize_region_count());
+}
+
 } // namespace
 
 TEST(RepairPieces, SplitForwarderHostsBindOnlyTheirOwnIatSlots)
@@ -998,4 +1285,302 @@ TEST(RepairPieces, SplitForwarderHostsBindOnlyTheirOwnIatSlots)
     EXPECT_EQ(read64(0x2158), 0x70001100U);
     EXPECT_EQ(read64(0x2160), 0x60001100U);
     EXPECT_EQ(read64(0x2168), 0U);
+}
+
+// -- PE32 layout / ordinal / evidence-gate tests ------------------------------
+
+TEST(Pe32Repair, WalksTheRealImportDirectoryNotTheExceptionSlot)
+{
+    const auto module = make_pe32_export_module(
+        "pe32.dll", {{0x1800, "named_a"}, {0x1810, "named_b"}, {0x1820, nullptr}});
+    unpack::ExportsMapper mapper;
+    ASSERT_EQ(mapper.add_module("pe32.dll", 0x60000000, module.data(), module.size()), 3U);
+    auto image = make_pe32_import_image({0x60001800, 0x60001810, 0x60001820}, Pe32DirMode::kValid);
+    const auto initial = unpack::audit_import_table(image.data(), image.size(), mapper);
+    ASSERT_EQ(initial.state, unpack::ImportTableState::kWalked);
+    EXPECT_EQ(initial.audit.covered_count, 3U);
+    EXPECT_TRUE(initial.audit.uncovered.empty());
+
+    std::vector<std::uint32_t> ordinal_slots;
+    const auto synth = unpack::synthesize_name_imports(image, mapper, &ordinal_slots);
+    EXPECT_EQ(synth.covered_count, 3U);
+    EXPECT_TRUE(synth.uncovered.empty());
+    const auto slot0 = read32_at(image, 0x2200);
+    const auto slot1 = read32_at(image, 0x2204);
+    const auto slot2 = read32_at(image, 0x2208);
+    EXPECT_LT(slot0, image.size());
+    EXPECT_LT(slot1, image.size());
+    EXPECT_EQ(slot0 % 2, 0U); // PE32 hint/name records are 2-byte aligned
+    EXPECT_EQ(slot1 % 2, 0U);
+    EXPECT_EQ(slot2, 0x80000003U); // ordinal base 1 + function index 2
+    ASSERT_EQ(ordinal_slots.size(), 1U);
+    EXPECT_EQ(ordinal_slots[0], 0x2208U);
+    // The exception directory slot is never read as the import directory.
+    EXPECT_EQ(read32_at(image, 0xD0), 0x2F00U);
+    EXPECT_EQ(read32_at(image, 0xC0), 0x2000U);
+
+    const auto residual = unpack::audit_residual_abs_va(image.data(), image.size(), &ordinal_slots);
+    EXPECT_EQ(residual.residual.size(), 0U);
+    EXPECT_EQ(residual.covered_count, 3U);
+    std::string reason;
+    EXPECT_TRUE(
+        unpack::validate_repaired_image(image.data(), image.size(), true, &ordinal_slots, &reason))
+        << reason;
+}
+
+TEST(Pe32Repair, HighBitBoundVaResolvesAsVa)
+{
+    const auto module = make_pe32_export_module("high.dll", {{0x1800, "high_named"}});
+    unpack::ExportsMapper mapper;
+    ASSERT_EQ(mapper.add_module("high.dll", 0x80000000, module.data(), module.size()), 1U);
+    auto image = make_pe32_import_image({0x80001800}, Pe32DirMode::kValid);
+    const auto initial = unpack::audit_import_table(image.data(), image.size(), mapper);
+    EXPECT_EQ(initial.audit.covered_count, 1U);
+    std::vector<std::uint32_t> ordinal_slots;
+    const auto synth = unpack::synthesize_name_imports(image, mapper, &ordinal_slots);
+    EXPECT_EQ(synth.covered_count, 1U);
+    EXPECT_TRUE(ordinal_slots.empty());
+    EXPECT_LT(read32_at(image, 0x2200), image.size()); // rewritten to a name record
+}
+
+TEST(Pe32Repair, LowAddressExportResolves)
+{
+    const auto module = make_pe32_export_module("low.dll", {{0x1800, "low_named"}});
+    unpack::ExportsMapper mapper;
+    // Module base below the image end: the bound VA is small but is still an
+    // absolute export address, not an in-image lookup RVA.
+    ASSERT_EQ(mapper.add_module("low.dll", 0x1000, module.data(), module.size()), 1U);
+    auto image = make_pe32_import_image({0x2800}, Pe32DirMode::kValid);
+    const auto initial = unpack::audit_import_table(image.data(), image.size(), mapper);
+    EXPECT_EQ(initial.audit.covered_count, 1U);
+    EXPECT_TRUE(initial.audit.uncovered.empty());
+}
+
+TEST(Pe32Repair, IsolatedResolvableWordIsNotAThunkArray)
+{
+    const auto module = make_pe32_export_module("cb.dll", {{0x1800, "callback"}});
+    unpack::ExportsMapper mapper;
+    ASSERT_EQ(mapper.add_module("cb.dll", 0x60000000, module.data(), module.size()), 1U);
+    // One resolvable word in a section is a callback pointer, not an IAT.
+    auto image = make_pe32_import_image({0x60001800}, Pe32DirMode::kAbsent);
+    std::vector<std::uint32_t> ordinal_slots;
+    const auto audit = unpack::reconstruct_imports(image, mapper, &ordinal_slots);
+    EXPECT_EQ(audit.covered_count, 0U);
+    EXPECT_EQ(read32_at(image, 0xC0), 0U); // no appended table, DD[1] untouched
+}
+
+TEST(Pe32Repair, ThreeConsecutiveWordsReconstructAWidthAwareTable)
+{
+    const auto module =
+        make_pe32_export_module("run.dll", {{0x1800, "ra"}, {0x1810, "rb"}, {0x1820, "rc"}});
+    unpack::ExportsMapper mapper;
+    ASSERT_EQ(mapper.add_module("run.dll", 0x60000000, module.data(), module.size()), 3U);
+    auto image = make_pe32_import_image({0x60001800, 0x60001810, 0x60001820}, Pe32DirMode::kAbsent);
+    std::vector<std::uint32_t> ordinal_slots;
+    const auto audit = unpack::reconstruct_imports(image, mapper, &ordinal_slots);
+    EXPECT_EQ(audit.covered_count, 3U);
+    const auto dir = read32_at(image, 0xC0);
+    ASSERT_NE(dir, 0U);
+    const auto ilt = read32_at(image, dir);
+    ASSERT_NE(ilt, 0U);
+    for (int i = 0; i < 3; ++i) {
+        const auto value = read32_at(image, ilt + static_cast<std::size_t>(i) * 4);
+        ASSERT_NE(value, 0U);
+        EXPECT_LT(value, image.size());
+        EXPECT_EQ(value % 2, 0U); // PE32 hint/name records are 2-byte aligned
+    }
+    EXPECT_EQ(read32_at(image, ilt + 12), 0U);      // ILT terminator
+    EXPECT_EQ(read32_at(image, dir + 16), 0x2400U); // FirstThunk = original slot RVA
+    std::string reason;
+    EXPECT_TRUE(
+        unpack::validate_repaired_image(image.data(), image.size(), true, &ordinal_slots, &reason))
+        << reason;
+}
+
+TEST(Pe32Pipeline, CompleteOnValidDirectoryAndFailedOnWiped)
+{
+    const auto dir = sheller_test::temp_path("sheller_pe32_pipeline");
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const auto snap = dir / "pe32.snap";
+    write_pe32_module_snapshot(
+        snap, make_pe32_export_module("pe32.dll", {{0x1100, "pe32_named"}, {0x1120, nullptr}}));
+    const std::uint64_t base = 0x500000;
+    const auto write_dump = [&](const Pe32DirMode mode, const std::vector<std::uint32_t>& thunks,
+                                const char* name) {
+        const auto dump = dir / name;
+        fs::create_directories(dump);
+        write_bytes_file(dump / (hex16(base) + ".bin"), make_pe32_import_image(thunks, mode));
+        std::ofstream manifest(dump / "manifest.txt");
+        manifest << "0000000000500000 0000000000003000 01000000 00000040 0000000000500000\n";
+        return dump;
+    };
+    // Valid PE32 directory: name + ordinal repair in place; DD[3] (the
+    // mis-offset slot) is never read or written.
+    {
+        const auto dump = write_dump(Pe32DirMode::kValid,
+                                     {static_cast<std::uint32_t>(kFakeModuleBase + 0x1100),
+                                      static_cast<std::uint32_t>(kFakeModuleBase + 0x1120)},
+                                     "dump-valid");
+        const auto out = dir / "out-valid";
+        const auto summary = unpack::repair_dump(snap, dump, out);
+        ASSERT_TRUE(summary.has_value());
+        ASSERT_EQ(summary->regions.size(), 1U);
+        const auto& region = summary->regions.front();
+        EXPECT_EQ(region.verdict, unpack::RepairVerdict::kComplete) << region.detail;
+        EXPECT_EQ(region.covered, 2U);
+        EXPECT_TRUE(region.uncovered.empty());
+        EXPECT_TRUE(region.residual_abs_va.empty());
+        const auto repaired = read_whole(out / ("repaired_" + hex16(base) + ".exe"));
+        ASSERT_GE(repaired.size(), 0x1000U);
+        const auto e_lfanew = read32_at(repaired, 0x3C);
+        const auto optional = e_lfanew + 4 + 20;
+        EXPECT_EQ(read32_at(repaired, optional + 0x60 + 8), 0x2000U);     // real DD[1]
+        EXPECT_EQ(read32_at(repaired, optional + 0x60 + 3 * 8), 0x2F00U); // DD[3] untouched
+    }
+    // Wiped directory with one isolated resolvable word: no walkable
+    // descriptor and no reconstruction -> failed, never complete.
+    {
+        const auto dump =
+            write_dump(Pe32DirMode::kWiped, {static_cast<std::uint32_t>(kFakeModuleBase + 0x1100)},
+                       "dump-wiped");
+        const auto out = dir / "out-wiped";
+        const auto summary = unpack::repair_dump(snap, dump, out);
+        ASSERT_TRUE(summary.has_value());
+        ASSERT_EQ(summary->regions.size(), 1U);
+        const auto& region = summary->regions.front();
+        EXPECT_EQ(region.verdict, unpack::RepairVerdict::kFailed);
+        EXPECT_NE(region.detail.find("导入目录不可行走"), std::string::npos) << region.detail;
+    }
+}
+
+// Gated real PE32 corpus layout check on a pre-captured snapshot+dump pair
+// (SHELLER_REPAIR_SNAP / _DUMP / _OUT): the real import directory is walked
+// (covered > 0), the exception slot is never repurposed, and a complete
+// verdict carries zero residual. Modules whose body the capture world omits
+// legitimately stay uncovered (partial) - the residual count must then equal
+// the uncovered count exactly.
+TEST(RepairPipeline, FixedPe32CorpusLayout)
+{
+    // Independent variables from the x64 harness: an unfiltered run must be
+    // able to configure both corpus sets at once.
+    const auto snap = env_value("SHELLER_PE32_SNAP");
+    const auto dump = env_value("SHELLER_PE32_DUMP");
+    const auto out = env_value("SHELLER_PE32_OUT");
+    if (snap.empty() || dump.empty() || out.empty()) {
+        GTEST_SKIP() << "fixed PE32 corpus inputs not configured";
+    }
+    const fs::path out_dir = fs::path{out} / "pe32";
+    fs::remove_all(out_dir);
+    fs::create_directories(out_dir);
+    const auto summary = unpack::repair_dump(fs::path{snap}, fs::path{dump}, out_dir);
+    ASSERT_TRUE(summary.has_value()) << "repair error=" << static_cast<int>(summary.error());
+    const unpack::RegionRepairReport* image_region = nullptr;
+    for (const auto& region : summary->regions) {
+        if (region.expected_bytes > 0x10000 &&
+            (image_region == nullptr || region.expected_bytes > image_region->expected_bytes)) {
+            image_region = &region;
+        }
+    }
+    ASSERT_NE(image_region, nullptr) << "no image region in the fixed inputs";
+    EXPECT_GT(image_region->covered, 0U);
+    EXPECT_EQ(image_region->residual_abs_va.size(), image_region->uncovered.size());
+    if (image_region->uncovered.empty()) {
+        EXPECT_EQ(image_region->verdict, unpack::RepairVerdict::kComplete);
+        EXPECT_TRUE(image_region->residual_abs_va.empty());
+    }
+    const auto repaired = read_whole(out_dir / ("repaired_" + hex16(image_region->base) + ".exe"));
+    ASSERT_GE(repaired.size(), 0x200U);
+    const auto e_lfanew = read32_at(repaired, 0x3C);
+    const auto optional = e_lfanew + 4 + 20;
+    EXPECT_EQ(repaired[optional], 0x0B);
+    EXPECT_EQ(repaired[optional + 1], 0x01);                 // PE32 magic
+    EXPECT_NE(read32_at(repaired, optional + 0x60 + 8), 0U); // real PE32 DD[1]
+    // DD[3] must equal the pre-repair value: the repair never writes it.
+    const auto bin = read_whole(fs::path{dump} / (hex16(image_region->base) + ".bin"));
+    if (bin.size() >= 0x100) {
+        const auto bin_optional = read32_at(bin, 0x3C) + 4 + 20;
+        EXPECT_EQ(read32_at(repaired, optional + 0x60 + 3 * 8),
+                  read32_at(bin, bin_optional + 0x60 + 3 * 8));
+    }
+}
+
+TEST(Pe32Repair, AbsentDirectoryIsZeroThunkComplete)
+{
+    // DD[1] RVA zero: a genuinely import-free image is complete with zero
+    // thunks, not a wiped-directory failure.
+    auto image = make_pe32_import_image({}, Pe32DirMode::kAbsent);
+    unpack::ExportsMapper mapper;
+    const auto audit = unpack::audit_import_table(image.data(), image.size(), mapper);
+    EXPECT_EQ(audit.state, unpack::ImportTableState::kAbsent);
+    std::string reason;
+    EXPECT_TRUE(unpack::validate_repaired_image(image.data(), image.size(), true, nullptr, &reason))
+        << reason;
+}
+
+TEST(Pe32Repair, DeclaredSpanPastTheImageIsMalformed)
+{
+    auto image = make_pe32_import_image({}, Pe32DirMode::kValid);
+    // DD[1] RVA 0x2000 + size 0x2000 reaches past the 0x3000 image.
+    image[0xC4] = 0x00;
+    image[0xC5] = 0x20;
+    image[0xC6] = 0x00;
+    image[0xC7] = 0x00;
+    unpack::ExportsMapper mapper;
+    const auto audit = unpack::audit_import_table(image.data(), image.size(), mapper);
+    EXPECT_EQ(audit.state, unpack::ImportTableState::kMalformed);
+}
+
+TEST(Pe32Repair, LowAddressRunScanReconstructs)
+{
+    // Three consecutive low-address exports (module base 0x1000, VAs < image
+    // size) must still qualify in the section-bounded run scanner.
+    const auto module =
+        make_pe32_export_module("lowrun.dll", {{0x1800, "la"}, {0x1810, "lb"}, {0x1820, "lc"}});
+    unpack::ExportsMapper mapper;
+    ASSERT_EQ(mapper.add_module("lowrun.dll", 0x1000, module.data(), module.size()), 3U);
+    auto image = make_pe32_import_image({0x2800, 0x2810, 0x2820}, Pe32DirMode::kAbsent);
+    std::vector<std::uint32_t> ordinal_slots;
+    const auto audit = unpack::reconstruct_imports(image, mapper, &ordinal_slots);
+    EXPECT_EQ(audit.covered_count, 3U);
+    const auto dir = read32_at(image, 0xC0);
+    ASSERT_NE(dir, 0U);
+    EXPECT_EQ(read32_at(image, dir + 16), 0x2400U);
+}
+
+TEST(RepairPieces, ZeroImportImageIsAbsent)
+{
+    auto image = make_import_image({});
+    for (int i = 0; i < 4; ++i) {
+        image[0xD0 + i] = 0; // PE32+ DataDirectory[1] RVA
+    }
+    unpack::ExportsMapper mapper;
+    const auto audit = unpack::audit_import_table(image.data(), image.size(), mapper);
+    EXPECT_EQ(audit.state, unpack::ImportTableState::kAbsent);
+}
+
+TEST(Pe32Pipeline, OverlappingManifestMemberFailsInsteadOfOverrunning)
+{
+    const auto dir = sheller_test::temp_path("sheller_pe32_overlap");
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const auto snap = dir / "pe32.snap";
+    write_pe32_module_snapshot(snap, make_pe32_export_module("pe32.dll", {{0x1100, "named"}}));
+    const auto dump = dir / "dump";
+    fs::create_directories(dump);
+    write_bytes_file(dump / "0000000000500000.bin",
+                     make_pe32_import_image({static_cast<std::uint32_t>(kFakeModuleBase + 0x1100)},
+                                            Pe32DirMode::kValid));
+    write_bytes_file(dump / "0000000000501000.bin", std::vector<std::uint8_t>(0x3000, 0xAB));
+    std::ofstream manifest(dump / "manifest.txt");
+    manifest << "0000000000500000 0000000000003000 01000000 00000040 0000000000500000\n"
+             << "0000000000501000 0000000000003000 01000000 00000040 0000000000501000\n";
+    manifest.close();
+    const auto summary = unpack::repair_dump(snap, dump, dir / "out");
+    ASSERT_TRUE(summary.has_value());
+    bool failed = false;
+    for (const auto& region : summary->regions) {
+        failed = failed || region.verdict == unpack::RepairVerdict::kFailed;
+    }
+    EXPECT_TRUE(failed) << "an overlapping manifest member must fail, not overrun";
 }

@@ -28,6 +28,11 @@ class ExportsMapper {
     struct Resolved {
         std::string module;
         std::string function; // export name, or "#<ordinal>"
+        // True when the registration was an unnamed ordinal export: the
+        // typed identity lets the repair write the ordinal lookup form
+        // instead of a literal "#n" hint/name record.
+        bool by_ordinal{};
+        std::uint16_t ordinal{};
     };
 
     // Interval attribution: the export whose computed VA is the nearest at or
