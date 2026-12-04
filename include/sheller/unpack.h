@@ -37,11 +37,21 @@ struct RegionRepairReport {
     std::uint64_t expected_bytes{};
     std::uint64_t actual_bytes{};
     std::uint64_t first_dirty_page{}; // 0 when the guest never wrote here
+    // Thunks the final audit attributed (name/ordinal lookup form or an
+    // exact exported VA); covered + uncovered is the walked thunk count.
+    std::uint64_t covered{};
     std::vector<UncoveredThunk> uncovered;
     // Post-repair residual audit: thunks in the covered tables that are not
     // name-record form after the repair. complete verdicts MUST have this
     // empty; partial verdicts carry exactly the uncovered set.
     std::vector<UncoveredThunk> residual_abs_va;
+    // Relocation annotation: the product keeps the header's ImageBase and
+    // relocation directory untouched. When the capture-time base differs from
+    // ImageBase the copy is not "reloadable at its preferred base" as-is and
+    // needs relocation reconciliation; a report never claims it was applied.
+    bool relocate_needed{};
+    std::uint64_t runtime_base{};
+    std::uint64_t preferred_base{};
     std::string detail; // failure reason when verdict is kFailed
 };
 
