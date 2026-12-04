@@ -65,6 +65,18 @@ inline bool file_on()
     return on;
 }
 
+// Allocation answers ([alloc]): the actual base/size an allocation seam
+// mapped, its issuer attribution, and the protection flips applied. The
+// syscall event records only the request's argument slots; the mapped span
+// has no event face, so this is the channel that makes it observable. Off by
+// default: nothing is rendered and the event stream and every golden stay
+// untouched.
+inline bool alloc_on()
+{
+    static const bool on = std::getenv("SHELLER_ALLOC_TRACE") != nullptr;
+    return on;
+}
+
 // Code-hook registration surface ([hookinv]): the trap/stub half at apply time
 // and the intercept/window half at hook registration, once per run. The two
 // lines sum to the chain unicorn scans for every covered instruction, which is

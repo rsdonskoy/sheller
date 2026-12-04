@@ -1,9 +1,11 @@
 #include "engine_hooks.h"
 
+#include "alloc_space.h"
 #include "diag_trace.h"
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <format>
 #include <string>
 #include <vector>
@@ -43,7 +45,7 @@ bool on_mem_write_prot_callback(uc_engine* const uc, const uc_mem_type, const st
 {
     auto* state = static_cast<SyscallRunState*>(user_data);
     auto* ledger = state->write_ledger;
-    auto protection = ledger->writable_protection_at(address);
+    auto protection = ledger->tracked_protection_at(address);
     if (protection == 0 && state->write_ledger != nullptr) {
         // A PAGE_GUARD|PAGE_READWRITE region on the guest stack is the
         // kernel's auto-commit stack — the first touch below the committed
@@ -95,6 +97,14 @@ bool on_mem_write_prot_callback(uc_engine* const uc, const uc_mem_type, const st
     const std::uint64_t first_page = address & ~(kLedgerPageSize - 1);
     const std::uint64_t last_page = (address + size - 1) & ~(kLedgerPageSize - 1);
     for (auto page = first_page; page <= last_page; page += kLedgerPageSize) {
+        // A cross-page store is reported at its starting address with the
+        // full size, so a store starting on the last tracked page can name a
+        // neighbouring engine page. The guest never owned that page: granting
+        // it write would make the emulator's permissions disagree with the
+        // engine query (and with what a real kernel would allow).
+        if (ledger->engine_owned(page)) {
+            continue;
+        }
         state->pending_write_grants.push_back(
             {page, static_cast<std::uint32_t>(protection_to_perms(protection) | UC_PROT_WRITE)});
     }
@@ -245,7 +255,7 @@ void on_syscall_run_block(uc_engine* uc, const std::uint64_t address, const std:
     if (state->region_map != nullptr && (state->event_sink || state->xfer_number != 0 ||
                                          state->esp_stop_goal == EspStopGoal::kArmThenNextXfer)) {
         const auto attribution = state->region_map->query(address);
-        if (attribution.has_value()) {
+        if (attribution.has_value() && !attribution->engine_origin) {
             const auto previous_identity = state->last_identity;
             const auto previous_territory = state->last_territory;
             const bool previous_valid = state->last_identity_valid;
@@ -364,7 +374,6 @@ void apply_guest_allocation(uc_engine* const uc, const syscalls::SyscallFrame& f
 {
     auto* const ledger = state.write_ledger;
     auto* const region_map = state.region_map;
-    auto base = outcome.map_base != 0 ? outcome.map_base : kAllocationBaseStart;
     // Record and honor the requested protection: the shellcode pattern
     // allocates PAGE_EXECUTE_* and jumps straight in, and a fetch fault on a
     // fresh allocation has no handler to claim it. The ledger keeps the true
@@ -374,6 +383,111 @@ void apply_guest_allocation(uc_engine* const uc, const syscalls::SyscallFrame& f
     const auto protection =
         outcome.alloc_protection != 0 ? outcome.alloc_protection : kPageReadWrite;
     const auto perms = protection_to_perms(protection) & ~UC_PROT_WRITE;
+
+    if (state.guest_mode == GuestMode::kX86) {
+        // x86 selection is a full-span first-fit over the live mapping: the
+        // 4GB space is shared with the snapshot's captured regions, so a bare
+        // bump cursor could land on occupied pages. An explicit preference is
+        // the search floor (the policy already validated its alignment and
+        // representability); the auto form continues from the shared cursor
+        // inside the loader layout's allocation band.
+        constexpr std::uint64_t kX86AddressSpaceEnd = 0x100000000ull;
+        const auto& layout = layout_for(GuestMode::kX86);
+        const bool explicit_base = outcome.map_base != 0;
+        // The automatic range D2 pins: [alloc_base + 0x21000, alloc_end). The
+        // shared cursor starts there but a caller that skipped the plan
+        // (unit seams, a future reusable assembly) must not fall below it.
+        const std::uint64_t auto_floor = layout.alloc_base + 0x21000;
+        const std::uint64_t floor =
+            explicit_base ? outcome.map_base : (std::max)(state.valloc_cursor, auto_floor);
+        const std::uint64_t limit = explicit_base ? kX86AddressSpaceEnd : layout.alloc_end;
+        const bool stub_reserved = state.wow64_stub_seeded || state.wow64_stub_page_live;
+        const auto reserved = standard_reserved_spans(stub_reserved);
+        const auto span = find_free_alloc_span(uc, floor, outcome.map_size, limit, reserved);
+        if (!span.has_value() || uc_mem_map(uc, *span, outcome.map_size, perms) != UC_ERR_OK) {
+            outcome.status = kStatusNoMemory;
+            return;
+        }
+        const auto mapped_base = static_cast<std::uint32_t>(*span);
+        const auto mapped_size = static_cast<std::uint32_t>(outcome.map_size);
+        // Evidence channel: the guest's in/out slots as they arrive (the raw
+        // 8 bytes at each pointer show the neighbouring ULONG the old fixed
+        // 8-byte read folded into the request).
+        if (diag::wanted(sheller::log::level::kDebug, diag::alloc_on())) {
+            std::array<std::uint8_t, 8> base_raw{};
+            std::array<std::uint8_t, 8> size_raw{};
+            static_cast<void>(uc_mem_read(uc, frame.rdx, base_raw.data(), base_raw.size()));
+            static_cast<void>(uc_mem_read(uc, frame.r9, size_raw.data(), size_raw.size()));
+            const auto raw64 = [](const std::array<std::uint8_t, 8>& bytes) {
+                std::uint64_t value = 0;
+                std::memcpy(&value, bytes.data(), sizeof value);
+                return value;
+            };
+            diag::emit(sheller::log::level::kDebug, true,
+                       "[alloc] slots base_ptr=0x{:x} raw64=0x{:016x} size_ptr=0x{:x} "
+                       "raw64=0x{:016x} parsed_base=0x{:x} parsed_size=0x{:x}",
+                       frame.rdx, raw64(base_raw), frame.r9, raw64(size_raw), outcome.map_base,
+                       outcome.map_size);
+        }
+        // The two output slots are 4-byte ULONG_PTRs. Both full spans are
+        // probed before anything is written so a refused answer leaves the
+        // guest byte-identical (the same shape the policy-side out-answers
+        // keep). The upper bound leaves room for the whole four-byte span
+        // inside the 32-bit address space; the originals are captured for the
+        // rollback.
+        constexpr std::uint64_t kX86LastSlot = 0xFFFFFFFFull - (sizeof mapped_base - 1);
+        const bool base_span_mapped = frame.rdx != 0 && frame.rdx <= kX86LastSlot &&
+                                      guest_span_mapped(uc, frame.rdx, sizeof mapped_base);
+        const bool size_span_mapped = frame.r9 != 0 && frame.r9 <= kX86LastSlot &&
+                                      guest_span_mapped(uc, frame.r9, sizeof mapped_size);
+        if (!base_span_mapped || !size_span_mapped) {
+            // Asked to report into memory the guest may not write: refuse
+            // before any store, undo nothing (nothing happened yet), and
+            // answer the access violation with zero write-back.
+            static_cast<void>(uc_mem_unmap(uc, *span, outcome.map_size));
+            outcome.status = syscalls::kStatusAccessViolation;
+            return;
+        }
+        std::uint32_t base_before = 0;
+        std::uint32_t size_before = 0;
+        static_cast<void>(uc_mem_read(uc, frame.rdx, &base_before, sizeof base_before));
+        static_cast<void>(uc_mem_read(uc, frame.r9, &size_before, sizeof size_before));
+        const bool wrote_base =
+            uc_mem_write(uc, frame.rdx, &mapped_base, sizeof mapped_base) == UC_ERR_OK;
+        const bool wrote_size =
+            uc_mem_write(uc, frame.r9, &mapped_size, sizeof mapped_size) == UC_ERR_OK;
+        if (!wrote_base || !wrote_size) {
+            // Undo the mapping and every slot already written, then answer
+            // the access violation: no ledger record and no success fact.
+            static_cast<void>(uc_mem_unmap(uc, *span, outcome.map_size));
+            if (wrote_base) {
+                static_cast<void>(uc_mem_write(uc, frame.rdx, &base_before, sizeof base_before));
+            }
+            if (wrote_size) {
+                static_cast<void>(uc_mem_write(uc, frame.r9, &size_before, sizeof size_before));
+            }
+            outcome.status = syscalls::kStatusAccessViolation;
+            return;
+        }
+        outcome.map_base = *span;
+        ledger->add_region(*span, outcome.map_size, protection, kMemPrivate);
+        if (region_map != nullptr) {
+            region_map->register_region(*span, outcome.map_size, protection, kMemPrivate,
+                                        sample_issued);
+        }
+        diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+                   "[alloc] route=nt x86 base=0x{:x} size=0x{:x} prot=0x{:x} explicit={} sample={}",
+                   *span, outcome.map_size, protection, explicit_base, sample_issued);
+        // The shared cursor advances only past an auto allocation's commit;
+        // an explicit placement is seen by later searches through the live
+        // mapping, so it does not move the cursor.
+        if (!explicit_base && *span + outcome.map_size > state.valloc_cursor) {
+            state.valloc_cursor = *span + outcome.map_size;
+        }
+        return;
+    }
+
+    auto base = outcome.map_base != 0 ? outcome.map_base : kAllocationBaseStart;
     for (int attempt = 0; attempt < 64; ++attempt) {
         if (uc_mem_map(uc, base, outcome.map_size, perms) == UC_ERR_OK) {
             const std::uint64_t mapped_base = base;
@@ -415,7 +529,12 @@ void on_behavior_mem_read(uc_engine* const uc, const uc_mem_type, const std::uin
     const auto rip = read_rip(uc);
     if (state->sample_module_known && state->region_map != nullptr) {
         const auto attribution = state->region_map->query(rip);
-        if (attribution.has_value() && attribution->module_index != state->sample_module_index &&
+        // An engine-owned range counts as unattributed here: before its
+        // registration the query answered nothing and the read was recorded,
+        // so suppressing it now would change the behavior face without any
+        // sample-side cause.
+        if (attribution.has_value() && !attribution->engine_origin &&
+            attribution->module_index != state->sample_module_index &&
             !attribution->runtime_registered) {
             return;
         }
@@ -965,17 +1084,39 @@ void apply_thread_creation(SyscallRunState* state, uc_engine* const uc,
     constexpr std::uint64_t kThreadTebSize = 0x1000;
     const auto& layout = layout_for(state->guest_mode);
     const std::uint64_t total = kThreadTebSize + kThreadStackSize;
-    const std::uint64_t base = (state->valloc_cursor + 0xFF) & ~static_cast<std::uint64_t>(0xFF);
-    if (base + total > layout.alloc_end) {
-        outcome.status = kStatusNoMemory;
-        outcome.thread_create = false;
-        return;
-    }
-    state->valloc_cursor = base + total;
-    if (uc_mem_map(uc, base, static_cast<std::size_t>(total), UC_PROT_ALL) != UC_ERR_OK) {
-        outcome.status = kStatusNoMemory;
-        outcome.thread_create = false;
-        return;
+    std::uint64_t base = 0;
+    if (state->guest_mode == GuestMode::kX86) {
+        // Same full-span first-fit the other x86 allocators use: the TEB and
+        // stack must not land on a captured region or a previous mapping.
+        const auto reserved =
+            standard_reserved_spans(state->wow64_stub_seeded || state->wow64_stub_page_live);
+        const auto span =
+            find_free_alloc_span(uc, state->valloc_cursor, total, layout.alloc_end, reserved);
+        if (!span.has_value()) {
+            outcome.status = kStatusNoMemory;
+            outcome.thread_create = false;
+            return;
+        }
+        base = *span;
+        if (uc_mem_map(uc, base, static_cast<std::size_t>(total), UC_PROT_ALL) != UC_ERR_OK) {
+            outcome.status = kStatusNoMemory;
+            outcome.thread_create = false;
+            return;
+        }
+        state->valloc_cursor = base + total;
+    } else {
+        base = (state->valloc_cursor + 0xFF) & ~static_cast<std::uint64_t>(0xFF);
+        if (base + total > layout.alloc_end) {
+            outcome.status = kStatusNoMemory;
+            outcome.thread_create = false;
+            return;
+        }
+        state->valloc_cursor = base + total;
+        if (uc_mem_map(uc, base, static_cast<std::size_t>(total), UC_PROT_ALL) != UC_ERR_OK) {
+            outcome.status = kStatusNoMemory;
+            outcome.thread_create = false;
+            return;
+        }
     }
     // TEB + stack join the attribution map as infrastructure private data:
     // control flow never enters them (xfer silence is structural), but the

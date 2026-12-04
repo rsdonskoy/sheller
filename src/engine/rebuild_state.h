@@ -750,6 +750,10 @@ struct SyscallRunState {
     // Fidelity dispatch mode + engine-side SEH dispatch state.
     bool fidelity_dispatch{};
     seh::SehDispatchState seh;
+    // True when the x86 SEH transition/scratch range was registered as
+    // engine-owned (region map + write-ledger query). The protection sync on
+    // NtProtectVirtualMemory reads it to keep the answered protection current.
+    bool seh_region_registered{};
     // Directory-mode boundary runtime: the
     // trap stop points as constructed, the fired stop's diagnosis, and
     // the explicit API Set resolution context (directory map; empty in the

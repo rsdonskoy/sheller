@@ -86,9 +86,29 @@ class MemWriteLedger {
     // the ledger.
     [[nodiscard]] bool writer_is_sample_code(std::uint64_t pc) const;
 
-    // The captured protection of the writable region containing the address,
-    // or 0 when none (the caller re-derives the re-grant permissions).
+    // The protection the guest may write the address at: the tracked writable
+    // region's captured protection, else an engine-owned range's protection,
+    // or 0 when neither covers it. This is the out-parameter validation
+    // answer ("may the guest legally store here?"), which is why the engine's
+    // SEH transition/scratch range answers writable without joining the dirty
+    // tracking.
     [[nodiscard]] std::uint32_t writable_protection_at(std::uint64_t address) const;
+
+    // The tracked-region-only answer the FIRST-WRITE fault hook uses: engine
+    // ranges never grant a first-touch write, accumulate a dirty page or join
+    // the writer verdict, so the hook must not see them.
+    [[nodiscard]] std::uint32_t tracked_protection_at(std::uint64_t address) const;
+
+    // A successful protection flip over an engine range updates the answered
+    // protection in place (the caller also flips the ordinary tracked
+    // regions through set_writable when the span covers them).
+    void set_engine_protection(std::uint64_t base, std::uint64_t size, std::uint32_t protection);
+
+    // True when the address belongs to an engine-owned range. The first-write
+    // hook uses it to keep deferred write grants off engine pages: a
+    // cross-page store starting on a tracked page must not re-grant a
+    // neighbouring engine page the guest never owned.
+    [[nodiscard]] bool engine_owned(std::uint64_t address) const;
 
     // Marks the regions covering [base, base + size) guest-writable - an
     // NtProtectVirtualMemory request: subsequent first-touch
@@ -105,12 +125,15 @@ class MemWriteLedger {
     };
     [[nodiscard]] std::optional<RegionView> find_region(std::uint64_t address) const;
 
-    // Registers a region the guest allocated at run time
-    // (newly-written and newly-allocated regions both join the dump).
-    // Inserted in base order so the on_write binary search stays valid;
-    // this runs at allocation time, not on the hook hot path.
+    // Run-time allocation (tracked: joins the dump and first-touch tracking).
     void add_region(std::uint64_t base, std::uint64_t size, std::uint32_t protection,
                     std::uint32_t type);
+
+    // Engine-owned writable range (the x86 SEH transition/scratch block):
+    // answers writable_protection_at with the given protection but never joins
+    // the tracked half - no dirty page, no write-grant participation, no
+    // sample-writer verdict and no dump selection.
+    void add_engine_region(std::uint64_t base, std::uint64_t size, std::uint32_t protection);
 
     // Re-homes the writer-attribution span (DLL-input route): the
     // synthesized module becomes the sample image at load time, so writes
@@ -147,7 +170,20 @@ class MemWriteLedger {
     [[nodiscard]] std::vector<std::size_t> dirty_region_indices() const;
 
   private:
+    // An engine-owned query range: answered writable at its protection, kept
+    // out of regions_ entirely (no dirty bitmap, no dump span, no writer
+    // attribution). Kept sorted by base for the binary search.
+    struct EngineRegion {
+        std::uint64_t base{};
+        std::uint64_t size{};
+        std::uint32_t protection{};
+        bool writable{}; // false after a successful read-only protection flip
+    };
+
+    [[nodiscard]] std::uint32_t engine_protection_at(std::uint64_t address) const;
+
     std::vector<LedgerRegion> regions_;
+    std::vector<EngineRegion> engine_regions_;
     std::uint64_t sample_image_base_{};
     std::uint64_t sample_image_size_{};
 };

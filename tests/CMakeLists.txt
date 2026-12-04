@@ -560,6 +560,21 @@ sheller_apply_common(write_ledger_test)
 
 add_test(NAME write_ledger COMMAND write_ledger_test)
 
+# x86 runtime heap ledger: the width-correct NtAllocateVirtualMemory slots, the
+# full-span first-fit allocator, the engine-owned SEH query record and the
+# NtDuplicateObject out-span answers. Portable: every case drives the real
+# seams against a hand-built unicorn guest.
+add_executable(x86_runtime_heap_ledger_test x86_runtime_heap_ledger_test.cpp)
+target_include_directories(x86_runtime_heap_ledger_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/syscalls")
+target_include_directories(x86_runtime_heap_ledger_test SYSTEM PRIVATE
+  ${SHELLER_UNICORN_INCLUDE_DIR})
+target_link_libraries(x86_runtime_heap_ledger_test PRIVATE GTest::gtest_main sheller_engine)
+sheller_apply_common(x86_runtime_heap_ledger_test)
+
+add_test(NAME x86_runtime_heap_ledger COMMAND x86_runtime_heap_ledger_test)
+
 # Read-only run facts: the PEB-derived cwd
 # and its degradation cells, the sample module's region-map record, and the
 # assembly-stage failure's raw uc_err - portable by design (one hand-built

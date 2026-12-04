@@ -262,6 +262,25 @@ auditable.
   int-2E path instead of dying on the wow64 gate page. The Linux sample route
   refuses PE32 with a named failure (32-bit container replay is not
   supported).
+  * Run-time allocation selects its span from the live mapping instead of a
+    bare bump cursor. `NtAllocateVirtualMemory` reads and writes its
+    `*BaseAddress` / `*RegionSize` slots at the guest pointer width (4 bytes
+    zero-extended, 8 on x64), so the adjacent out-slots a 32-bit shell keeps
+    side by side are neither folded into the request nor overwritten.
+    Automatic placement, the intercepted `VirtualAlloc`, base-less section
+    views and thread TEB/stack take the first page-aligned gap in
+    `[0x08021000, 0x30000000)` that intersects neither a mapped region nor a
+    reserved page (the NULL range, KUSER, the WOW64 transition page); an
+    explicit preference searches upward from its own base without wrapping,
+    and an unrepresentable size, a preference below `0x10000` or off page
+    alignment answers a parameter error before anything is mapped. A valid
+    preference whose upward search runs out of the 4GB space answers
+    `STATUS_NO_MEMORY`, as does the automatic placement when the band is
+    exhausted. The engine's own SEH
+    transition/scratch block `[0x08000000, 0x08021000)` is registered as
+    engine-owned: its attribution and writable query answer
+    `PAGE_EXECUTE_READWRITE` with an engine origin, while it stays out of
+    sample-writer attribution, first-touch dirty tracking and dump selection.
 * **DLLs** - supported as x64 direct input on Windows (and for replaying
   an already-captured v2/v3 container anywhere): the capture spawns a
   generated load-stub runner - base imports `kernel32!LoadLibraryW` and

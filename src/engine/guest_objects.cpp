@@ -1,5 +1,6 @@
 #include "guest_objects.h"
 
+#include "alloc_space.h"
 #include "diag_trace.h"
 
 #include "../loader/loader.h"
@@ -412,6 +413,16 @@ void apply_map_view_of_section(SyscallRunState& state, uc_engine* uc,
             outcome.status = syscalls::kStatusInvalidParameter;
             return;
         }
+        // The SEH transition + scratch range is engine infrastructure, not a
+        // reservation the guest may commit over: an explicit view whose span
+        // reaches into it would overwrite the dispatcher's own pages. Refuse
+        // before any in-place commit.
+        const auto& x86_layout = layout_for(GuestMode::kX86);
+        if (x86 && base < x86_layout.alloc_base + 0x21000 &&
+            base + section->view_size > x86_layout.alloc_base) {
+            outcome.status = syscalls::kStatusInvalidParameter;
+            return;
+        }
         for (std::uint64_t page = 0; page < section->view_size; page += 0x1000) {
             std::uint8_t probe = 0;
             if (uc_mem_read(uc, base + page, &probe, 1) != UC_ERR_OK) {
@@ -423,17 +434,35 @@ void apply_map_view_of_section(SyscallRunState& state, uc_engine* uc,
         }
     } else {
         const auto& layout = layout_for(state.guest_mode);
-        base = (state.valloc_cursor + 0xFFFULL) & ~0xFFFULL;
-        if (base + section->view_size > layout.alloc_end) {
-            outcome.status = syscalls::kStatusNoMemory;
-            return;
+        if (x86) {
+            // The explicit-base-free view takes the same full-span search as
+            // the other x86 allocators; the caller asked for no base, so the
+            // shared cursor is the floor.
+            const auto reserved =
+                standard_reserved_spans(state.wow64_stub_seeded || state.wow64_stub_page_live);
+            const auto span = find_free_alloc_span(uc, state.valloc_cursor, section->view_size,
+                                                   layout.alloc_end, reserved);
+            if (!span.has_value() ||
+                uc_mem_map(uc, *span, static_cast<std::size_t>(section->view_size), UC_PROT_ALL) !=
+                    UC_ERR_OK) {
+                outcome.status = syscalls::kStatusNoMemory;
+                return;
+            }
+            base = *span;
+            state.valloc_cursor = base + section->view_size;
+        } else {
+            base = (state.valloc_cursor + 0xFFFULL) & ~0xFFFULL;
+            if (base + section->view_size > layout.alloc_end) {
+                outcome.status = syscalls::kStatusNoMemory;
+                return;
+            }
+            if (uc_mem_map(uc, base, static_cast<std::size_t>(section->view_size), UC_PROT_ALL) !=
+                UC_ERR_OK) {
+                outcome.status = syscalls::kStatusNoMemory;
+                return;
+            }
+            state.valloc_cursor = base + section->view_size;
         }
-        if (uc_mem_map(uc, base, static_cast<std::size_t>(section->view_size), UC_PROT_ALL) !=
-            UC_ERR_OK) {
-            outcome.status = syscalls::kStatusNoMemory;
-            return;
-        }
-        state.valloc_cursor = base + section->view_size;
     }
     if (section->known_dll && section->pristine_image.empty()) {
         backfill_section_content(state, *section);
@@ -486,6 +515,9 @@ void apply_map_view_of_section(SyscallRunState& state, uc_engine* uc,
     if (x86) {
         const auto base32 = static_cast<std::uint32_t>(base);
         const auto size32 = static_cast<std::uint32_t>(section->view_size);
+        diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+                   "[alloc] route=mapview x86 base=0x{:x} size=0x{:x} requested={}", base,
+                   section->view_size, requested);
         uc_mem_write(uc, outcome.map_view_base_ptr, &base32, sizeof base32);
         // a NULL *ViewSize is legal caller semantics (size not wanted);
         // same for an unreadable argument stack - the base answer stands

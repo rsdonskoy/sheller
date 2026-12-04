@@ -175,17 +175,54 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         // request only; the engine maps the range and answers the
         // out-parameters. The Protect value rides along in the outcome for
         // the behavior layer's RWX-request signal.
+        //
+        // The two in/out slots are ULONG_PTR: 4 bytes under an x86 guest, 8
+        // under x64. Reading them at one fixed width either folded the
+        // neighbour slot into the request or would overwrite it on the
+        // answer - the x86 shells issue adjacent `ULONG` out-slots.
+        const std::size_t width = guest_pointer_bytes(uc);
         std::uint64_t requested_base = 0;
         std::uint64_t requested_size = 0;
-        if (!read_guest_memory(uc, frame.rdx, &requested_base, sizeof requested_base) ||
-            !read_guest_memory(uc, frame.r9, &requested_size, sizeof requested_size)) {
+        if (width == 4) {
+            std::uint32_t base32 = 0;
+            std::uint32_t size32 = 0;
+            if (!read_guest_memory(uc, frame.rdx, &base32, sizeof base32) ||
+                !read_guest_memory(uc, frame.r9, &size32, sizeof size32)) {
+                outcome.status = kStatusAccessViolation;
+                break;
+            }
+            requested_base = base32; // zero-extended: the x86 guest address space
+            requested_size = size32;
+        } else if (!read_guest_memory(uc, frame.rdx, &requested_base, sizeof requested_base) ||
+                   !read_guest_memory(uc, frame.r9, &requested_size, sizeof requested_size)) {
             outcome.status = kStatusAccessViolation;
             break;
         }
+        // The alignment arithmetic runs at 64 bits for both widths, then the
+        // x86 answer must still fit the 4-byte slot it was asked for.
         requested_size = (requested_size + kAllocationPageMask) & ~kAllocationPageMask;
         if (requested_size == 0) {
             outcome.status = kStatusInvalidParameter;
             break;
+        }
+        if (width == 4) {
+            constexpr std::uint64_t kX86AddressSpace = 0x100000000ull;
+            constexpr std::uint64_t kX86PageMask = 0xFFFull;
+            // The lowest base a 32-bit guest may place a region at - below it
+            // sits the reserved 64KB NULL range.
+            constexpr std::uint64_t kX86LowestUserBase = 0x10000ull;
+            // An unrepresentable size (the rounded value needs bit 32), a
+            // preference below the user range or off page alignment, or a
+            // preference/rounded span that leaves the 32-bit address space is
+            // answered as a parameter error, before anything is mapped.
+            if (requested_size > address_limit_for(width) ||
+                (requested_base != 0 && (requested_base < kX86LowestUserBase ||
+                                         requested_base > address_limit_for(width) - kX86PageMask ||
+                                         (requested_base & kX86PageMask) != 0 ||
+                                         requested_base > kX86AddressSpace - requested_size))) {
+                outcome.status = kStatusInvalidParameter;
+                break;
+            }
         }
         std::uint32_t allocation_protect = 0;
         // Protect is argument 6, a ULONG even on x64.
