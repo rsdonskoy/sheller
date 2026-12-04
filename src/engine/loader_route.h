@@ -19,11 +19,23 @@
 
 namespace sheller::engine {
 
+// Capture-route wow64 stub placement (design D5 of the relocation change).
+// The allocation-band fallback is opt-in: off - every caller outside the
+// tests - an exhausted relocation band is the named rebuild failure; on, the
+// seed takes the first free page from the top of the x86 allocation band
+// downward instead. The band page is reserved like any other selected page
+// and never moves the allocation cursor.
+struct Wow64StubOptions {
+    bool alloc_band_fallback{false};
+};
+
 // execution_prep opts into the execution-preparation steps (the x86 wow64
 // transition seed). The observer reads (module images, snapshot ranges, unpack
-// repair) leave it false so they see the original snapshot bytes.
-std::expected<PreparedGuest, RebuildFailure> prepare_guest_stream(std::istream& in,
-                                                                  bool execution_prep = false);
+// repair) leave it false so they see the original snapshot bytes. wow64
+// configures the seed's placement; it is inert without execution_prep.
+std::expected<PreparedGuest, RebuildFailure>
+prepare_guest_stream(std::istream& in, bool execution_prep = false,
+                     const Wow64StubOptions& wow64 = {});
 
 // DLL-input route: rebuild the loader tables for a photographed-world
 // container that carries a pending-module block (Windows capture route).

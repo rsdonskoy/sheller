@@ -1441,8 +1441,11 @@ if(WIN32)
   add_executable(loader_imports_x86_e2e_test loader_imports_x86_e2e_test.cpp)
   target_include_directories(loader_imports_x86_e2e_test PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/behavior"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/loader"
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/runtime/capture")
+  target_include_directories(loader_imports_x86_e2e_test SYSTEM PRIVATE
+    ${SHELLER_UNICORN_INCLUDE_DIR})
   target_compile_definitions(loader_imports_x86_e2e_test PRIVATE
     SHELLER_IMPORT_X86_BIN="${CMAKE_CURRENT_BINARY_DIR}/import_blob_x86.bin")
   target_link_libraries(loader_imports_x86_e2e_test

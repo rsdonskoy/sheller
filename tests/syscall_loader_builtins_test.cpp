@@ -515,7 +515,7 @@ constexpr std::size_t kStubNtdllSize = 0x4000;
 // A minimal mapped PE with callable x64 and WOW64 ntdll stub shapes.
 std::vector<std::uint8_t>
 build_stub_ntdll(const std::vector<std::pair<std::string, std::uint32_t>>& exports,
-                 const bool pe32 = false)
+                 const bool pe32 = false, const std::uint64_t stub_page = kStubPage)
 {
     std::vector<std::uint8_t> image(kStubNtdllSize, 0);
     const auto put_u16 = [&image](const std::uint64_t at, const std::uint16_t value) {
@@ -557,7 +557,7 @@ build_stub_ntdll(const std::vector<std::pair<std::string, std::uint32_t>>& expor
             const std::uint8_t stub[]{0xB8, 0, 0, 0, 0, 0xBA, 0, 0, 0, 0, 0xFF, 0xD2, 0xC3};
             std::memcpy(image.data() + stub_rva, stub, sizeof stub);
             put_u32(stub_rva + 1, exports[i].second);
-            put_u32(stub_rva + 6, static_cast<std::uint32_t>(kStubPage));
+            put_u32(stub_rva + 6, static_cast<std::uint32_t>(stub_page));
         } else {
             const std::uint8_t stub[]{0x4C, 0x8B, 0xD1, 0xB8, 0, 0, 0, 0, 0x0F, 0x05, 0xC3};
             std::memcpy(image.data() + stub_rva, stub, sizeof stub);
@@ -579,14 +579,19 @@ syscalls::SyscallNumberEntry number_entry(const std::string_view name, const std
 
 class LoaderBuiltinsRegistrationTest : public LoaderBuiltinsTest {
   protected:
+    // stub_page is where the x86 stubs' `mov edx, stub_page; call edx` lands
+    // and where this fixture maps the transition page. The run-state record
+    // stays the caller's: the default leaves it empty (the legacy fixed
+    // address is the transition reference), a relocated page must be
+    // recorded by the test.
     void load_stub_ntdll(const std::vector<std::pair<std::string, std::uint32_t>>& exports,
-                         const uc_mode mode = UC_MODE_64)
+                         const uc_mode mode = UC_MODE_64, const std::uint64_t stub_page = kStubPage)
     {
         open_engine(mode);
         const bool pe32 = mode == UC_MODE_32;
         ntdll_base_ = pe32 ? kPe32NtdllBase : kStubNtdllBase;
         ASSERT_EQ(uc_mem_map(uc_, ntdll_base_, kStubNtdllSize, UC_PROT_ALL), UC_ERR_OK);
-        const auto image = build_stub_ntdll(exports, pe32);
+        const auto image = build_stub_ntdll(exports, pe32, stub_page);
         ASSERT_EQ(uc_mem_write(uc_, ntdll_base_, image.data(), image.size()), UC_ERR_OK);
         const auto resolved = syscalls::enumerate_ntdll_syscalls(uc_, ntdll_base_);
         ASSERT_EQ(resolved.size(), exports.size());
@@ -609,8 +614,8 @@ class LoaderBuiltinsRegistrationTest : public LoaderBuiltinsTest {
         unicorn_ = std::move(guest.unicorn);
 
         if (pe32) {
-            ASSERT_EQ(uc_mem_map(uc_, kStubPage, 0x1000, UC_PROT_ALL), UC_ERR_OK);
-            write_bytes(uc_, kStubPage, {0xCD, 0x2E, 0xC3});
+            ASSERT_EQ(uc_mem_map(uc_, stub_page, 0x1000, UC_PROT_ALL), UC_ERR_OK);
+            write_bytes(uc_, stub_page, {0xCD, 0x2E, 0xC3});
             ASSERT_EQ(uc_hook_add(uc_, &hook_, UC_HOOK_INTR,
                                   reinterpret_cast<void*>(engine::on_intr_callback), &state_, 1, 0),
                       UC_ERR_OK);
@@ -675,6 +680,57 @@ class LoaderBuiltinsRegistrationTest : public LoaderBuiltinsTest {
         ASSERT_EQ(uc_reg_write(uc_, UC_X86_REG_ESP, &esp), UC_ERR_OK);
     }
 
+    // The three stub calls the wow64 shape is pinned with, against the stub
+    // page at `stub_page`: the transition identity (rip = page + 2), the ESP
+    // argument convention, the stack-parameter records, and the argument
+    // window the dispatch never writes.
+    void exercise_wow64_stubs(const std::uint64_t stub_page)
+    {
+        constexpr std::uint32_t kSlot = static_cast<std::uint32_t>(kWritePage + 0x100);
+        constexpr std::uint32_t kBuffer = static_cast<std::uint32_t>(kWritePage + 0x200);
+        const std::uint64_t kWindow = stub_page + 0x40;
+        const auto window_before = read_bytes(uc_, kWindow, 0x28);
+
+        set_transition_args(
+            std::array<std::uint32_t, 7>{0xFFFFFFFFU, 0xFFFFFFFEU, 0xFFFFFFFFU, kSlot, 1, 2, 3});
+        execute_stub("NtDuplicateObject", syscalls::kStatusSuccess);
+        EXPECT_EQ(read_bytes(uc_, kSlot, 4), (std::vector<std::uint8_t>{3, 0, 0xCD, 0x5E}));
+
+        state_.policy.set_builtin(0x441, syscalls::BuiltinHandler::kQueryVirtualMemory);
+        set_transition_args(std::array<std::uint32_t, 6>{
+            0xFFFFFFFFU, static_cast<std::uint32_t>(kWritePage), 0, kBuffer, 0x1C, kSlot});
+        execute_stub("NtQueryVirtualMemory", syscalls::kStatusSuccess);
+        EXPECT_EQ(read_bytes(uc_, kSlot, 4), (std::vector<std::uint8_t>{0x1C, 0, 0, 0}));
+        expect_stack_parameters({0x1C, kSlot});
+        EXPECT_EQ(read_bytes(uc_, kWindow, 0x28), window_before);
+
+        set_transition_args(std::array<std::uint32_t, 6>{
+            0xFFFFFFFFU, static_cast<std::uint32_t>(kWritePage), 0x0E, kBuffer, 0x18, kSlot});
+        execute_stub("NtQueryVirtualMemory", syscalls::kStatusSuccess);
+        EXPECT_EQ(read_bytes(uc_, kSlot, 8),
+                  (std::vector<std::uint8_t>{0x18, 0, 0, 0, 0, 0, 0, 0}));
+        expect_stack_parameters({0x18, kSlot});
+
+        state_.policy.set_builtin(0x442, syscalls::BuiltinHandler::kReadFile);
+        const std::vector<std::uint8_t> content{0xAB, 0xCD, 0xEF};
+        state_.files.push_back({.content = content});
+        const std::vector<std::uint8_t> dirty_window(0x28, 0xA5);
+        write_bytes(uc_, kWindow, dirty_window);
+        set_transition_args(
+            std::array<std::uint32_t, 9>{static_cast<std::uint32_t>(engine::kFileHandleBase), 0, 0,
+                                         0, kSlot, kBuffer, 12, 0x12345678, 0x87654321});
+        execute_stub("NtReadFile", syscalls::kStatusSuccess);
+        EXPECT_EQ(read_bytes(uc_, kBuffer, content.size()), content);
+        EXPECT_EQ(read_bytes(uc_, kSlot, 4), (std::vector<std::uint8_t>{0x18, 0, 0, 0}));
+        auto expected_window = dirty_window;
+        sheller::le::store_le32(expected_window.data(), syscalls::kStatusSuccess);
+        sheller::le::store_le64(expected_window.data() + 8, content.size());
+        EXPECT_EQ(read_bytes(uc_, kWindow, 0x28), expected_window);
+        // The ninth argument was never marshalled; the old emitter recorded the
+        // page word there, and the host window keeps that historical value.
+        expect_stack_parameters({0, 3, 12, 0x12345678, 0xA5A5A5A5A5A5A5A5ULL});
+    }
+
     std::uint64_t ntdll_base_{};
     uc_hook hook_{};
     std::vector<std::vector<std::uint8_t>> events_;
@@ -721,48 +777,40 @@ TEST_F(LoaderBuiltinsRegistrationTest, Wow64StubsUseEspAndPreserveStackParameter
     load_stub_ntdll(
         {{"NtDuplicateObject", 0x440}, {"NtQueryVirtualMemory", 0x441}, {"NtReadFile", 0x442}},
         UC_MODE_32);
-    constexpr std::uint32_t kSlot = static_cast<std::uint32_t>(kWritePage + 0x100);
-    constexpr std::uint32_t kBuffer = static_cast<std::uint32_t>(kWritePage + 0x200);
-    constexpr std::uint64_t kWindow = kStubPage + 0x40;
-    const auto window_before = read_bytes(uc_, kWindow, 0x28);
+    exercise_wow64_stubs(kStubPage);
+}
 
-    set_transition_args(
-        std::array<std::uint32_t, 7>{0xFFFFFFFFU, 0xFFFFFFFEU, 0xFFFFFFFFU, kSlot, 1, 2, 3});
-    execute_stub("NtDuplicateObject", syscalls::kStatusSuccess);
-    EXPECT_EQ(read_bytes(uc_, kSlot, 4), (std::vector<std::uint8_t>{3, 0, 0xCD, 0x5E}));
-
-    state_.policy.set_builtin(0x441, syscalls::BuiltinHandler::kQueryVirtualMemory);
-    set_transition_args(std::array<std::uint32_t, 6>{
-        0xFFFFFFFFU, static_cast<std::uint32_t>(kWritePage), 0, kBuffer, 0x1C, kSlot});
-    execute_stub("NtQueryVirtualMemory", syscalls::kStatusSuccess);
-    EXPECT_EQ(read_bytes(uc_, kSlot, 4), (std::vector<std::uint8_t>{0x1C, 0, 0, 0}));
-    expect_stack_parameters({0x1C, kSlot});
-    EXPECT_EQ(read_bytes(uc_, kWindow, 0x28), window_before);
-
-    set_transition_args(std::array<std::uint32_t, 6>{
-        0xFFFFFFFFU, static_cast<std::uint32_t>(kWritePage), 0x0E, kBuffer, 0x18, kSlot});
-    execute_stub("NtQueryVirtualMemory", syscalls::kStatusSuccess);
-    EXPECT_EQ(read_bytes(uc_, kSlot, 8), (std::vector<std::uint8_t>{0x18, 0, 0, 0, 0, 0, 0, 0}));
-    expect_stack_parameters({0x18, kSlot});
-
-    state_.policy.set_builtin(0x442, syscalls::BuiltinHandler::kReadFile);
-    const std::vector<std::uint8_t> content{0xAB, 0xCD, 0xEF};
-    state_.files.push_back({.content = content});
-    const std::vector<std::uint8_t> dirty_window(0x28, 0xA5);
-    write_bytes(uc_, kWindow, dirty_window);
-    set_transition_args(
-        std::array<std::uint32_t, 9>{static_cast<std::uint32_t>(engine::kFileHandleBase), 0, 0, 0,
-                                     kSlot, kBuffer, 12, 0x12345678, 0x87654321});
-    execute_stub("NtReadFile", syscalls::kStatusSuccess);
-    EXPECT_EQ(read_bytes(uc_, kBuffer, content.size()), content);
-    EXPECT_EQ(read_bytes(uc_, kSlot, 4), (std::vector<std::uint8_t>{0x18, 0, 0, 0}));
-    auto expected_window = dirty_window;
+TEST_F(LoaderBuiltinsRegistrationTest, AWow64StubOnARelocatedPageTransitionsThere)
+{
+    // The selected transition page sits below the fixed address and the fixed
+    // address is never mapped: the transition identity, the argument window,
+    // the stack-parameter records and the reservation all follow the record.
+    constexpr std::uint64_t kRelocated = kStubPage - 0x3000;
+    load_stub_ntdll(
+        {{"NtDuplicateObject", 0x440}, {"NtQueryVirtualMemory", 0x441}, {"NtReadFile", 0x442}},
+        UC_MODE_32, kRelocated);
+    state_.wow64_stub_page = engine::Wow64StubPage{kRelocated, true};
+    std::uint8_t probe = 0;
+    EXPECT_NE(uc_mem_read(uc_, kStubPage, &probe, sizeof probe), UC_ERR_OK)
+        << "the fixed address must stay unmapped in this world";
+    exercise_wow64_stubs(kRelocated);
+    // The page's own bytes do not depend on its address: the stub is intact
+    // and the window holds what the fixed page's run leaves (the helper's
+    // own expectation): the dirty pattern, the read's status, the byte count.
+    EXPECT_EQ(read_bytes(uc_, kRelocated, 3), (std::vector<std::uint8_t>{0xCD, 0x2E, 0xC3}));
+    std::vector<std::uint8_t> expected_window(0x28, 0xA5);
     sheller::le::store_le32(expected_window.data(), syscalls::kStatusSuccess);
-    sheller::le::store_le64(expected_window.data() + 8, content.size());
-    EXPECT_EQ(read_bytes(uc_, kWindow, 0x28), expected_window);
-    // The ninth argument was never marshalled; the old emitter recorded the
-    // page word there, and the host window keeps that historical value.
-    expect_stack_parameters({0, 3, 12, 0x12345678, 0xA5A5A5A5A5A5A5A5ULL});
+    sheller::le::store_le64(expected_window.data() + 8, 3);
+    EXPECT_EQ(read_bytes(uc_, kRelocated + 0x40, 0x28), expected_window);
+    // The reservation is the relocated page's: a handle target inside it is
+    // refused, exactly as the fixed page's is when it is the selected page.
+    auto frame = frame_for(0x1234, syscalls::BuiltinHandler::kDuplicateObject);
+    frame.rcx = kProcessPseudo32;
+    frame.rdx = kProcessPseudo32;
+    frame.r8 = kProcessPseudo32;
+    frame.r9 = kRelocated + 0x800;
+    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, frame).status,
+              syscalls::kStatusAccessViolation);
 }
 
 TEST_F(LoaderBuiltinsRegistrationTest, OccupiedNumberKeepsExistingPolicy)
@@ -793,40 +841,53 @@ TEST_F(LoaderBuiltinsRegistrationTest, OtherNtNameOnTheNumberSkipsTheNewBinding)
 
 // ---- reservation gating ---------------------------------------------------
 
-TEST_F(LoaderBuiltinsTest, ReservedPageRefusalDependsOnTheLiveReservation)
+TEST_F(LoaderBuiltinsTest, ReservedPageRefusalFollowsTheSelectedStubPage)
 {
     open_engine(UC_MODE_32);
-    ASSERT_EQ(uc_mem_map(uc_, kStubPage - 0x1000, 0x2000, UC_PROT_ALL), UC_ERR_OK);
-    regions_.push_back(RegionRecord{kStubPage - 0x1000, 0x2000, 0x04, 0x20000});
+    // Three ordinary pages around the fixed address: whichever of them the
+    // record selects is the reserved one.
+    ASSERT_EQ(uc_mem_map(uc_, kStubPage - 0x1000, 0x3000, UC_PROT_ALL), UC_ERR_OK);
+    regions_.push_back(RegionRecord{kStubPage - 0x1000, 0x3000, 0x04, 0x20000});
     ledger_ = std::make_unique<engine::MemWriteLedger>(regions_);
     state_.write_ledger = ledger_.get();
     // Table reattachment may set loader_route with ordinary memory here; only
-    // the page-live marker reserves the address.
+    // the recorded page reserves an address.
     state_.loader_route = true;
     auto frame = frame_for(0x1234, syscalls::BuiltinHandler::kDuplicateObject);
     frame.rcx = kProcessPseudo32;
     frame.rdx = kProcessPseudo32;
     frame.r8 = kProcessPseudo32;
+    const auto dispatch = [&] { return engine::dispatch_one_syscall(&state_, uc_, frame).status; };
     for (const auto target : {kStubPage + 0x800, kStubPage - 2}) {
         frame.r9 = target;
-        state_.wow64_stub_seeded = false;
-        EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, frame).status,
-                  syscalls::kStatusSuccess);
+        // No selected page: ordinary memory everywhere.
+        state_.wow64_stub_page = std::nullopt;
+        EXPECT_EQ(dispatch(), syscalls::kStatusSuccess);
 
         const std::vector<std::uint8_t> before(4, 0xAB);
         write_bytes(uc_, target, before);
-        state_.wow64_stub_seeded = true;
-        EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, frame).status,
-                  syscalls::kStatusAccessViolation);
+        // The fixed address selected: the span inside the page and the span
+        // reaching into it from below are both refused, and nothing is written.
+        state_.wow64_stub_page = engine::Wow64StubPage{kStubPage, true};
+        EXPECT_EQ(dispatch(), syscalls::kStatusAccessViolation);
         EXPECT_EQ(read_bytes(uc_, target, before.size()), before);
     }
-    // The 32-bit loader route maps the page without the capture seed: its
-    // marker reserves it for this answer.
-    state_.wow64_stub_seeded = false;
-    state_.wow64_stub_page_live = true;
+    // A relocated page reserves its own address, not the fixed one: the span
+    // inside the fixed page is ordinary memory again, and the spans that
+    // touch the selected page (one page above) are refused.
+    state_.wow64_stub_page = engine::Wow64StubPage{kStubPage + 0x1000, true};
     frame.r9 = kStubPage + 0x800;
-    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, frame).status,
-              syscalls::kStatusAccessViolation);
+    EXPECT_EQ(dispatch(), syscalls::kStatusSuccess);
+    for (const auto target : {kStubPage + 0x1800, kStubPage + 0x1000 - 2}) {
+        frame.r9 = target;
+        EXPECT_EQ(dispatch(), syscalls::kStatusAccessViolation);
+    }
+    // The origin does not matter: a page the captured world already carried
+    // seeded (reused as-is, not mapped by the engine) reserves exactly like the
+    // 32-bit loader route's mapped fixed page.
+    frame.r9 = kStubPage + 0x800;
+    state_.wow64_stub_page = engine::Wow64StubPage{kStubPage, false};
+    EXPECT_EQ(dispatch(), syscalls::kStatusAccessViolation);
 }
 
 // ---- x86 int-2E marshalling ----------------------------------------------
@@ -910,7 +971,7 @@ TEST_F(LoaderBuiltinsTest, Int2eDispatchNeverWidensIntoGuestMemory)
     // Refusal through the same path: an out-span inside the reserved stub
     // page answers ACCESS_VIOLATION and leaves every byte of the window (the
     // refused span) as it was.
-    state_.wow64_stub_seeded = true;
+    state_.wow64_stub_page = engine::Wow64StubPage{kStubPage, true};
     const std::uint32_t window_slot = static_cast<std::uint32_t>(kWindow + 0x10);
     ASSERT_EQ(uc_mem_write(uc_, kArgs + 12, &window_slot, sizeof window_slot), UC_ERR_OK);
     EXPECT_EQ(invoke(), syscalls::kStatusAccessViolation);

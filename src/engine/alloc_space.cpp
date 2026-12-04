@@ -37,13 +37,17 @@ std::optional<std::uint64_t> align_up(const std::uint64_t value)
 
 } // namespace
 
-std::array<AllocReservedSpan, 3> standard_reserved_spans(const bool wow64_stub_reserved)
+std::array<AllocReservedSpan, 3>
+standard_reserved_spans(const std::optional<Wow64StubPage>& wow64_stub_page)
 {
     // Fixed order so the flattened occupancy view is deterministic. Inactive
-    // slots carry size 0 and are skipped by the search.
+    // slots carry size 0 and are skipped by the search. The stub page's span
+    // is whatever base the preparation selected - the fixed loader base, or
+    // the capture route's preferred/relocated page.
+    const bool stub_live = wow64_stub_page.has_value();
     return {AllocReservedSpan{0, kLoaderNullBytes}, AllocReservedSpan{kLoaderKUser, kPageBytes},
-            AllocReservedSpan{wow64_stub_reserved ? kLoaderWow64StubBase : 0,
-                              wow64_stub_reserved ? kPageBytes : 0}};
+            AllocReservedSpan{stub_live ? wow64_stub_page->base : 0,
+                              stub_live ? kLoaderWow64StubPageBytes : 0}};
 }
 
 bool guest_span_mapped(uc_engine* const uc, const std::uint64_t base, const std::uint64_t size)

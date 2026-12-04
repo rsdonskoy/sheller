@@ -299,7 +299,7 @@ TEST_F(X86AllocSpaceTest, FirstCandidateSpanPartiallyOccupiedSkipsToNextFreeGap)
 TEST_F(X86AllocSpaceTest, ExplicitPreferenceStraddlingAReservedPageUsesTheGapAbove)
 {
     open_engine(UC_MODE_32);
-    const auto reserved = engine::standard_reserved_spans(/*wow64_stub_reserved=*/false);
+    const auto reserved = engine::standard_reserved_spans(std::nullopt);
     // The preference's tail would cover KUSER; the answer is the next gap.
     const auto span =
         engine::find_free_alloc_span(raw_, 0x7FFDF000, 0x2000, 0x100000000ull, reserved);
@@ -310,7 +310,7 @@ TEST_F(X86AllocSpaceTest, ExplicitPreferenceStraddlingAReservedPageUsesTheGapAbo
 TEST_F(X86AllocSpaceTest, NewAllocationsAreNotPulledIntoTheSehRange)
 {
     open_engine(UC_MODE_32);
-    const auto reserved = engine::standard_reserved_spans(false);
+    const auto reserved = engine::standard_reserved_spans(std::nullopt);
     // Start the search at the head of the engine range: the mapped SEH block
     // must push the first span to exactly its tail, never into it.
     const auto inside = engine::find_free_alloc_span(raw_, kSehBase, 0x1000, 0x30000000, reserved);
@@ -344,7 +344,7 @@ TEST_F(X86AllocSpaceTest, OutSpanAcrossAdjacentMappingsCountsAsMapped)
 TEST_F(X86AllocSpaceTest, RepeatedRequestsAndExhaustionAreDeterministic)
 {
     open_engine(UC_MODE_32);
-    const auto reserved = engine::standard_reserved_spans(false);
+    const auto reserved = engine::standard_reserved_spans(std::nullopt);
     // Three satisfiable allocations then one that cannot fit.
     std::vector<std::optional<std::uint64_t>> first;
     std::vector<std::optional<std::uint64_t>> second;
@@ -382,7 +382,7 @@ TEST_F(X86AllocSpaceTest, RepeatedRequestsAndExhaustionAreDeterministic)
 TEST_F(X86AllocSpaceTest, SearchStaysUnderTheFourGigabyteCeiling)
 {
     open_engine(UC_MODE_32);
-    const auto reserved = engine::standard_reserved_spans(false);
+    const auto reserved = engine::standard_reserved_spans(std::nullopt);
     // A span that would cross 4GB must not be answered.
     const auto span =
         engine::find_free_alloc_span(raw_, 0xFFFFFF00ull, 0x1000, 0x100000000ull, reserved);
@@ -460,7 +460,7 @@ TEST_F(X86HeapLedgerTest, DuplicateObjectRefusesReadOnlyUnmappedAndReservedSpans
     // The WOW64 transition page, refused on any intersection - asked with the
     // page reserved (as the capture route seeds it).
     state_.write_ledger = saved;
-    state_.wow64_stub_seeded = true;
+    state_.wow64_stub_page = engine::Wow64StubPage{engine::kLoaderWow64StubBase, true};
     const auto seh_end = kSehBase + kSehBytes;
     frame.r9 = seh_end - 2; // a span that reaches past the engine range into unmapped space
     EXPECT_EQ(engine::dispatch_one_syscall(&state_, raw_, frame).status,

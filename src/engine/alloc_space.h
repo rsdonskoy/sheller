@@ -27,6 +27,10 @@ typedef struct uc_struct uc_engine;
 
 namespace sheller::engine {
 
+// The live wow64 stub page record (rebuild_state.h); forward declared so
+// this header stays free of the engine's third-party includes.
+struct Wow64StubPage;
+
 inline constexpr std::uint64_t kAllocSpanPageBytes = 0x1000;
 
 // One engine-reserved range the search must treat as occupied even when no
@@ -39,9 +43,10 @@ struct AllocReservedSpan {
 
 // The reserved spans every run honours, in a fixed order (deterministic
 // output, no allocation): the NULL protection range, KUSER, and the WOW64
-// transition page when the caller says it is reserved. Inactive entries carry
-// size 0 and are ignored by the search.
-[[nodiscard]] std::array<AllocReservedSpan, 3> standard_reserved_spans(bool wow64_stub_reserved);
+// transition page at its selected base when one is live. Inactive entries
+// carry size 0 and are ignored by the search.
+[[nodiscard]] std::array<AllocReservedSpan, 3>
+standard_reserved_spans(const std::optional<Wow64StubPage>& wow64_stub_page);
 
 // First page-aligned span [base, base + size) with base >= floor and
 // base + size <= limit that intersects neither a mapped region nor a

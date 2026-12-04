@@ -67,7 +67,6 @@ void apply_duplicate_object(SyscallRunState* state, uc_engine* const uc,
 {
     constexpr std::uint64_t kProcessCopyHandle = 0x5ECD0002;
     constexpr std::uint64_t kThreadCopyHandle = 0x5ECD0003;
-    constexpr std::uint64_t kStubPageSize = 0x1000;
 
     const bool x86 = state->guest_mode == GuestMode::kX86;
     const std::size_t width = x86 ? 4 : 8;
@@ -102,14 +101,12 @@ void apply_duplicate_object(SyscallRunState* state, uc_engine* const uc,
         return;
     }
     // Any intersection with the reserved transition page, including a span
-    // reaching into it from below. last never overflows (guarded above). The
-    // page is only reserved when a wow64 stub is live: the capture route
-    // seeds it for 32-bit worlds, the loader route maps it for 32-bit
-    // samples; the same address is ordinary memory in an x64 world.
-    const bool stub_page_reserved = state->wow64_stub_seeded || state->wow64_stub_page_live;
-    const std::uint64_t last = target + (width - 1);
-    if (stub_page_reserved && target < kLoaderWow64StubBase + kStubPageSize &&
-        last >= kLoaderWow64StubBase) {
+    // reaching into it from below (the whole span already sits inside the
+    // address space - guarded above). The reservation is the live stub
+    // page's own span: seeded by the capture route at its selected base,
+    // mapped by the loader route at the fixed base; without a live page the
+    // same address is ordinary memory.
+    if (wow64_stub_page_intersects(state->wow64_stub_page, target, width)) {
         outcome.status = syscalls::kStatusAccessViolation;
         return;
     }

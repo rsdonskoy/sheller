@@ -98,8 +98,19 @@ inline constexpr std::uint64_t kLoaderSampleBase = 0x400000;
 // The wow64 transition stub page (x86): int 2Eh + ret, seeded over the real
 // Wow64Transition so every SysWOW64 service call lands in the engine's
 // native int-2E answer. The int sits at base+0, so its post-instruction rip
-// is base+2 - the int-2E hook keys the argument convention off that rip.
+// is base+2 - the int-2E hook keys its argument convention off that rip.
+// The loader route maps the page here, always (the synthetic modules bake
+// base+0x30 into an immediate); the capture route prefers this address and
+// relocates downward when the captured world occupies it (Wow64StubPage
+// below, scan constants beside it).
 inline constexpr std::uint64_t kLoaderWow64StubBase = 0x7FFD0000;
+inline constexpr std::uint64_t kLoaderWow64StubPageBytes = 0x1000;
+// The capture route's relocation band. A captured world may legitimately
+// occupy the preferred page (a real 32-bit process keeps one pagefile-backed
+// MEM_MAPPED page whose address rides the image layout), so the seed takes
+// the first completely free page at or below the preferred base, down to
+// this floor inclusive. KUSER sits above the band and is never a candidate.
+inline constexpr std::uint64_t kWow64StubScanFloor = 0x7FF00000;
 inline constexpr std::uint64_t kLoaderStackBase = 0x300000000ULL;
 inline constexpr std::uint64_t kLoaderStackSize = 0x100000;
 inline constexpr std::uint64_t kLoaderStackTop = kLoaderStackBase + kLoaderStackSize;
@@ -107,6 +118,31 @@ inline constexpr std::uint64_t kLoaderEnvBase = 0x330000000ULL;
 inline constexpr std::uint64_t kLoaderEnvBlockSize = 0x13000;
 
 enum class GuestMode { kX64, kX86 };
+
+// The live wow64 transition stub page (x86 only): the selected base and who
+// mapped it. One optional record is the single fact source every consumer
+// derives from - the int-2E argument window, the handle-duplication target
+// check, section-view commits and their out-parameter stores, run-time
+// allocation reservations and protection requests. Absent: no stub page is
+// live (x64 worlds, zero-value TEB worlds, the observer route).
+struct Wow64StubPage {
+    std::uint64_t base{};
+    // This preparation mapped the page: the loader route, or a capture-route
+    // relocation onto a free page. False for a page the captured
+    // world already carried seeded and the seed reused as-is - it only
+    // re-welded the pointers.
+    bool mapped_by_engine{};
+};
+
+// Half-open intersection of [span_base, span_base + span_size) with the live
+// stub page. No live page: nothing intersects it; an empty span never does.
+[[nodiscard]] constexpr bool wow64_stub_page_intersects(const std::optional<Wow64StubPage>& page,
+                                                        const std::uint64_t span_base,
+                                                        const std::uint64_t span_size)
+{
+    return page.has_value() && span_size != 0 &&
+           span_base < page->base + kLoaderWow64StubPageBytes && span_base + span_size > page->base;
+}
 
 // Loader-route address layout, one deterministic plan per mode: NULL page
 // and KUSER are shared, everything else is mode-specific.
@@ -331,11 +367,15 @@ struct PreparedGuest {
     // real Ldr, whose native resolution path (API set, KnownDll probe, file
     // search) runs against the engine's aligned syscall answers.
     bool loader_route{false};
-    // Capture-route x86 execution prep welded the wow64 int-2E stub page:
-    // the run stage reserves [kLoaderWow64StubBase, +0x1000) against runtime
-    // section-view commits.
-    bool wow64_stub_seeded{false};
-    bool wow64_stub_page_live{false};
+    // The live wow64 int-2E stub page (x86 worlds only): the capture route
+    // seeds it during execution prep - a fresh mapping at the selected base,
+    // or a page the world already carried seeded and the seed reused as-is -
+    // and the loader
+    // route maps it at the fixed base. The run stage reserves
+    // [base, base + 0x1000) against runtime section-view commits,
+    // out-parameter stores, allocations and protection requests. Absent for
+    // x64 worlds, zero-value-TEB worlds and the observer route.
+    std::optional<Wow64StubPage> wow64_stub_page{};
     // DLL-input route: the sample's bytes plus arrival name from a v2
     // container. Empty for every EXE/shellcode input - the synthetic load
     // never arms.
@@ -489,13 +529,13 @@ struct SyscallRunState {
     // Loader route (synthetic Ldr) vs snapshot route
     // (real captured loader) - gates the LdrLoadDll miss semantics
     bool loader_route{false};
-    // Capture-route wow64 stub page is live: section-view commits overlapping
-    // it are refused (the int-2E answer keys off that page's bytes).
-    bool wow64_stub_seeded{false};
-    // The 32-bit loader route maps the same stub page, but its section-view
-    // behavior predates that guard; this flag only marks the page as reserved
-    // for the handle-duplication answer.
-    bool wow64_stub_page_live{false};
+    // The live wow64 stub page (PreparedGuest::wow64_stub_page hands it
+    // over): the int-2E hook derives its argument window from base, and
+    // section-view commits, their out-parameter stores, handle-duplication
+    // targets, run-time allocations and protection requests that intersect
+    // [base, base + 0x1000) are refused - the int-2E answer keys off that
+    // page's bytes.
+    std::optional<Wow64StubPage> wow64_stub_page{};
     std::uint64_t blocks_at_last_exception{};
     std::uint32_t consecutive_exceptions{}; // nested-dispatch cascade guard
     syscalls::PolicyTable policy{};
