@@ -651,6 +651,15 @@ run_syscalls(PreparedGuest& guest, const SyscallRunOptions& options, const FactC
     if (guest.guest_mode == GuestMode::kX86) {
         write_ledger.add_engine_region(state.seh.trampoline, 0x21000, kPageExecuteReadwrite);
     }
+    // The live wow64 stub page joins the same way: engine-owned, answered
+    // execute-read (never writable through an out-parameter) and kept out of
+    // the tracked regions - no first-touch grant, no dirty page, no dump
+    // span, no sample-writer verdict. The seed wrote it through uc_mem_write
+    // before any hook existed, so the seed itself produces no event.
+    if (guest.wow64_stub_page.has_value()) {
+        write_ledger.add_engine_region(guest.wow64_stub_page->base, kLoaderWow64StubPageBytes,
+                                       kPageExecuteRead);
+    }
 
     if (const auto hooks = register_run_hooks(guest, options, state, sample_image_size); !hooks) {
         return std::unexpected(hooks.error());

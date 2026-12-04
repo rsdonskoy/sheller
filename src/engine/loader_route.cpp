@@ -14,6 +14,7 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <span>
@@ -988,89 +989,179 @@ using Wow64NtdllQuery = std::function<std::optional<Wow64NtdllSpan>()>;
 // three-byte int-2E stub over the gate address and pointing both dispatch
 // identifiers at it routes both shapes into the engine's native answer.
 //
-// Conflict semantics: [kLoaderWow64StubBase, +0x1000) is frozen (the int-2E
-// hook keys its argument convention off stub+2, so it can never move). An
-// existing mapping that is exactly the stub page is a seeded world -
-// idempotent; anything else, including a lower-base region crossing into the
-// page, is the named rebuild failure. A zero TEB+0xC0 means the world carries
-// no wow64 transition semantics: early return, mapping nothing and writing
-// nothing (raw int-2E samples keep their parameter window untouched).
+// Placement: the preferred base is kLoaderWow64StubBase, where the int sits
+// at base+0 (the hook keys its argument convention off base+2) and the
+// argument window at base+0x40. A real 32-bit process may legitimately
+// occupy that page (one pagefile-backed MEM_MAPPED page whose address rides
+// the image layout), so the seed walks downward one page at a time, to
+// kWow64StubScanFloor inclusive, and takes the first candidate that is
+// either completely free (mapped fresh by the engine) or an already-seeded
+// stub page (reused as-is: nothing is mapped, the pointers are merely re-welded).
+// Reuse needs every one of: the region starts at the candidate, spans
+// exactly one page, carries an execute right, opens with the three stub
+// bytes, and the incoming TEB+0xC0 names that page. Anything else on a
+// candidate - a larger mapping, a lower-base region crossing into it, other
+// bytes, a page the TEB does not corroborate - is left byte for byte and the
+// walk continues: the seed never overwrites captured content.
+//
+// The verdict depends on the region SET only - sorted by base before the
+// walk - never on the file's region order or on the host, so the same
+// snapshot bytes select the same page everywhere. An exhausted band is the
+// named rebuild failure: nothing is mapped and no guest byte is written. A
+// zero TEB+0xC0 means the world carries no wow64 transition semantics:
+// early return, mapping nothing and writing nothing (raw int-2E samples
+// keep their parameter window untouched).
 //
 // Slot location is version-free: parse ntdll's PE export directory for
 // `Wow64Transition`, then accept the slot only when it lies inside the ntdll
 // image and its current value matches the pre-seed TEB pointer. Any failure
 // there skips the slot rewrite (the FS shape still works) - a heterogeneous
 // host or a foreign corpus degrades, never aborts.
-std::expected<bool, RebuildFailure>
-seed_wow64_transition_capture(UnicornEngine& unicorn, const GuestMode mode,
-                              const std::uint64_t teb_va,
-                              const std::span<const snapshot::Region> regions,
-                              const Wow64NtdllQuery& query_ntdll, const bool execution_prep)
+std::expected<std::optional<Wow64StubPage>, RebuildFailure> seed_wow64_transition_capture(
+    UnicornEngine& unicorn, const GuestMode mode, const std::uint64_t teb_va,
+    const std::span<const snapshot::Region> regions, const Wow64NtdllQuery& query_ntdll,
+    const bool execution_prep, const Wow64StubOptions& options = {})
 {
     if (!execution_prep || mode != GuestMode::kX86) {
-        return false;
+        return std::nullopt;
     }
-    constexpr std::uint64_t kStubBase = kLoaderWow64StubBase;
-    constexpr std::uint64_t kStubPage = 0x1000;
+    constexpr std::uint64_t kStubPage = kLoaderWow64StubPageBytes;
     constexpr std::uint64_t kTebTransition = 0xC0;
     static const std::array<std::uint8_t, 3> kStub{0xCD, 0x2E, 0xC3}; // int 2Eh; ret
 
     // Zero TEB pointer first: a world without wow64 transition semantics is
-    // left untouched entirely - no mapping, no conflict verdict, no writes -
-    // so a zero-pointer world that happens to occupy the stub page still gets
-    // the spec's unconditional zero-disturbance guarantee (the raw int-2E
-    // parameter window stays readable).
+    // left untouched entirely - no mapping, no placement verdict, no writes -
+    // so a zero-pointer world that happens to occupy the preferred page still
+    // gets the spec's unconditional zero-disturbance guarantee (the raw
+    // int-2E parameter window stays readable).
     std::uint32_t original_pointer = 0;
     if (uc_mem_read(unicorn.get(), teb_va + kTebTransition, &original_pointer,
                     sizeof original_pointer) != UC_ERR_OK) {
-        return false; // no readable transition pointer: nothing to weld
+        return std::nullopt; // no readable transition pointer: nothing to weld
     }
     if (original_pointer == 0) {
-        return false; // no wow64 transition semantics in this world
+        return std::nullopt; // no wow64 transition semantics in this world
     }
 
-    // Conflict two-state check over the half-open stub page interval.
-    bool stub_page_present = false;
+    // The region set in base order (degenerate zero-size entries claim
+    // nothing): the walk below reads only this, so a reordered region list
+    // is the same world.
+    std::vector<const snapshot::Region*> ordered;
+    ordered.reserve(regions.size());
     for (const auto& region : regions) {
-        if (region.header.size == 0) {
-            continue;
+        if (region.header.size != 0) {
+            ordered.push_back(&region);
         }
-        const auto start = region.header.base_address;
-        const auto end = start + region.header.size;
-        if (start >= kStubBase + kStubPage || end <= kStubBase) {
-            continue;
+    }
+    std::sort(ordered.begin(), ordered.end(),
+              [](const snapshot::Region* const a, const snapshot::Region* const b) {
+                  if (a->header.base_address != b->header.base_address) {
+                      return a->header.base_address < b->header.base_address;
+                  }
+                  return a->header.size < b->header.size;
+              });
+    // Captured regions are page-aligned and disjoint, so a page overlaps at
+    // most one of them: the one starting inside the page, or else the last
+    // one starting at or below it when it reaches past the page's base.
+    const auto overlapping = [&](const std::uint64_t candidate) -> const snapshot::Region* {
+        const auto next =
+            std::upper_bound(ordered.begin(), ordered.end(), candidate,
+                             [](const std::uint64_t base, const snapshot::Region* const region) {
+                                 return base < region->header.base_address;
+                             });
+        if (next != ordered.end() && (*next)->header.base_address < candidate + kStubPage) {
+            return *next;
         }
-        // An already-seeded world: the page starts at the frozen base, is
-        // executable, and its leading bytes are the stub. The rest of the
-        // page is scratch (the int-2E hook stashes the re-assembled arg
-        // window at +0x40), so only the stub prefix plus the execute right is
-        // the identity proof - a data page that happens to open with the
-        // three bytes is NOT this page and must fail loudly: the int-2E hook
-        // fetches here, and a non-executable identity would die on first use.
-        bool exact_stub = start == kStubBase && region.header.size >= kStubPage &&
-                          (region.header.protection & 0xF0) != 0 &&
-                          region.header.content == snapshot::kContentPresent &&
-                          region.content.size() >= kStub.size() &&
-                          std::equal(kStub.begin(), kStub.end(), region.content.begin());
-        if (exact_stub) {
-            stub_page_present = true;
-            continue;
+        if (next != ordered.begin()) {
+            const auto* const previous = *std::prev(next);
+            if (previous->header.base_address + previous->header.size > candidate) {
+                return previous;
+            }
         }
-        return std::unexpected(
-            failure(RebuildError::kBadSnapshot,
-                    std::format("wow64 transition stub page 0x{:X} is occupied by 0x{:X}+0x{:X}",
-                                kStubBase, start, region.header.size)));
+        return nullptr;
+    };
+    // The reuse condition: an identity that only matches bytes is NOT this
+    // page (a data page that opens with the three bytes would die on the
+    // int-2E hook's first fetch), so the whole page, its execute right and
+    // the incoming TEB pointer must all agree.
+    const auto is_seeded_stub = [&](const snapshot::Region& region, const std::uint64_t candidate) {
+        return region.header.base_address == candidate && region.header.size == kStubPage &&
+               protection_executable(region.header.protection) &&
+               region.header.content == snapshot::kContentPresent &&
+               region.content.size() >= kStub.size() &&
+               std::equal(kStub.begin(), kStub.end(), region.content.begin()) &&
+               original_pointer == candidate;
+    };
+    // Free means mapped by nobody: no captured region claims the page, and
+    // the engine's own pre-seed mappings (the x86 GDT page) do not either.
+    std::uint8_t probe = 0;
+    const auto page_is_free = [&](const std::uint64_t candidate) {
+        return uc_mem_read(unicorn.get(), candidate, &probe, sizeof probe) != UC_ERR_OK;
+    };
+
+    std::uint64_t selected = 0;
+    bool mapped_by_engine = true;
+    bool found = false;
+    const auto walk = [&](std::uint64_t candidate, const std::uint64_t floor) {
+        for (;; candidate -= kStubPage) {
+            const auto* const region = overlapping(candidate);
+            if (region == nullptr) {
+                if (page_is_free(candidate)) {
+                    selected = candidate;
+                    mapped_by_engine = true;
+                    found = true;
+                    return;
+                }
+            } else if (is_seeded_stub(*region, candidate)) {
+                selected = candidate;
+                mapped_by_engine = false;
+                found = true;
+                return;
+            }
+            if (candidate == floor) {
+                return;
+            }
+        }
+    };
+    walk(kLoaderWow64StubBase, kWow64StubScanFloor);
+    if (!found && options.alloc_band_fallback) {
+        // The opt-in fallback (D5): a deterministic hole at the top of the
+        // x86 allocation band. The page joins the reserved spans like any
+        // selected page, so the allocation search steps over it and the
+        // cursor keeps its normal start.
+        const auto& layout = layout_for(GuestMode::kX86);
+        constexpr std::uint64_t kSehBytes = 0x21000;
+        walk(layout.alloc_end - kStubPage, layout.alloc_base + kSehBytes);
+    }
+    if (!found) {
+        // Nothing was mapped and nothing was written on the way here.
+        const auto* const blocker = overlapping(kLoaderWow64StubBase);
+        return std::unexpected(failure(
+            RebuildError::kBadSnapshot,
+            std::format("wow64 transition stub page: relocation band exhausted, no free page "
+                        "from 0x{:X} down to 0x{:X} (preferred page occupied by 0x{:X}+0x{:X})",
+                        kLoaderWow64StubBase, kWow64StubScanFloor,
+                        blocker != nullptr ? blocker->header.base_address : kLoaderWow64StubBase,
+                        blocker != nullptr ? blocker->header.size : 0)));
     }
 
-    if (!stub_page_present) {
-        if (uc_mem_map(unicorn.get(), kStubBase, kStubPage, UC_PROT_ALL) != UC_ERR_OK) {
+    const auto stub_base = selected;
+    if (mapped_by_engine) {
+        // Execute-read: the page is engine infrastructure, and that is exactly
+        // what the run's engine-owned ledger record answers. A guest store
+        // faults (it can no longer corrupt the identity silently), while the
+        // engine's own writes - the stub bytes here, the argument-window
+        // staging at run time - go through uc_mem_write, which does not
+        // consult mapping permissions.
+        if (uc_mem_map(unicorn.get(), stub_base, kStubPage, UC_PROT_READ | UC_PROT_EXEC) !=
+            UC_ERR_OK) {
             return std::unexpected(failure(RebuildError::kUnicornFailure));
         }
     }
-    if (uc_mem_write(unicorn.get(), kStubBase, kStub.data(), kStub.size()) != UC_ERR_OK) {
+    if (uc_mem_write(unicorn.get(), stub_base, kStub.data(), kStub.size()) != UC_ERR_OK) {
         return std::unexpected(failure(RebuildError::kUnicornFailure));
     }
-    const auto stub_pointer = static_cast<std::uint32_t>(kStubBase);
+    const auto stub_pointer = static_cast<std::uint32_t>(stub_base);
     if (uc_mem_write(unicorn.get(), teb_va + kTebTransition, &stub_pointer, sizeof stub_pointer) !=
         UC_ERR_OK) {
         return std::unexpected(failure(RebuildError::kUnicornFailure));
@@ -1084,30 +1175,30 @@ seed_wow64_transition_capture(UnicornEngine& unicorn, const GuestMode mode,
     // documented degradation to FS-shape-only coverage.
     const auto ntdll = query_ntdll();
     if (!ntdll.has_value() || ntdll->size < 4 || ntdll->size > loader::kMaxImageSize) {
-        return true;
+        return Wow64StubPage{stub_base, mapped_by_engine};
     }
     const auto slot_va_opt =
         syscalls::resolve_export(unicorn.get(), ntdll->base, "Wow64Transition");
     if (!slot_va_opt.has_value()) {
-        return true;
+        return Wow64StubPage{stub_base, mapped_by_engine};
     }
     const auto slot_va = *slot_va_opt;
     if (slot_va < ntdll->base || slot_va - ntdll->base > ntdll->size - sizeof(std::uint32_t)) {
-        return true;
+        return Wow64StubPage{stub_base, mapped_by_engine};
     }
     std::uint32_t slot_value = 0;
     if (uc_mem_read(unicorn.get(), slot_va, &slot_value, sizeof slot_value) != UC_ERR_OK ||
         slot_value != original_pointer) {
-        return true;
+        return Wow64StubPage{stub_base, mapped_by_engine};
     }
     if (uc_mem_write(unicorn.get(), slot_va, &stub_pointer, sizeof stub_pointer) != UC_ERR_OK) {
-        return true;
+        return Wow64StubPage{stub_base, mapped_by_engine};
     }
-    return true;
+    return Wow64StubPage{stub_base, mapped_by_engine};
 }
 
-std::expected<PreparedGuest, RebuildFailure> prepare_guest_stream(std::istream& in,
-                                                                  const bool execution_prep)
+std::expected<PreparedGuest, RebuildFailure>
+prepare_guest_stream(std::istream& in, const bool execution_prep, const Wow64StubOptions& wow64)
 {
     const auto loaded = load_snapshot_stream(in);
     if (!loaded) {
@@ -1192,17 +1283,27 @@ std::expected<PreparedGuest, RebuildFailure> prepare_guest_stream(std::istream& 
         }
         return Wow64NtdllSpan{ntdll->module.base, ntdll->module.size};
     };
-    const auto seeded = seed_wow64_transition_capture(unicorn, mode, loaded->metadata.teb_address,
-                                                      loaded->regions, ntdll_span, execution_prep);
+    const auto seeded =
+        seed_wow64_transition_capture(unicorn, mode, loaded->metadata.teb_address, loaded->regions,
+                                      ntdll_span, execution_prep, wow64);
     if (!seeded.has_value()) {
         return std::unexpected(seeded.error());
     }
-    const bool wow64_stub_seeded = *seeded;
+    // A page reused from the world is the engine's from here on: it leaves the
+    // tracked region records, so neither the write ledger nor the
+    // attribution map sees it as sample territory, a first-write candidate
+    // or a dump span (a freshly mapped page was never in them). The ledger
+    // re-registers it at run time as an engine-owned query range.
+    if (seeded->has_value() && !(*seeded)->mapped_by_engine) {
+        std::erase_if(region_records, [&](const mem_region::RegionRecord& record) {
+            return record.base == (*seeded)->base && record.size == kLoaderWow64StubPageBytes;
+        });
+    }
     mem_region::MemRegionMap map(images, region_records);
     PreparedGuest guest{std::move(unicorn),          mode,
                         std::move(loaded->metadata), std::move(map),
                         std::move(images),           std::move(region_records)};
-    guest.wow64_stub_seeded = wow64_stub_seeded;
+    guest.wow64_stub_page = *seeded;
     if (loaded->replay_metadata.has_value()) {
         guest.directory_metadata = std::move(*loaded->replay_metadata);
     }
@@ -2067,7 +2168,11 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams,
                         std::move(intercepts),
                         std::move(world->module_entry_vas)};
     guest.loader_route = true; // synthetic Ldr: LdrLoadDll misses stay answered
-    guest.wow64_stub_page_live = mode == GuestMode::kX86;
+    // The loader route's stub page is the fixed one (the synthetic modules
+    // bake base+0x30 into an immediate), always mapped by the engine.
+    if (mode == GuestMode::kX86) {
+        guest.wow64_stub_page = Wow64StubPage{kLoaderWow64StubBase, true};
+    }
     // directory-mode world facts: empty in the synthetic/host routes
     guest.directory_mode = !system_modules_dir.empty();
     guest.kuser_host_page = std::move(kuser_page);

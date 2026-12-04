@@ -217,8 +217,7 @@ void intercept_virtual_alloc(SyscallRunState& state)
         // with the snapshot's captured regions, so the bump cursor alone can
         // land on occupied pages. The cursor is the floor and only advances
         // on a real commit.
-        const auto reserved =
-            standard_reserved_spans(state.wow64_stub_seeded || state.wow64_stub_page_live);
+        const auto reserved = standard_reserved_spans(state.wow64_stub_page);
         const auto span = find_free_alloc_span(state.uc, state.valloc_cursor, aligned,
                                                layout.alloc_end, reserved);
         if (!span.has_value()) {

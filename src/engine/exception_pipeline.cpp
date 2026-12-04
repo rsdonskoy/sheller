@@ -135,7 +135,15 @@ void on_intr_callback(uc_engine* const uc, const std::uint32_t vector, void* con
         // synthetic samples pass edx = argument block. Both carry 4-byte
         // arguments; the policy handlers read 8-byte stack slots, so args
         // 5..8 are zero-extended into the host-side window.
-        const bool transition_call = frame.rip == kLoaderWow64StubBase + 2;
+        // The transition identity rides the live stub page's selected base
+        // (PreparedGuest::wow64_stub_page): the capture route may relocate
+        // the page below the preferred address when the captured world
+        // occupies it, and the loader route keeps the fixed base. Without a
+        // live page (a zero-value TEB world) the legacy fixed address stays
+        // the reference, so the unseeded behavior is unchanged byte for byte.
+        const std::uint64_t stub_base =
+            state->wow64_stub_page ? state->wow64_stub_page->base : kLoaderWow64StubBase;
+        const bool transition_call = frame.rip == stub_base + 2;
         std::uint64_t esp = 0;
         uc_reg_read(uc, UC_X86_REG_ESP, &esp);
         const auto arg = [&](const std::size_t index) {
@@ -158,12 +166,13 @@ void on_intr_callback(uc_engine* const uc, const std::uint32_t vector, void* con
         // page was mapped (the write bypasses permissions, but an unmapped span
         // made it fail), and its ninth slot kept whatever the page held (the
         // marshaller wrote only four slots) - that page word is seeded into the
-        // host window so the completion records stay byte-identical.
-        constexpr std::uint64_t kArgWindow = kLoaderWow64StubBase + 0x40;
+        // host window so the completion records stay byte-identical. The
+        // window sits inside the selected stub page.
+        const std::uint64_t arg_window = stub_base + 0x40;
         std::array<std::uint64_t, syscalls::kFrameStackArgCount> stack_args{};
         const bool window_live =
-            guest_range_mapped(uc, kArgWindow, sizeof stack_args) &&
-            uc_mem_read(uc, kArgWindow, stack_args.data(), sizeof stack_args) == UC_ERR_OK;
+            guest_range_mapped(uc, arg_window, sizeof stack_args) &&
+            uc_mem_read(uc, arg_window, stack_args.data(), sizeof stack_args) == UC_ERR_OK;
         if (window_live) {
             for (std::size_t i = 0; i < 4; ++i) {
                 stack_args[i] = arg(4 + i);
@@ -174,7 +183,7 @@ void on_intr_callback(uc_engine* const uc, const std::uint32_t vector, void* con
         // window and fail exactly as they did before.
         // The event's return-address and shallow-stack reads keep their old
         // address (the stub page's window head).
-        frame.rsp = kArgWindow - 0x28;
+        frame.rsp = arg_window - 0x28;
         auto outcome = dispatch_one_syscall(state, uc, frame);
         // the INTR hook is post-instruction: rip already sits past the int
         std::uint64_t next_rip = frame.rip;

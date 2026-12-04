@@ -383,25 +383,21 @@ void apply_map_view_of_section(SyscallRunState& state, uc_engine* uc,
     } else {
         uc_mem_read(uc, outcome.map_view_base_ptr, &requested, sizeof requested);
     }
-    // Capture-route wow64 worlds keep the int-2E stub page frozen: the
-    // transition hook keys its argument convention off that page's bytes, so
-    // a view commit anywhere in [stub, stub + 0x1000) - including one that
-    // starts below and crosses into it - is refused instead of overwritten.
-    const auto overlaps_wow64_stub = [&](const std::uint64_t span_base,
-                                         const std::uint64_t span_size) {
-        constexpr std::uint64_t kStubEnd = kLoaderWow64StubBase + 0x1000;
-        return span_size != 0 && span_base < kStubEnd &&
-               span_base + span_size > kLoaderWow64StubBase;
-    };
+    // The live wow64 stub page is frozen (the transition hook keys its
+    // argument convention off that page's bytes): a view commit anywhere in
+    // [stub, stub + 0x1000) - including one that starts below and crosses
+    // into it - is refused instead of overwritten. The span is the selected
+    // base the preparation recorded, whichever route seeded it.
     // The success path writes the base/size answers back through caller
     // pointers: those four-byte stores can clobber the stub page even when
-    // the view itself lands somewhere safe. Seeded worlds refuse the commit
-    // when either (non-null) output pointer overlaps the page - the caller
+    // the view itself lands somewhere safe. A live stub page refuses the
+    // commit when either (non-null) output pointer overlaps it - the caller
     // asked for its results to be written into the transition identity.
-    if (state.wow64_stub_seeded &&
-        (overlaps_wow64_stub(outcome.map_view_base_ptr, sizeof(std::uint32_t)) ||
-         (outcome.map_view_size_ptr != 0 &&
-          overlaps_wow64_stub(outcome.map_view_size_ptr, sizeof(std::uint32_t))))) {
+    if (wow64_stub_page_intersects(state.wow64_stub_page, outcome.map_view_base_ptr,
+                                   sizeof(std::uint32_t)) ||
+        (outcome.map_view_size_ptr != 0 &&
+         wow64_stub_page_intersects(state.wow64_stub_page, outcome.map_view_size_ptr,
+                                    sizeof(std::uint32_t)))) {
         outcome.status = syscalls::kStatusInvalidParameter;
         return;
     }
@@ -409,7 +405,7 @@ void apply_map_view_of_section(SyscallRunState& state, uc_engine* uc,
     if (requested != 0) {
         // map into the caller's reservation: commit each page zero-filled
         base = requested & ~0xFFFULL;
-        if (state.wow64_stub_seeded && overlaps_wow64_stub(base, section->view_size)) {
+        if (wow64_stub_page_intersects(state.wow64_stub_page, base, section->view_size)) {
             outcome.status = syscalls::kStatusInvalidParameter;
             return;
         }
@@ -438,8 +434,7 @@ void apply_map_view_of_section(SyscallRunState& state, uc_engine* uc,
             // The explicit-base-free view takes the same full-span search as
             // the other x86 allocators; the caller asked for no base, so the
             // shared cursor is the floor.
-            const auto reserved =
-                standard_reserved_spans(state.wow64_stub_seeded || state.wow64_stub_page_live);
+            const auto reserved = standard_reserved_spans(state.wow64_stub_page);
             const auto span = find_free_alloc_span(uc, state.valloc_cursor, section->view_size,
                                                    layout.alloc_end, reserved);
             if (!span.has_value() ||

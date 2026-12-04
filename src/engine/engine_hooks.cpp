@@ -401,8 +401,7 @@ void apply_guest_allocation(uc_engine* const uc, const syscalls::SyscallFrame& f
         const std::uint64_t floor =
             explicit_base ? outcome.map_base : (std::max)(state.valloc_cursor, auto_floor);
         const std::uint64_t limit = explicit_base ? kX86AddressSpaceEnd : layout.alloc_end;
-        const bool stub_reserved = state.wow64_stub_seeded || state.wow64_stub_page_live;
-        const auto reserved = standard_reserved_spans(stub_reserved);
+        const auto reserved = standard_reserved_spans(state.wow64_stub_page);
         const auto span = find_free_alloc_span(uc, floor, outcome.map_size, limit, reserved);
         if (!span.has_value() || uc_mem_map(uc, *span, outcome.map_size, perms) != UC_ERR_OK) {
             outcome.status = kStatusNoMemory;
@@ -436,10 +435,18 @@ void apply_guest_allocation(uc_engine* const uc, const syscalls::SyscallFrame& f
         // inside the 32-bit address space; the originals are captured for the
         // rollback.
         constexpr std::uint64_t kX86LastSlot = 0xFFFFFFFFull - (sizeof mapped_base - 1);
-        const bool base_span_mapped = frame.rdx != 0 && frame.rdx <= kX86LastSlot &&
-                                      guest_span_mapped(uc, frame.rdx, sizeof mapped_base);
-        const bool size_span_mapped = frame.r9 != 0 && frame.r9 <= kX86LastSlot &&
-                                      guest_span_mapped(uc, frame.r9, sizeof mapped_size);
+        // The two slots are ordinary caller memory, with one carved-out span:
+        // the live wow64 stub page. A slot there would make the engine's own
+        // answer overwrite the transition identity (uc_mem_write bypasses the
+        // guest permissions), so the span is refused exactly like a slot the
+        // guest may not write - before the mapping exists.
+        const auto slot_writable = [&](const std::uint64_t slot) {
+            return slot != 0 && slot <= kX86LastSlot &&
+                   guest_span_mapped(uc, slot, sizeof mapped_base) &&
+                   !wow64_stub_page_intersects(state.wow64_stub_page, slot, sizeof mapped_base);
+        };
+        const bool base_span_mapped = slot_writable(frame.rdx);
+        const bool size_span_mapped = slot_writable(frame.r9);
         if (!base_span_mapped || !size_span_mapped) {
             // Asked to report into memory the guest may not write: refuse
             // before any store, undo nothing (nothing happened yet), and
@@ -1088,8 +1095,7 @@ void apply_thread_creation(SyscallRunState* state, uc_engine* const uc,
     if (state->guest_mode == GuestMode::kX86) {
         // Same full-span first-fit the other x86 allocators use: the TEB and
         // stack must not land on a captured region or a previous mapping.
-        const auto reserved =
-            standard_reserved_spans(state->wow64_stub_seeded || state->wow64_stub_page_live);
+        const auto reserved = standard_reserved_spans(state->wow64_stub_page);
         const auto span =
             find_free_alloc_span(uc, state->valloc_cursor, total, layout.alloc_end, reserved);
         if (!span.has_value()) {
