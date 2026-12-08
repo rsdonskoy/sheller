@@ -197,6 +197,14 @@ static_assert(kBases86[3] > kBases86[2] && kBases86[4] > kBases86[2] &&
                   kBases86[3] != kBases86[0] && kBases86[3] != kBases86[1] &&
                   kBases86[4] != kBases86[0] && kBases86[4] != kBases86[1],
               "x86 reserved slots must be unreachable by the descending extra ladder");
+// The x86 metadata base must stay clear of the x86 layout bands the
+// table above and the layout/kuser/stub constants define: above the heap
+// (0x04000000 + 0x1000000) and below the alloc reservation (0x08000000),
+// so no interval-adjacent band ever overlaps it.
+static_assert(boundary_metadata::kMetadataBaseX86 >= 0x05000000ULL &&
+                  boundary_metadata::kMetadataBaseX86 + boundary_metadata::kMetadataMaxBytes <=
+                      0x08000000ULL,
+              "x86 metadata base must sit between the heap and the alloc reservation");
 
 inline constexpr std::uint64_t kLoaderAllocBase = 0x310000000ULL; // VirtualAlloc bump base
 inline constexpr std::uint64_t kLoaderAllocEnd = 0x400000000ULL;

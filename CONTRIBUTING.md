@@ -83,6 +83,14 @@ docs/              cli.md (the command line) and embedding.md (linking the libra
   only allowed in `runtime/capture/` and `cli/`
 - identifiers, comments, report fields, and commits are in English; comments explain
   constraints and reasons, not what the code does
+- **clang-format is version-locked to 18.1.8**: CI runs `clang-format --dry-run
+  -Werror` over every tracked `*.h`/`*.cpp`, and formatting decisions (notably
+  braced-init bin-packing) differ between major versions - a newer formatter
+  reports a file clean that 18.1.8 rejects, or vice versa. Install the exact
+  version locally (`pip install clang-format==18.1.8`) and make sure that binary
+  wins on PATH, then run the same command before pushing:
+  `clang-format --dry-run -Werror $(git ls-files '*.h' '*.cpp')`
+  (`clang-format --version` must print `18.1.8`).
 
 ## Commits and pull requests
 

@@ -29,10 +29,28 @@ namespace sheller::engine::boundary_metadata {
 // export (2523 ntdll + ~1900 win32u slots), the module source table and
 // the embedded apiset-map bytes ride alongside - 64KB (the fixture-scale
 // first cut) overflowed at 163KB with the real ntdll alone.
+//
+// The base is per guest mode: the x64 world keeps the 4GiB-above fixed value
+// (existing containers and existing constructions stay byte-identical), the
+// x86 world takes a 32-bit representable address that no x86 layout interval
+// claims (the reserved bases band, the descending extras ladder, stack, heap,
+// environment, the alloc reservation, the wow64 stub page at 0x7FFD0000,
+// KUSER at 0x7FFE0000, the NULL page and the GDT all stay clear of
+// [kMetadataBaseX86, kMetadataBaseX86 + kMetadataMaxBytes) - 0x06000000 sits
+// between the heap (ends 0x05000000) and the alloc reservation (starts
+// 0x08000000)).
 inline constexpr std::uint64_t kMetadataBase = 0x7FF500000000ULL;
+inline constexpr std::uint64_t kMetadataBaseX86 = 0x06000000ULL;
 inline constexpr std::uint64_t kMetadataMaxBytes = 0x100000;
 // the payload's semantic version - a reader that does not know it rejects
 inline constexpr std::uint32_t kSemanticVersion = 1;
+
+// The mode-selected base. A bool keeps this header free of the engine's
+// GuestMode enum (rebuild_state.h includes this header, not the reverse).
+constexpr std::uint64_t metadata_base_for(const bool x86)
+{
+    return x86 ? kMetadataBaseX86 : kMetadataBase;
+}
 
 // The DOS e_res2 mode marker: 8-byte signature, u32 version,
 // u64 metadata VA, little-endian, inside the reserved zero slot the
@@ -88,7 +106,11 @@ struct BoundaryRecord {
 
 // One counting-whitelist row (the ledger's source rules): the (module,
 // export) pairs whose stub entries count, with their class
-// (compat / fallback synthetic).
+// (compat / fallback synthetic). The ordinal is deliberately NOT here: the
+// version-1 payload's counter encoding is frozen (existing x64 containers
+// decode at these offsets), and an ordinal-only slot's disposition is
+// recovered from the boundary record (which already carries every export's
+// ordinal), never from the counter row.
 struct CounterRecord {
     std::string module;   // folded
     std::string name;     // export spelling
@@ -112,6 +134,11 @@ struct MetadataInput {
     std::vector<std::uint8_t> apiset_bytes;
     std::uint64_t apiset_anchor{};
 };
+
+// Whether the payload opens with the metadata magic. A replay-side discovery
+// guard: a mapped region at the metadata base that does not carry the magic is
+// ordinary bytes, not a directory-mode claim.
+bool has_payload_magic(std::span<const std::uint8_t> payload);
 
 // Encodes the payload. Deterministic: same input, byte-identical output.
 // kOverLimit when the payload would exceed the fixed capacity.

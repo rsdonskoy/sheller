@@ -1,0 +1,84 @@
+{
+  "note": "Real Windows system DLLs for Sheller directory-mode tests. The DLLs are NOT committed; supply them locally (see tools/corpus/README.md) and verify with tools/corpus/check_corpus.py. These digests pin exactly which build the boundary manifests anchor.",
+  "corpora": {
+    "x86": {
+      "description": "SysWOW64 (PE32) wow64 trio + arch-2 API Set map; boundary ntdll anchored in tools/boundary_manifest/ntdll.x86.win1809.json",
+      "ntdll_xxhash64": "0x919b156f5bb4479b",
+      "env": "SHELLER_REALDLL_DIR_X86 (or -DSHELLER_X86_CORPUS_DIR at configure time)",
+      "files": {
+        "apiset-map.bin": {
+          "size": 7368,
+          "xxhash64": "0x3b7a4d46437cc989",
+          "sha256": "b31ddb5e7356b4ad80bba9080a184e33d507d36de0cec596501ecdb21bb93116"
+        },
+        "kernel32.dll": {
+          "size": 670208,
+          "xxhash64": "0x06de52d555394cea",
+          "sha256": "fabc6f11e0ddba634151d2b9c3c8c6b92087a7c21ac974bd7d079e09042d1c21"
+        },
+        "kernelbase.dll": {
+          "size": 2141896,
+          "xxhash64": "0x8b46c3172644a38d",
+          "sha256": "7bd982ef243aedd2c7ce681556f60eb803af25bdf9bfca31cc1b12e889458ac5"
+        },
+        "ntdll.dll": {
+          "size": 1708896,
+          "xxhash64": "0x919b156f5bb4479b",
+          "sha256": "13ba272bc6de818b81cb4016f91f2a4d31299b9491b934bf06ecb48c5116f3fd"
+        },
+        "ucrtbase.dll": {
+          "size": 1218024,
+          "xxhash64": "0x0d78fa0058c6a7f2",
+          "sha256": "2ea926b643da886a2bdc138ae00e29cb135780054bb7de1ee2102635c9ee723d"
+        }
+      }
+    },
+    "x64": {
+      "description": "System32 (PE32+) trio + optional CRT + arch-1 API Set map; boundary ntdll anchored in tools/boundary_manifest/ntdll.x64.win1809.json",
+      "ntdll_xxhash64": "0xabfab64c572b14f7",
+      "env": "SHELLER_REALDLL_DIR",
+      "files": {
+        "apiset-map.bin": {
+          "size": 7478,
+          "xxhash64": "0xd915ecb7ec289856",
+          "sha256": "d0c0f319b05b388987ad28a684646a0b7b9c6072b602e16722d9eb558261377b"
+        },
+        "kernel32.dll": {
+          "size": 747128,
+          "xxhash64": "0xe195e340d687d4e4",
+          "sha256": "ca521a9cc152709313be63f443a0dc4fdda588428ae057c2873e5ad720c71069"
+        },
+        "kernelbase.dll": {
+          "size": 2783288,
+          "xxhash64": "0xf2cc2bed1ff97f4c",
+          "sha256": "e61e020ab875c1221283e873cc1d0ca259a4d6435ad993952dfe7051e4327074"
+        },
+        "msvcp140.dll": {
+          "size": 557728,
+          "xxhash64": "0x83d4b4a89d79587f",
+          "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9"
+        },
+        "ntdll.dll": {
+          "size": 2034072,
+          "xxhash64": "0xabfab64c572b14f7",
+          "sha256": "2b00336d4081ac10803004eab6ee48cfadf73094d3ec1f6e1d951f6af8c1804a"
+        },
+        "ucrtbase.dll": {
+          "size": 1044528,
+          "xxhash64": "0x6e60fa83fd1b55a9",
+          "sha256": "5aa39cc81694ef6609a061875a431ffa65109dc0cc7b3afae0ef6bbe67932ee3"
+        },
+        "vcruntime140.dll": {
+          "size": 124544,
+          "xxhash64": "0xe0bac02263ef4fd3",
+          "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066"
+        },
+        "vcruntime140_1.dll": {
+          "size": 49792,
+          "xxhash64": "0xe50d02eb5b6b2cc9",
+          "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f"
+        }
+      }
+    }
+  }
+}

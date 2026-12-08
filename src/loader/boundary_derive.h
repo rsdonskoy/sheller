@@ -75,6 +75,16 @@ struct BoundaryRule {
     std::uint32_t data_size{};
     std::uint32_t data_align{};
     std::vector<std::uint8_t> data_bytes;
+    // kCompat / kIntercept on an x86 boundary image: the stdcall cleanup byte
+    // count the generated stub's `ret n` carries (the real wow64 stubs all
+    // end `C2 <n>`, so a C3-only body would unbalance the caller's stack).
+    // Zero means "no cleanup" (a plain `ret`, `C3`). Only x86 compat /
+    // intercept rules may set it; the x64 rules keep it zero.
+    std::uint16_t x86_cleanup{};
+    // The metric that carries x86_cleanup: only an i386-derived rule set
+    // honours it. A non-zero value on an x64 image is a manifest defect the
+    // derive rejects.
+    bool has_x86_cleanup{}; // true when a manifest row carried abi.x86_cleanup
 };
 
 struct DerivedBoundaryExport {
@@ -127,11 +137,16 @@ std::expected<DerivedBoundary, BoundaryDeriveFailure>
 derive_boundary_image(std::span<const std::uint8_t> file, std::string_view module_name,
                       const std::vector<BoundaryRule>& rules, std::uint64_t base);
 
-// Stub-shape validation over host-side bytes: the x64 canonical ntdll stub
-// prefix `4C 8B D1 B8` (mov r10, rcx; mov eax, imm32) with the number at
-// +4. The mirror of the engine's syscall_number_map reader - a name prefix
-// is not consulted. nullopt when the body is not a syscall stub.
-std::optional<std::uint32_t> syscall_stub_number_from_bytes(std::span<const std::uint8_t> body);
+// Stub-shape validation over host-side bytes, selected by image width. x64:
+// the canonical ntdll stub prefix `4C 8B D1 B8` (mov r10, rcx; mov eax,
+// imm32) with the number at +4 (needs 8 bytes). x86 (i386): the two wow64
+// shapes - gate `B8 <num32> BA <trans32> FF D2` (needs 12 bytes) and base
+// check `B8 <num32> E8 .. 5A 80 7A <disp8> 4B` (needs 15 bytes), number at
+// +1 - the same predicate bytes syscall_number_map reads. The shape, never a
+// name prefix, is the verdict; a short span is shape-not-matching, never a
+// prefix guess. nullopt when the body is not a syscall stub.
+std::optional<std::uint32_t> syscall_stub_number_from_bytes(std::span<const std::uint8_t> body,
+                                                            bool pe32);
 
 // The DOS-header mode-marker slot: the derived image keeps
 // e_res2 at offset 0x28, 20 bytes, zero - the slot the directory-mode

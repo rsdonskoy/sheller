@@ -430,10 +430,16 @@ namespace {
 std::expected<std::vector<std::uint8_t>, RebuildFailure>
 serialize_guest(const PreparedGuest& guest, const snapshot::PendingModule* pending)
 {
-    if (guest.guest_mode != GuestMode::kX64) {
-        // The delivered container surface is 64-bit; the non-Windows sample
-        // route refuses PE32 before this point.
-        return std::unexpected(failure(RebuildError::kBitnessUnsupported));
+    const bool x86 = guest.guest_mode == GuestMode::kX86;
+    // A 32-bit container is only meaningful as an explicit-directory world
+    // (the directory supplies the whole 32-bit system world and the recorded
+    // transition page). The public facades already gate PE32 on directory
+    // mode; this guards a direct craft caller from emitting a PE32 container
+    // on any other route.
+    if (x86 && !guest.directory_mode) {
+        return std::unexpected(failure(RebuildError::kBitnessUnsupported,
+                                       std::string{"32-bit containers require explicit "
+                                                   "system-module directory mode"}));
     }
     if (guest.metadata.peb_address == 0 || guest.metadata.teb_address == 0 ||
         guest.metadata.image_base == 0 || guest.metadata.entry_address == 0) {
@@ -454,14 +460,20 @@ serialize_guest(const PreparedGuest& guest, const snapshot::PendingModule* pendi
     // construction therefore compares equal at v3, and the pinned policy is
     // an engine constant, never a host measurement.
     if (!writer.write_header(
-            snapshot::Header{.version = snapshot::kVersionV3, .bitness = snapshot::kBitness64})) {
+            snapshot::Header{.version = snapshot::kVersionV3,
+                             .bitness = x86 ? snapshot::kBitness32 : snapshot::kBitness64})) {
         return std::unexpected(failure(RebuildError::kIoFailure));
     }
 
     snapshot::Registers registers{};
     const auto uc = guest.unicorn.get();
-    for (std::size_t i = 0; i < snapshot::kGprCount; ++i) {
-        if (uc_reg_read(uc, kGprRegisters64[i], &registers.gpr[i]) != UC_ERR_OK) {
+    // The register block is read by width: an x86 world fills the 8 GPR slots
+    // and leaves R8..R15 zero (the contract keeps them zero there); an x64
+    // world fills all kGprCount.
+    const std::size_t gpr_count = x86 ? 8 : snapshot::kGprCount;
+    for (std::size_t i = 0; i < gpr_count; ++i) {
+        if (uc_reg_read(uc, engine::gpr_register_for(guest.guest_mode, i), &registers.gpr[i]) !=
+            UC_ERR_OK) {
             return std::unexpected(failure(RebuildError::kUnicornFailure));
         }
     }
@@ -530,8 +542,10 @@ craft_dll_sample_container(const std::filesystem::path& pe_path,
                            const bool system_modules_fallback, const capture::PeImageInfo& info)
 {
     if (info.bitness != 64) {
-        return std::unexpected(failure(RebuildError::kBitnessUnsupported,
-                                       std::string{"DLL input is only supported for x64 images"}));
+        return std::unexpected(failure(
+            RebuildError::kBitnessUnsupported,
+            std::string{"DLL input is only supported for x64 images; explicit directory mode "
+                        "does not extend DLL input to 32-bit"}));
     }
     const std::string arrival_name = pe_path.filename().string();
     const auto plan = admit_synth_dll_sample(sample_bytes, arrival_name, synthetic_module_dir,

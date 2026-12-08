@@ -43,10 +43,13 @@ TEST(BoundaryManifest, ApplicabilityVerdictsAreNamed)
     ASSERT_FALSE(unknown_module.has_value());
     EXPECT_EQ(unknown_module.error(), BoundaryManifestError::kUnknownModule);
 
-    // unknown architecture: the x86 rows simply do not exist
-    const auto unknown_arch = manifest.rules_for("ntdll.dll", "x86", kFixtureNtdllXxhash64);
-    ASSERT_FALSE(unknown_arch.has_value());
-    EXPECT_EQ(unknown_arch.error(), BoundaryManifestError::kUnknownModule);
+    // x86 is now a registered architecture (the wow64 manifest); the fixture
+    // hash is not an x86 build, so the placed row is a hash mismatch, and a
+    // genuinely unregistered architecture (there is none left, so use the
+    // module/arch pair that has no rows) still reads as unknown module.
+    const auto x86_hash_mismatch = manifest.rules_for("ntdll.dll", "x86", kFixtureNtdllXxhash64);
+    ASSERT_FALSE(x86_hash_mismatch.has_value());
+    EXPECT_EQ(x86_hash_mismatch.error(), BoundaryManifestError::kHashMismatch);
 
     // hash mismatch: the module is manifested, these bytes are not its
     const auto hash_mismatch = manifest.rules_for("ntdll.dll", "x64", 0xdeadbeefcafeULL);
@@ -56,7 +59,7 @@ TEST(BoundaryManifest, ApplicabilityVerdictsAreNamed)
                  "image content hash is not in the boundary manifest's applicability list");
 
     EXPECT_TRUE(manifest.covers("ntdll.dll", "x64"));
-    EXPECT_FALSE(manifest.covers("ntdll.dll", "x86"));
+    EXPECT_TRUE(manifest.covers("ntdll.dll", "x86"));
 }
 
 TEST(BoundaryManifest, SeedRowsDriveTheDerive)

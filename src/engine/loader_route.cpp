@@ -179,39 +179,78 @@ read_file_bytes(const std::filesystem::path& path)
                                      std::istreambuf_iterator<char>()};
 }
 
+// The manifest's architecture spelling and the API Set map's architecture
+// byte, both derived from the guest mode - one truth per mode, never a
+// hard-coded x64 literal on a mode-dispatched path.
+constexpr std::string_view manifest_arch(const GuestMode mode)
+{
+    return mode == GuestMode::kX86 ? "x86" : "x64";
+}
+
+constexpr std::uint8_t apiset_arch(const GuestMode mode)
+{
+    return mode == GuestMode::kX86 ? loader::kApiSetMapArchX86 : loader::kApiSetMapArchX64;
+}
+
+// The two bitness spellings a width diagnostic names, in guest/mode order.
+constexpr std::uint32_t bitness_for(const GuestMode mode)
+{
+    return mode == GuestMode::kX86 ? loader::kBitness32 : loader::kBitness64;
+}
+
+std::expected<loader::ImageInfo, RebuildFailure>
+parse_directory_member(std::span<const std::uint8_t> bytes, const std::string_view name,
+                       const GuestMode mode)
+{
+    auto info = loader::parse_pe(bytes);
+    if (!info.has_value()) {
+        return std::unexpected(
+            failure(RebuildError::kBadSnapshot,
+                    std::format("{}: PE parse rejected: {}", name,
+                                loader::load_error_message(info.error(), bytes))));
+    }
+    if (info->bitness != bitness_for(mode)) {
+        return std::unexpected(
+            failure(RebuildError::kBadSnapshot,
+                    std::format("{}: {} image in a {} directory world (module is {} bits, the "
+                                "world expects {})",
+                                name, info->bitness == loader::kBitness32 ? "i386" : "PE32+",
+                                manifest_arch(mode), info->bitness, bitness_for(mode))));
+    }
+    return std::move(*info);
+}
+
 // Loads one real-byte module: parse, build, relocate, index - every result
 // checked, any failure a named construction rejection (no ignored-return or
 // base-only comparison path). The module joins the set with its source mark.
 std::expected<void, RebuildFailure>
 load_real_module(const std::vector<std::uint8_t>& bytes, const std::string_view folded_name,
                  const std::uint64_t fixed_base, const SystemModuleSource source,
-                 LoadedSystemModules& loaded, const bool pi_exempt = false)
+                 LoadedSystemModules& loaded, const GuestMode mode, const bool pi_exempt = false)
 {
     const auto reject = [&](const std::string& why) {
         return std::unexpected(
             failure(RebuildError::kBadSnapshot, std::format("{}: {}", folded_name, why)));
     };
-    auto info = loader::parse_pe(bytes);
+    const auto info = parse_directory_member(bytes, folded_name, mode);
     if (!info.has_value()) {
-        return reject(std::string(loader::load_error_message(info.error())));
-    }
-    // directory mode is an x64 world: an i386 module file names itself here
-    if (info->bitness != loader::kBitness64) {
-        return reject("i386 module in an x64 directory world");
+        return std::unexpected(info.error());
     }
     auto module_image = loader::build_image(bytes, *info);
     if (!module_image.has_value()) {
         return reject(std::string(loader::load_error_message(module_image.error())));
     }
     const auto delta = fixed_base - info->image_base;
-    if (delta != 0 && info->reloc_directory_rva != 0 && info->reloc_directory_size != 0) {
+    if (delta != 0 && (info->reloc_directory_rva != 0 || info->reloc_directory_size != 0)) {
         // fixups exist and the base moved: the table must be fully
         // applicable (every fixup target inside the image - the
         // "needs relocation without effective info" shape rejects here) and
         // the application must succeed.
         if (const auto valid = loader::validate_relocations(*module_image, *info);
             !valid.has_value()) {
-            return reject("relocation table names targets outside the image");
+            return reject(std::format("relocation directory (RVA 0x{:x}, {} bytes) unusable on a "
+                                      "moved image",
+                                      info->reloc_directory_rva, info->reloc_directory_size));
         }
         if (const auto relocated = loader::apply_relocations(*module_image, *info, delta);
             !relocated.has_value()) {
@@ -257,11 +296,10 @@ std::expected<LoadedSystemModules, RebuildFailure> load_directory_system_modules
     const std::filesystem::path& synthetic_module_dir, std::vector<std::uint8_t>& image,
     const std::span<const std::uint8_t> closure_root, const std::string_view closure_root_name)
 {
-    // The derivation covers the x64 boundary pair only (no x86 images here).
-    if (mode != GuestMode::kX64) {
-        return std::unexpected(
-            failure(RebuildError::kBadSnapshot, "system-modules directory mode is x64-only"));
-    }
+    // Directory mode serves both guest modes with one strictness contract
+    // (closure, named rejections, fallback marks, apiset anchor): the mode
+    // selects the reserved bases, the manifest architecture and the map's
+    // architecture byte - never a second, x86-only copy of this function.
     std::error_code probe_ec;
     if (!std::filesystem::is_directory(dir, probe_ec) || probe_ec) {
         return std::unexpected(
@@ -291,8 +329,11 @@ std::expected<LoadedSystemModules, RebuildFailure> load_directory_system_modules
                                                           "ntdll.dll: {}",
                                                           ntdll_bytes.error().detail)));
     }
+    if (const auto info = parse_directory_member(*ntdll_bytes, "ntdll.dll", mode); !info) {
+        return std::unexpected(info.error());
+    }
     const auto ntdll_hash = XXH64(ntdll_bytes->data(), ntdll_bytes->size(), 0);
-    auto map_view = loader::ApiSetMapView::load(*map_bytes, loader::kApiSetMapArchX64, ntdll_hash);
+    auto map_view = loader::ApiSetMapView::load(*map_bytes, apiset_arch(mode), ntdll_hash);
     if (!map_view.has_value()) {
         return std::unexpected(
             failure(RebuildError::kBadSnapshot,
@@ -321,29 +362,23 @@ std::expected<LoadedSystemModules, RebuildFailure> load_directory_system_modules
 
     // The boundary pair: ntdll derives at its reserved base, win32u derives
     // only when the directory carries it (a referenced-but-absent win32u is
-    // the binding stage's named rejection, not a load failure).
-    const auto& bases = kBases64;
-    const auto derive_boundary = [&](const std::string_view module_name, const std::uint64_t base,
-                                     const bool required) -> std::expected<void, RebuildFailure> {
-        auto bytes = read_file_bytes(dir_file(module_name));
-        if (!bytes.has_value()) {
-            if (required) {
-                return std::unexpected(
-                    failure(RebuildError::kIoFailure,
-                            std::format("system-modules directory mode requires {}: {}",
-                                        module_name, bytes.error().detail)));
-            }
-            return {}; // optional boundary member: absent, not resident
-        }
-        const auto hash = XXH64(bytes->data(), bytes->size(), 0);
-        auto rules = BoundaryManifest::committed().rules_for(module_name, "x64", hash);
+    // the binding stage's named rejection, not a load failure). x86 worlds
+    // usually carry no win32u; a PE32 one that is present derives like any
+    // other boundary member - never skipped because "x86 usually lacks it".
+    const auto& bases = mode == GuestMode::kX86 ? kBases86 : kBases64;
+    const auto derive_boundary =
+        [&](const std::string_view module_name, const std::uint64_t base,
+            std::span<const std::uint8_t> bytes,
+            const std::uint64_t hash) -> std::expected<void, RebuildFailure> {
+        auto rules =
+            BoundaryManifest::committed().rules_for(module_name, manifest_arch(mode), hash);
         if (!rules.has_value()) {
             return std::unexpected(
                 failure(RebuildError::kBadSnapshot,
                         std::format("{}: boundary manifest rejected: {}", module_name,
                                     boundary_manifest_error_message(rules.error()))));
         }
-        auto derived = loader::derive_boundary_image(*bytes, module_name, *rules, base);
+        auto derived = loader::derive_boundary_image(bytes, module_name, *rules, base);
         if (!derived.has_value()) {
             return std::unexpected(failure(RebuildError::kBadSnapshot,
                                            std::format("{}: boundary derivation rejected: {}",
@@ -357,10 +392,12 @@ std::expected<LoadedSystemModules, RebuildFailure> load_directory_system_modules
         module.image = std::move(derived->image);
         // the derived ntdll carries the independent mode marker in its
         // reserved DOS e_res2 slot - the derive verified the slot zero, the
-        // marker write lands before any map bytes exist
+        // marker write lands before any map bytes exist; the marker's
+        // metadata VA names the mode-selected base (one truth with the
+        // construction-side region)
         if (module_name == "ntdll.dll") {
-            if (const auto marked =
-                    boundary_metadata::write_marker(module.image, boundary_metadata::kMetadataBase);
+            if (const auto marked = boundary_metadata::write_marker(
+                    module.image, boundary_metadata::metadata_base_for(mode == GuestMode::kX86));
                 !marked.has_value()) {
                 return std::unexpected(failure(
                     RebuildError::kBadSnapshot,
@@ -389,7 +426,7 @@ std::expected<LoadedSystemModules, RebuildFailure> load_directory_system_modules
         loaded.modules.push_back(std::move(module));
         return {};
     };
-    if (const auto loaded_ntdll = derive_boundary("ntdll.dll", bases[0], true);
+    if (const auto loaded_ntdll = derive_boundary("ntdll.dll", bases[0], *ntdll_bytes, ntdll_hash);
         !loaded_ntdll.has_value()) {
         return std::unexpected(loaded_ntdll.error());
     }
@@ -445,18 +482,21 @@ std::expected<LoadedSystemModules, RebuildFailure> load_directory_system_modules
                 return std::unexpected(bytes.error());
             }
             return load_real_module(*bytes, folded, bases[slot],
-                                    SystemModuleSource::kDirectoryRealBytes, loaded);
-        }
-        const auto base = extra_module_base(mode, extra_index++);
-        if (folded == "win32u.dll") {
-            return derive_boundary(folded, base, true);
+                                    SystemModuleSource::kDirectoryRealBytes, loaded, mode);
         }
         auto bytes = read_file_bytes(path_it->second);
         if (!bytes.has_value()) {
             return std::unexpected(bytes.error());
         }
+        const auto base = extra_module_base(mode, extra_index++);
+        if (folded == "win32u.dll") {
+            if (const auto info = parse_directory_member(*bytes, folded, mode); !info) {
+                return std::unexpected(info.error());
+            }
+            return derive_boundary(folded, base, *bytes, XXH64(bytes->data(), bytes->size(), 0));
+        }
         return load_real_module(*bytes, folded, base, SystemModuleSource::kDirectoryRealBytes,
-                                loaded);
+                                loaded, mode);
     };
 
     // Strict closure over the FULL dependency graph: resolve the sample and
@@ -602,7 +642,7 @@ std::expected<LoadedSystemModules, RebuildFailure> load_directory_system_modules
             }
             if (const auto ok =
                     load_real_module(*bytes, name, extra_module_base(mode, extra_index++),
-                                     SystemModuleSource::kFallbackSynthetic, loaded,
+                                     SystemModuleSource::kFallbackSynthetic, loaded, mode,
                                      /*pi_exempt=*/true);
                 !ok.has_value()) {
                 return std::unexpected(ok.error());
@@ -744,7 +784,7 @@ std::expected<LoadedSnapshot, RebuildFailure> load_snapshot_stream(std::istream&
     // the bilateral directory-mode check runs before anything maps: a
     // damaged or one-sided container is the named rejection, a legacy
     // container keeps its route
-    auto replay_metadata = inspect_replay_metadata(loaded.regions);
+    auto replay_metadata = inspect_replay_metadata(loaded.regions, loaded.header.bitness);
     if (!replay_metadata.has_value()) {
         return std::unexpected(replay_metadata.error());
     }
@@ -1415,7 +1455,17 @@ std::expected<LoadedSystemModules, RebuildFailure> load_system_modules(
         }
         const auto delta = fixed_base - module_info->image_base;
         if (delta != 0) {
-            static_cast<void>(loader::apply_relocations(*module_image, *module_info, delta));
+            // the strict relocation applier returns early on an unsupported
+            // entry after applying earlier fixups - a discarded result would
+            // map a half-relocated image, so a rejection is a named failure.
+            if (const auto relocated =
+                    loader::apply_relocations(*module_image, *module_info, delta);
+                !relocated.has_value()) {
+                return std::unexpected(
+                    failure(RebuildError::kBadSnapshot,
+                            std::format("{}: relocation directory unusable on a moved image",
+                                        folded_name)));
+            }
         }
         loader::LoadedModule loaded;
         loaded.base = fixed_base;
@@ -1847,10 +1897,13 @@ build_loader_world(UnicornEngine& unicorn, const GuestMode mode, const LoadedSys
     // the dispatch Rsp against [TEB.StackLimit, TEB.StackBase) - a declared
     // top below the real top makes every early fault look like a bad stack
     const auto stack_top = layout.stack_base + layout.stack_size;
+    // Both modes consume the same three independently ordered chains: the
+    // x86 directory world must not lose them to a mode branch (loader-env's
+    // "PEB and the Ldr three chains" applies to x86 directories verbatim).
     const auto env_build =
         mode == GuestMode::kX86
             ? loader::build_environment_x86(layout.env_base, base, stack_top, layout.stack_base,
-                                            layout.heap_base, env_modules)
+                                            layout.heap_base, env_modules, orders)
             : loader::build_environment(layout.env_base, base, stack_top, layout.stack_base,
                                         layout.heap_base, env_modules, orders);
     if (!env_build) {
@@ -1869,55 +1922,186 @@ build_loader_world(UnicornEngine& unicorn, const GuestMode mode, const LoadedSys
     return world;
 }
 
-// x86 only: welds the three-byte int-2E transition stub over the
-// Wow64Transition slot (real ntdll32 RVA, or the synthetic ntdll's own
-// slot) and the TEB's fs:[0xC0] pointer, so every SysWOW64 service call
-// lands in the engine's native int-2E answer.
-std::expected<void, RebuildFailure>
-seed_wow64_transition(UnicornEngine& unicorn, const GuestMode mode,
-                      const LoadedSystemModules& loaded,
-                      const std::filesystem::path& synthetic_module_dir, const std::uint64_t teb_va)
+// x86 directory wow64 slot validation (the seed's steps 2 and 3): the whole
+// 4-byte write span must lie inside the image and inside one non-executable
+// section. Returns the named rejection detail, or nullopt when the slot is
+// writable. Exposed (declared in loader_route.h) so the rejection shapes are
+// unit-testable without a full directory.
+std::optional<std::string> validate_wow64_slot(const std::vector<std::uint8_t>& image,
+                                               const std::uint64_t module_base,
+                                               const std::uint64_t slot_va)
+{
+    if (image.size() < sizeof(std::uint32_t) || slot_va < module_base ||
+        slot_va - module_base > image.size() - sizeof(std::uint32_t)) {
+        return std::format("wow64 transition: slot 0x{:x} + 4 bytes falls outside ntdll (base "
+                           "0x{:x}, size 0x{:x})",
+                           slot_va, module_base, image.size());
+    }
+    const auto slot_rva = slot_va - module_base;
+    const auto parsed = loader::parse_pe(std::span<const std::uint8_t>(image));
+    if (!parsed.has_value()) {
+        return std::format("wow64 transition: ntdll.dll headers unparsable: {}",
+                           loader::load_error_message(parsed.error()));
+    }
+    const auto span_lo = slot_rva;
+    const auto span_hi = slot_rva + sizeof(std::uint32_t);
+    bool contained = false;
+    for (const auto& section : parsed->sections) {
+        const auto lo = static_cast<std::uint64_t>(section.virtual_address);
+        const auto size =
+            static_cast<std::uint64_t>((std::max)(section.virtual_size, section.raw_size));
+        if (size != 0 && span_lo < lo + size && span_hi > lo &&
+            (section.characteristics & 0x20000000u) != 0) { // IMAGE_SCN_MEM_EXECUTE
+            return std::format("wow64 transition: ntdll.dll slot RVA 0x{:x} overlaps an "
+                               "executable section",
+                               slot_rva);
+        }
+        contained |= span_lo >= lo && span_hi <= lo + size;
+    }
+    if (!contained) {
+        return std::format(
+            "wow64 transition: ntdll.dll slot RVA 0x{:x} is not inside a single section", slot_rva);
+    }
+    return std::nullopt;
+}
+
+// x86 only: welds the three-byte int-2E transition stub into the world and
+// points both dispatch identifiers at it - the TEB fs:[0xC0] slot and the
+// ntdll Wo64Transition slot - so every SysWOW64 service call lands in the
+// engine's native int-2E answer. The arm is chosen by ntdll's
+// SystemModuleSource, never by "is the fallback directory empty": with the
+// fallback enabled the synthetic directory is non-empty but ntdll can still
+// be directory-derived, and the two-choice inference would write the wrong
+// slot.
+std::expected<void, RebuildFailure> seed_wow64_transition(UnicornEngine& unicorn,
+                                                          const GuestMode mode,
+                                                          const LoadedSystemModules& loaded,
+                                                          const std::uint64_t teb_va)
 {
     const auto& system_modules = loaded.modules;
 
-    // x86 wow64 transition: every SysWOW64 ntdll service stub
-    // reaches the kernel through `call *fs:[0xC0]` / `jmp [Wow64Transition]`,
-    // and ntdll's own dispatcher wraps its information queries in the same
-    // shape. The real transition target is the wow64cpu layer, but its ABI - eax = number, edx =
-    // argument block, call
-    // - is exactly the int 0x2E convention the engine answers natively. A
-    // three-byte stub turns every transition into an emulated service call;
-    // both dispatch identifiers point at it. The Wow64Transition RVA matches
-    // the Windows 11 ntdll this host ships (guarded like the x64 seeding).
-    if (mode == GuestMode::kX86) {
-        constexpr std::uint64_t kWow64StubBase = kLoaderWow64StubBase;
-        // The Wow64Transition slot serves syscall transitions (not exception
-        // dispatch): the real ntdll32's slot RVA is version-pinned, while the
-        // synthetic ntdll welds its own slot at a known RVA.
-        constexpr std::uint64_t kRealWow64TransitionRva = 0x13B014;
-        constexpr std::uint64_t kSynthWow64TransitionRva = 0x41000;
-        const std::uint64_t kWow64TransitionRva =
-            synthetic_module_dir.empty() ? kRealWow64TransitionRva : kSynthWow64TransitionRva;
-        constexpr std::uint64_t kWow64TransitionTeb = 0xC0;
-        static const std::array<std::uint8_t, 3> kWow64Stub{0xCD, 0x2E, 0xC3}; // int 2Eh; ret
-        if (uc_mem_map(unicorn.get(), kWow64StubBase, 0x1000, UC_PROT_ALL) != UC_ERR_OK ||
+    if (mode != GuestMode::kX86) {
+        return {};
+    }
+    constexpr std::uint64_t kWow64StubBase = kLoaderWow64StubBase;
+    constexpr std::uint64_t kWow64TransitionTeb = 0xC0;
+    static const std::array<std::uint8_t, 3> kWow64Stub{0xCD, 0x2E, 0xC3}; // int 2Eh; ret
+
+    // Locate ntdll and its source class (index-parallel tables).
+    const loader::LoadedModule* ntdll = nullptr;
+    SystemModuleSource ntdll_source = SystemModuleSource::kHostSystem;
+    for (std::size_t i = 0; i < system_modules.size(); ++i) {
+        if (std::string_view(system_modules[i].name.data()) == "ntdll.dll") {
+            ntdll = &system_modules[i];
+            if (i < loaded.sources.size()) {
+                ntdll_source = loaded.sources[i].second;
+            }
+            break;
+        }
+    }
+
+    const auto map_and_write_stub = [&](const bool write_teb,
+                                        const std::uint32_t protection =
+                                            UC_PROT_ALL) -> std::expected<void, RebuildFailure> {
+        if (uc_mem_map(unicorn.get(), kWow64StubBase, kLoaderWow64StubPageBytes, protection) !=
+                UC_ERR_OK ||
             uc_mem_write(unicorn.get(), kWow64StubBase, kWow64Stub.data(), kWow64Stub.size()) !=
                 UC_ERR_OK) {
             return std::unexpected(failure(RebuildError::kUnicornFailure));
         }
-        const auto ntdll = std::find_if(system_modules.begin(), system_modules.end(),
-                                        [](const loader::LoadedModule& m) {
-                                            return std::string_view(m.name.data()) == "ntdll.dll";
-                                        });
-        if (ntdll != system_modules.end() && ntdll->image.size() > kWow64TransitionRva + 4) {
+        if (write_teb) {
             const auto stub = static_cast<std::uint32_t>(kWow64StubBase);
-            if (uc_mem_write(unicorn.get(), ntdll->base + kWow64TransitionRva, &stub,
-                             sizeof stub) != UC_ERR_OK ||
-                uc_mem_write(unicorn.get(), teb_va + kWow64TransitionTeb, &stub, sizeof stub) !=
-                    UC_ERR_OK) {
+            if (uc_mem_write(unicorn.get(), teb_va + kWow64TransitionTeb, &stub, sizeof stub) !=
+                UC_ERR_OK) {
                 return std::unexpected(failure(RebuildError::kUnicornFailure));
             }
         }
+        return {};
+    };
+
+    switch (ntdll_source) {
+    case SystemModuleSource::kHostSystem: {
+        // Loader route against the host SysWOW64 ntdll: the version-pinned
+        // slot RVA. The pin write and the TEB pointer write are coupled to the
+        // slot guard, exactly as before this change (a missing slot keeps the
+        // FS-shape-only coverage the host leg always had).
+        constexpr std::uint64_t kRealWow64TransitionRva = 0x13B014;
+        if (ntdll != nullptr && ntdll->image.size() > kRealWow64TransitionRva + 4) {
+            if (const auto stub = map_and_write_stub(/*write_teb=*/true); !stub.has_value()) {
+                return stub;
+            }
+            const auto stub = static_cast<std::uint32_t>(kWow64StubBase);
+            if (uc_mem_write(unicorn.get(), ntdll->base + kRealWow64TransitionRva, &stub,
+                             sizeof stub) != UC_ERR_OK) {
+                return std::unexpected(failure(RebuildError::kUnicornFailure));
+            }
+        } else {
+            if (const auto stub = map_and_write_stub(/*write_teb=*/false); !stub.has_value()) {
+                return stub;
+            }
+        }
+        return {};
+    }
+    case SystemModuleSource::kSynthetic: {
+        // Frozen synthetic ntdll: the welded slot RVA, coupled to the guard
+        // exactly as before.
+        constexpr std::uint64_t kSynthWow64TransitionRva = 0x41000;
+        if (ntdll != nullptr && ntdll->image.size() > kSynthWow64TransitionRva + 4) {
+            if (const auto stub = map_and_write_stub(/*write_teb=*/true); !stub.has_value()) {
+                return stub;
+            }
+            const auto stub = static_cast<std::uint32_t>(kWow64StubBase);
+            if (uc_mem_write(unicorn.get(), ntdll->base + kSynthWow64TransitionRva, &stub,
+                             sizeof stub) != UC_ERR_OK) {
+                return std::unexpected(failure(RebuildError::kUnicornFailure));
+            }
+        } else {
+            if (const auto stub = map_and_write_stub(/*write_teb=*/false); !stub.has_value()) {
+                return stub;
+            }
+        }
+        return {};
+    }
+    case SystemModuleSource::kDirectoryDerived:
+    case SystemModuleSource::kDirectoryRealBytes:
+    case SystemModuleSource::kFallbackSynthetic:
+        break;
+    }
+
+    // Directory arm: resolve ntdll!Wow64Transition by NAME against ntdll's
+    // own EAT (never a resident-set wide search: wow64 kernel32/kernelbase
+    // also export a same-named DATA symbol). First parse, then seed: the
+    // slot must resolve and pass the validation chain before the page is
+    // mapped or anything is written.
+    if (ntdll == nullptr) {
+        return std::unexpected(
+            failure(RebuildError::kBadSnapshot, "wow64 transition: ntdll is not resident"));
+    }
+    const auto slot_va = syscalls::resolve_export(unicorn.get(), ntdll->base, "Wow64Transition");
+    if (!slot_va.has_value()) {
+        return std::unexpected(failure(
+            RebuildError::kBadSnapshot,
+            std::format("wow64 transition: ntdll.dll!Wow64Transition does not resolve (module base "
+                        "0x{:x})",
+                        ntdll->base)));
+    }
+    // (2) the whole 4-byte write span lies inside the ntdll image, and
+    // (3) it sits in one non-executable section. Extracted so the three
+    // rejection shapes are unit-testable without a full directory.
+    if (const auto verdict = validate_wow64_slot(ntdll->image, ntdll->base, *slot_va);
+        verdict.has_value()) {
+        return std::unexpected(failure(RebuildError::kBadSnapshot, *verdict));
+    }
+
+    // Passed the chain: map the page, write the stub bytes, and point both
+    // identifiers at it (the directory arm always writes TEB+0xC0).
+    if (const auto stub = map_and_write_stub(/*write_teb=*/true, UC_PROT_READ | UC_PROT_EXEC);
+        !stub.has_value()) {
+        return stub;
+    }
+    const auto stub_pointer = static_cast<std::uint32_t>(kWow64StubBase);
+    if (uc_mem_write(unicorn.get(), *slot_va, &stub_pointer, sizeof stub_pointer) != UC_ERR_OK) {
+        return std::unexpected(failure(RebuildError::kUnicornFailure));
     }
     return {};
 }
@@ -1953,8 +2137,21 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams,
                               info->image_base > 0xFFFFFFFFULL)
                                  ? kLoaderSampleBase
                                  : info->image_base;
+    if (!system_modules_dir.empty() && mode == GuestMode::kX86 &&
+        mapped_base + info->image_size > 0x1'0000'0000ULL) {
+        return std::unexpected(failure(
+            RebuildError::kBadSnapshot,
+            std::format("PE32 sample image at 0x{:x} (0x{:x} bytes) exceeds the x86 address space",
+                        mapped_base, info->image_size)));
+    }
     const auto base_delta = mapped_base - info->image_base;
-    static_cast<void>(loader::apply_relocations(*image, *info, base_delta));
+    if (const auto relocated = loader::apply_relocations(*image, *info, base_delta);
+        !relocated.has_value()) {
+        return std::unexpected(failure(
+            RebuildError::kBadSnapshot,
+            std::format("sample relocation directory unusable on a moved image (base 0x{:x})",
+                        mapped_base)));
+    }
     auto callbacks = loader::tls_callbacks(*image, *info, base_delta);
     if (!callbacks.has_value()) {
         callbacks = std::vector<std::uint64_t>{};
@@ -2006,10 +2203,25 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams,
     }
     const auto teb_va = world->teb_va;
     const auto peb_va = world->peb_va;
-    if (const auto wow64 =
-            seed_wow64_transition(unicorn, mode, *system_loaded, synthetic_module_dir, teb_va);
+    if (const auto wow64 = seed_wow64_transition(unicorn, mode, *system_loaded, teb_va);
         !wow64.has_value()) {
         return std::unexpected(wow64.error());
+    }
+    // The wow64 stub page is engine infrastructure the run reaches through
+    // fs:[0xC0] and the ntdll Wow64Transition slot. In directory mode the
+    // page becomes an ordinary region so an x86 container is self-sufficient:
+    // a replay maps the same page (the reuse predicate in x86-support's
+    // "already-seeded stub page" applies idempotently). The synthetic/host
+    // x86 routes keep their existing ledger treatment (no such container is
+    // delivered, and their run behaviour stays byte-identical).
+    if (mode == GuestMode::kX86 && !system_modules_dir.empty()) {
+        world->regions.push_back(mem_region::RegionRecord{
+            kLoaderWow64StubBase, static_cast<std::uint32_t>(kLoaderWow64StubPageBytes),
+            0x20 /*PAGE_EXECUTE_READ*/, kMemPrivate});
+        std::sort(world->regions.begin(), world->regions.end(),
+                  [](const mem_region::RegionRecord& a, const mem_region::RegionRecord& b) {
+                      return a.base < b.base;
+                  });
     }
     // Directory mode: the versioned metadata region at its fixed base - the
     // module source table, the actual boundary dispositions, the intercept
@@ -2034,24 +2246,27 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams,
                 continue;
             }
             for (const auto& disposition : dispositions) {
-                if (disposition.name.empty()) {
-                    // unnamed EAT slots carry no name-keyed row: the record's
-                    // counters restore by (module, name), which an empty name
-                    // can never match on replay - the body's disposition
-                    // still rides the image (ud2 for a trap), only the named
-                    // stop-point row is absent
-                    continue;
-                }
+                // Every locally populated slot gets its runtime disposition on
+                // this (construction) side, named or ordinal-only. The
+                // counter row is name-keyed only (its version-1 encoding is
+                // frozen): an ordinal-only slot's disposition rides the
+                // boundary record's ordinal and is restored from there at
+                // replay - see the counter restore below.
                 if (disposition.kind == loader::BoundaryKind::kTrap) {
                     guest_boundary_trap_vas.push_back(module->base + disposition.body_rva);
                     guest_boundary_trap_names.emplace(
                         module->base + disposition.body_rva,
                         std::make_tuple(name, disposition.name, disposition.ordinal));
-                    meta.counters.push_back({name, disposition.name, 255});
                 } else if (disposition.kind == loader::BoundaryKind::kCompat) {
                     guest_stub_whitelist.push_back(
                         {module->base, module->base + disposition.body_rva, disposition.name});
-                    meta.counters.push_back({name, disposition.name, 0});
+                }
+                if (!disposition.name.empty()) {
+                    if (disposition.kind == loader::BoundaryKind::kTrap) {
+                        meta.counters.push_back({name, disposition.name, 255});
+                    } else if (disposition.kind == loader::BoundaryKind::kCompat) {
+                        meta.counters.push_back({name, disposition.name, 0});
+                    }
                 }
             }
         }
@@ -2117,16 +2332,18 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams,
                                     boundary_metadata::metadata_error_message(payload.error().code),
                                     payload.error().detail)));
         }
-        if (uc_mem_map(unicorn.get(), bm::kMetadataBase,
+        // the region base follows the guest mode (x64 keeps the fixed
+        // 4GiB-above base, x86 takes its 32-bit representable base)
+        const auto metadata_base = bm::metadata_base_for(mode == GuestMode::kX86);
+        if (uc_mem_map(unicorn.get(), metadata_base,
                        static_cast<std::size_t>(bm::kMetadataMaxBytes),
                        UC_PROT_READ) != UC_ERR_OK ||
-            uc_mem_write(unicorn.get(), bm::kMetadataBase, payload->data(), payload->size()) !=
+            uc_mem_write(unicorn.get(), metadata_base, payload->data(), payload->size()) !=
                 UC_ERR_OK) {
             return std::unexpected(failure(RebuildError::kUnicornFailure));
         }
         world->regions.push_back(mem_region::RegionRecord{
-            bm::kMetadataBase, static_cast<std::uint32_t>(bm::kMetadataMaxBytes), 0x02,
-            kMemPrivate});
+            metadata_base, static_cast<std::uint32_t>(bm::kMetadataMaxBytes), 0x02, kMemPrivate});
         // the region readers binary-search; the metadata record joins sorted
         std::sort(world->regions.begin(), world->regions.end(),
                   [](const mem_region::RegionRecord& a, const mem_region::RegionRecord& b) {
@@ -2138,6 +2355,16 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams,
     metadata.image_base = base;
     metadata.teb_address = teb_va;
     metadata.peb_address = peb_va;
+    // The entry's original bytes are copied out of the image; an entry RVA
+    // outside the image (or too close to its end to hold the 16-byte span)
+    // must be a named bad-image rejection, never an out-of-bounds host read.
+    if (static_cast<std::uint64_t>(info->entry_rva) + metadata.original_entry_bytes.size() >
+        image->size()) {
+        return std::unexpected(failure(
+            RebuildError::kBadSnapshot,
+            std::format("entry RVA 0x{:x} + {} bytes exceeds the image ({} bytes)", info->entry_rva,
+                        metadata.original_entry_bytes.size(), image->size())));
+    }
     const auto entry_offset = static_cast<std::size_t>(info->entry_rva);
     std::memcpy(metadata.original_entry_bytes.data(), image->data() + entry_offset,
                 metadata.original_entry_bytes.size());
@@ -2253,8 +2480,12 @@ read_ldr_entries(uc_engine* const uc, const snapshot::Metadata& metadata, const 
 }
 
 // Reads the sample image's TLS callback array from guest memory: PE data
-// directory 9 -> IMAGE_TLS_DIRECTORY64.AddressOfCallBacks -> NUL-terminated
-// array of absolute VAs (the loader applied relocations before mapping).
+// directory 9 -> IMAGE_TLS_DIRECTORY.AddressOfCallBacks -> NUL-terminated
+// array of absolute VAs (the loader applied relocations before mapping). The
+// directory variant follows the image's optional-header magic: PE32+ has
+// 8-byte fields (data directories at optional+0x70, callbacks at +0x18,
+// 8-byte entries) and PE32 has 4-byte fields (directories at optional+0x60,
+// callbacks at +0x0C, 4-byte entries).
 std::vector<std::uint64_t> read_tls_callbacks(uc_engine* const uc, const std::uint64_t image_base)
 {
     std::vector<std::uint64_t> callbacks;
@@ -2274,23 +2505,32 @@ std::vector<std::uint64_t> read_tls_callbacks(uc_engine* const uc, const std::ui
     if (read16(0) != 0x5A4D) {
         return callbacks;
     }
-    const auto pe = read32(0x3C);
-    if (pe + 24 > headers.size() || read32(pe) != 0x00004550 || read16(pe + 24) != 0x20B) {
+    const auto pe = static_cast<std::size_t>(read32(0x3C));
+    if (pe + 24 > headers.size() || read32(pe) != 0x00004550) {
         return callbacks;
     }
-    const auto optional = static_cast<std::size_t>(pe) + 24;
-    const auto tls_rva = read32(optional + 0x70 + 9 * 8);
+    const auto magic = read16(pe + 24);
+    const bool pe32plus = magic == 0x20B;
+    if (!pe32plus && magic != 0x10B) {
+        return callbacks;
+    }
+    const auto optional = pe + 24;
+    const auto dir_base = optional + (pe32plus ? 0x70U : 0x60U);
+    const auto tls_rva = read32(dir_base + 9 * 8);
     if (tls_rva == 0) {
         return callbacks;
     }
     const auto directory = image_base + tls_rva;
-    const auto callbacks_va = read_u64(uc, directory + 0x18);
+    const std::uint64_t callbacks_va =
+        pe32plus ? read_u64(uc, directory + 0x18) : read_u32(uc, directory + 0x0C);
     if (callbacks_va == 0) {
         return callbacks;
     }
     constexpr std::size_t kMaxCallbacks = 64;
+    const std::size_t stride = pe32plus ? sizeof(std::uint64_t) : sizeof(std::uint32_t);
     for (std::size_t i = 0; i < kMaxCallbacks; ++i) {
-        const auto callback = read_u64(uc, callbacks_va + i * sizeof(std::uint64_t));
+        const std::uint64_t callback = pe32plus ? read_u64(uc, callbacks_va + i * stride)
+                                                : read_u32(uc, callbacks_va + i * stride);
         if (callback == 0) {
             break;
         }
@@ -2321,8 +2561,10 @@ find_directory_range_overlap(const std::span<const loader::LoadedModule> modules
                              std::string(std::string_view(module.name.data()))});
     }
     intervals.push_back({sample_base, sample_base + sample_size, "<sample image>"});
-    intervals.push_back({boundary_metadata::kMetadataBase,
-                         boundary_metadata::kMetadataBase + boundary_metadata::kMetadataMaxBytes,
+    // the metadata region's base follows the guest mode; the x86 layout
+    // interval table below carries the same mode
+    const auto metadata_base = boundary_metadata::metadata_base_for(mode == GuestMode::kX86);
+    intervals.push_back({metadata_base, metadata_base + boundary_metadata::kMetadataMaxBytes,
                          "<boundary metadata>"});
     intervals.push_back({0, kLoaderNullBytes, "<null range>"});
     intervals.push_back({kLoaderKUser, kLoaderKUser + 0x1000, "<kuser>"});
@@ -2354,28 +2596,32 @@ find_directory_range_overlap(const std::span<const loader::LoadedModule> modules
 }
 
 std::expected<std::optional<boundary_metadata::MetadataInput>, RebuildFailure>
-inspect_replay_metadata(const std::vector<snapshot::Region>& regions)
+inspect_replay_metadata(const std::vector<snapshot::Region>& regions, const std::uint32_t bitness)
 {
     namespace bm = boundary_metadata;
-    // side one: the fixed metadata region
-    const snapshot::Region* meta_region = nullptr;
+    const bool x86 = bitness == snapshot::kBitness32;
+    const auto metadata_base = bm::metadata_base_for(x86);
+    const auto derived_ntdll_base = (x86 ? kBases86 : kBases64)[0];
+    // side one: a content-present region at the mode's base (any). A legacy
+    // snapshot may map ordinary bytes there (the x86 base is a 32-bit address
+    // a real process could occupy); whether it is the metadata side is decided
+    // below together with the marker side, so a corrupted-magic payload next
+    // to a real marker still decodes and names its magic defect rather than
+    // reading as "region missing".
+    const snapshot::Region* base_region = nullptr;
     for (const auto& region : regions) {
-        if (region.header.base_address == bm::kMetadataBase) {
-            if (region.header.content != snapshot::kContentPresent) {
-                // a mapped-but-absent record: the payload was deleted
-                meta_region = &region;
-                break;
-            }
-            meta_region = &region;
+        if (region.header.base_address == metadata_base &&
+            region.header.content == snapshot::kContentPresent && !region.content.empty()) {
+            base_region = &region;
             break;
         }
     }
     // side two: the derived ntdll's e_res2 marker (the directory world maps
-    // its boundary ntdll at the first reserved base)
+    // its boundary ntdll at the mode's first reserved base)
     std::optional<std::uint64_t> marker_va;
     bool marker_side_present = false;
     for (const auto& region : regions) {
-        if (region.header.base_address != kBases64[0] ||
+        if (region.header.base_address != derived_ntdll_base ||
             region.header.content != snapshot::kContentPresent || region.content.size() < 0x1000) {
             continue;
         }
@@ -2395,6 +2641,13 @@ inspect_replay_metadata(const std::vector<snapshot::Region>& regions)
         }
         break; // one region carries the ntdll's first page
     }
+    const bool magic_present =
+        base_region != nullptr && bm::has_payload_magic(base_region->content);
+    // The metadata side is a claim only when its magic is present, OR the
+    // marker side is present (a magic defect beside a real marker is a damaged
+    // container to decode and reject by name, not a legacy snapshot).
+    const snapshot::Region* meta_region =
+        (magic_present || marker_side_present) ? base_region : nullptr;
     if (meta_region == nullptr && !marker_side_present) {
         return std::nullopt; // both sides absent: the legacy route
     }
@@ -2412,10 +2665,11 @@ inspect_replay_metadata(const std::vector<snapshot::Region>& regions)
         return std::unexpected(failure(RebuildError::kBadSnapshot,
                                        "directory-mode metadata region carries no record"));
     }
-    if (marker_va != bm::kMetadataBase) {
-        return std::unexpected(failure(
-            RebuildError::kBadSnapshot,
-            std::format("mode marker points at 0x{:x}, not the metadata base", *marker_va)));
+    if (marker_va != metadata_base) {
+        return std::unexpected(
+            failure(RebuildError::kBadSnapshot,
+                    std::format("mode marker points at 0x{:x}, not the metadata base 0x{:x}",
+                                *marker_va, metadata_base)));
     }
     auto decoded = bm::decode(meta_region->content);
     if (!decoded.has_value()) {
@@ -2595,9 +2849,13 @@ std::expected<void, SyscallRunError> attach_directory_world(PreparedGuest& guest
     guest.loaded_modules.clear();
     // the API Set map reloads FIRST (arch + anchor bound): the forwarder
     // chains in the rebuilt export tables can target api-set names, so the
-    // context must be live before the tables resolve
-    auto map_view = loader::ApiSetMapView::load(meta.apiset_bytes, loader::kApiSetMapArchX64,
-                                                meta.apiset_anchor);
+    // context must be live before the tables resolve. The architecture byte
+    // and the manifest architecture come from the CONTAINER's guest mode -
+    // an x86 container reloads its byte-2 map and x86 rules, never a
+    // hard-coded x64 pair.
+    const auto mode = guest.guest_mode;
+    auto map_view =
+        loader::ApiSetMapView::load(meta.apiset_bytes, apiset_arch(mode), meta.apiset_anchor);
     if (!map_view.has_value()) {
         return std::unexpected(SyscallRunError::kBadSnapshot);
     }
@@ -2653,6 +2911,20 @@ std::expected<void, SyscallRunError> attach_directory_world(PreparedGuest& guest
     for (const auto& module : guest.loader_modules) {
         module_names.emplace(module.base, fold_name(std::string_view(module.name.data())));
     }
+    const auto boundary_ordinal_for = [&meta](const std::string& folded_module,
+                                              const LoaderExportEntry& entry) {
+        for (const auto& boundary : meta.boundaries) {
+            if (fold_name(boundary.name) != folded_module) {
+                continue;
+            }
+            for (const auto& exported : boundary.exports) {
+                if (exported.name == entry.name && exported.va == entry.function_va) {
+                    return std::optional{exported.ordinal};
+                }
+            }
+        }
+        return std::optional<std::uint32_t>{};
+    };
     for (const auto& counter : meta.counters) {
         const auto folded_module = fold_name(counter.module);
         const auto entry =
@@ -2669,24 +2941,55 @@ std::expected<void, SyscallRunError> attach_directory_world(PreparedGuest& guest
             return std::unexpected(SyscallRunError::kBadSnapshot); // incomplete restoration
         }
         if (counter.klass == 255) {
-            // a trap row: the named stop point (ordinal from the record)
-            std::uint32_t ordinal = 0;
-            for (const auto& boundary : meta.boundaries) {
-                if (fold_name(boundary.name) != folded_module) {
-                    continue;
-                }
-                for (const auto& exported : boundary.exports) {
-                    if (exported.name == counter.name) {
-                        ordinal = exported.ordinal;
-                    }
-                }
+            const auto ordinal = boundary_ordinal_for(folded_module, *entry);
+            if (!ordinal.has_value()) {
+                sheller::log::write(sheller::log::level::kWarning,
+                                    std::format("attach-directory: trap record mismatch: {}!{}",
+                                                counter.module, counter.name));
+                return std::unexpected(SyscallRunError::kBadSnapshot);
             }
             guest.boundary_trap_vas.push_back(entry->function_va);
             guest.boundary_trap_names.emplace(
-                entry->function_va, std::make_tuple(folded_module, counter.name, ordinal));
+                entry->function_va, std::make_tuple(folded_module, counter.name, *ordinal));
             continue;
         }
         guest.stub_whitelist.push_back(*entry);
+    }
+    // Ordinal-only dispositions (empty name in the boundary record): the
+    // counter rows are name-keyed, so a slot with no name is restored here by
+    // (module, ordinal) from the record's VA. A trap keeps its stop point on
+    // the replay side too (D15); a compat joins the whitelist.
+    for (const auto& boundary : meta.boundaries) {
+        const auto folded_module = fold_name(boundary.name);
+        for (const auto& exported : boundary.exports) {
+            if (!exported.name.empty()) {
+                continue;
+            }
+            const bool is_trap =
+                exported.kind == static_cast<std::uint8_t>(loader::BoundaryKind::kTrap);
+            const bool is_compat =
+                exported.kind == static_cast<std::uint8_t>(loader::BoundaryKind::kCompat);
+            if (!is_trap && !is_compat) {
+                continue;
+            }
+            const auto resolved = loader::resolve_ordinal_export(
+                guest.loaded_modules, folded_module, exported.ordinal, api_set_ctx, folded_module);
+            if (!resolved.ok || resolved.forwarded || resolved.module == nullptr ||
+                resolved.va != exported.va) {
+                sheller::log::write(
+                    sheller::log::level::kWarning,
+                    std::format("attach-directory: ordinal-only disposition EAT mismatch: {}#{}",
+                                boundary.name, exported.ordinal));
+                return std::unexpected(SyscallRunError::kBadSnapshot);
+            }
+            if (is_trap) {
+                guest.boundary_trap_vas.push_back(exported.va);
+                guest.boundary_trap_names.emplace(
+                    exported.va, std::make_tuple(folded_module, std::string{}, exported.ordinal));
+            } else {
+                guest.stub_whitelist.push_back({resolved.module->base, exported.va, std::string{}});
+            }
+        }
     }
     // the source table and the boundary rules restore from the record (the
     // rules re-derive from the build-pinned manifest over the recorded
@@ -2696,8 +2999,8 @@ std::expected<void, SyscallRunError> attach_directory_world(PreparedGuest& guest
     for (const auto& record : meta.modules) {
         guest.module_sources.emplace_back(record.name,
                                           static_cast<SystemModuleSource>(record.source));
-        auto rules =
-            BoundaryManifest::committed().rules_for(record.name, "x64", record.image_xxhash64);
+        auto rules = BoundaryManifest::committed().rules_for(record.name, manifest_arch(mode),
+                                                             record.image_xxhash64);
         if (rules.has_value()) {
             guest.boundary_rules.emplace(record.name, std::move(*rules));
         }

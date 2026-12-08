@@ -8,6 +8,29 @@
 namespace sheller::engine {
 namespace {
 
+// The image's width, read off the optional-header magic (PE32 0x10B / PE32+
+// 0x20B) - the syscall-shape matcher is architecture-selected, so the walk
+// must know which shape family the endpoint body belongs to.
+bool image_is_pe32(const std::vector<std::uint8_t>& image)
+{
+    auto read_u32 = [&image](const std::size_t at) {
+        return static_cast<std::uint32_t>(image[at]) |
+               (static_cast<std::uint32_t>(image[at + 1]) << 8) |
+               (static_cast<std::uint32_t>(image[at + 2]) << 16) |
+               (static_cast<std::uint32_t>(image[at + 3]) << 24);
+    };
+    if (image.size() < 0x40) {
+        return false;
+    }
+    const auto nt = static_cast<std::size_t>(read_u32(0x3C));
+    if (nt + 0x18 + 2 > image.size()) {
+        return false;
+    }
+    const auto magic = static_cast<std::uint16_t>(image[nt + 0x18]) |
+                       (static_cast<std::uint16_t>(image[nt + 0x19]) << 8);
+    return magic == 0x10B;
+}
+
 std::string fold(std::string_view name)
 {
     std::string out;
@@ -71,6 +94,8 @@ std::vector<loader::BoundaryRule> seed_rows_to_rules(const boundary_seed::SeedMo
         rule.compat_out = row.out;
         rule.data_size = row.data_size;
         rule.data_align = row.data_align;
+        rule.x86_cleanup = row.x86_cleanup;
+        rule.has_x86_cleanup = row.has_x86_cleanup != 0;
         if (rule.kind == loader::BoundaryKind::kData) {
             rule.data_bytes = decode_hex(row.data_hex);
         }
@@ -172,7 +197,8 @@ BoundaryChainDisposition classify_export_chain(
         if (body_rva < image.size()) {
             const auto body = std::span<const std::uint8_t>(image).subspan(
                 body_rva, std::min<std::size_t>(16, image.size() - body_rva));
-            if (const auto number = loader::syscall_stub_number_from_bytes(body);
+            const bool pe32 = image_is_pe32(image);
+            if (const auto number = loader::syscall_stub_number_from_bytes(body, pe32);
                 number.has_value()) {
                 out.syscall_number = *number;
             }

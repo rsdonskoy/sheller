@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <format>
 
 namespace sheller::loader {
 namespace {
@@ -87,6 +88,18 @@ std::string_view load_error_message(const LoadError error)
     return "unknown loader error";
 }
 
+std::string load_error_message(const LoadError error, std::span<const std::uint8_t> file)
+{
+    if (error == LoadError::kUnsupportedMachine && file.size() >= kELfanewOffset + 4) {
+        const auto pe = static_cast<std::size_t>(read32(file, kELfanewOffset));
+        if (pe <= file.size() && file.size() - pe >= 6) {
+            return std::format("source machine type 0x{:04x} is neither AMD64 nor i386",
+                               read16(file, pe + 4));
+        }
+    }
+    return std::string(load_error_message(error));
+}
+
 std::expected<ImageInfo, LoadError> parse_pe(std::span<const std::uint8_t> file)
 {
     if (file.size() < 0x40 + 4 + 20) {
@@ -95,8 +108,8 @@ std::expected<ImageInfo, LoadError> parse_pe(std::span<const std::uint8_t> file)
     if (read16(file, 0) != 0x5A4D) {
         return std::unexpected(LoadError::kBadDos);
     }
-    const auto pe = read32(file, kELfanewOffset);
-    if (pe == 0 || static_cast<std::uint64_t>(pe) + 4 + 20 > file.size()) {
+    const auto pe = static_cast<std::size_t>(read32(file, kELfanewOffset));
+    if (pe == 0 || pe > file.size() - kOptionalHeaderOffset) {
         return std::unexpected(LoadError::kBadDos);
     }
     if (read32(file, pe) != 0x00004550) {
@@ -108,6 +121,10 @@ std::expected<ImageInfo, LoadError> parse_pe(std::span<const std::uint8_t> file)
         return std::unexpected(LoadError::kUnsupportedMachine);
     }
     const auto opt = coff + 20;
+    const auto size_of_optional = read16(file, coff + 16);
+    if (size_of_optional < 2 || size_of_optional > file.size() - opt) {
+        return std::unexpected(LoadError::kBadHeaders);
+    }
     const auto magic = read16(file, opt);
     const bool pe32plus = magic == kPe32PlusMagic;
     if (!pe32plus && magic != kPe32Magic) {
@@ -119,6 +136,10 @@ std::expected<ImageInfo, LoadError> parse_pe(std::span<const std::uint8_t> file)
         return std::unexpected(LoadError::kUnsupportedOptHeader);
     }
 
+    const auto dir_offset = pe32plus ? kDataDirectoryOffset64 : kDataDirectoryOffset32;
+    if (size_of_optional < dir_offset) {
+        return std::unexpected(LoadError::kBadHeaders);
+    }
     ImageInfo info;
     info.bitness = pe32plus ? kBitness64 : kBitness32;
     info.image_base =
@@ -129,18 +150,34 @@ std::expected<ImageInfo, LoadError> parse_pe(std::span<const std::uint8_t> file)
         return std::unexpected(LoadError::kBadImageSize);
     }
 
-    const auto dir_base = opt + (pe32plus ? kDataDirectoryOffset64 : kDataDirectoryOffset32);
-    info.reloc_directory_rva = read32(file, dir_base + 5 * 8);
-    info.reloc_directory_size = read32(file, dir_base + 5 * 8 + 4);
-    info.tls_directory_rva = read32(file, dir_base + 9 * 8);
-    info.tls_directory_size = read32(file, dir_base + 9 * 8 + 4);
+    const auto dir_base = opt + dir_offset;
+    // Safety bound: every directory read must live inside the declared
+    // optional header. (NumberOfRvaAndSizes is a count, not a byte bound; a
+    // minimal but valid PE may leave it unset while still carrying the
+    // standard-size optional header with real directories at the fixed
+    // offsets, so it is sanity-checked but never used to suppress reads that
+    // the optional-header size backs.)
+    const auto directory_count = read32(file, dir_base - 4);
+    if (directory_count > (size_of_optional - dir_offset) / 8) {
+        return std::unexpected(LoadError::kBadHeaders);
+    }
+    if (size_of_optional >= dir_offset + 6 * 8) {
+        info.reloc_directory_rva = read32(file, dir_base + 5 * 8);
+        info.reloc_directory_size = read32(file, dir_base + 5 * 8 + 4);
+    }
+    if (size_of_optional >= dir_offset + 10 * 8) {
+        info.tls_directory_rva = read32(file, dir_base + 9 * 8);
+        info.tls_directory_size = read32(file, dir_base + 9 * 8 + 4);
+    }
 
     const auto section_count = std::min<std::size_t>(read16(file, coff + 2), kMaxSections);
     // section table follows the optional header, whose full size (read from
     // the COFF header) already includes the data directory array for either
     // magic (PE32+ 0xF0, PE32 0xE0)
-    const auto size_of_optional = read16(file, coff + 16);
     const auto first_section = opt + size_of_optional;
+    if (section_count > (file.size() - first_section) / 40) {
+        return std::unexpected(LoadError::kBadHeaders);
+    }
     // SizeOfHeaders sits at optional+60 for both magics
     info.size_of_headers = read32(file, opt + 60);
     info.table_end_rva = static_cast<std::uint32_t>(
@@ -203,84 +240,79 @@ std::expected<std::vector<std::uint8_t>, LoadError> build_image(std::span<const 
     return image;
 }
 
-std::expected<void, LoadError> apply_relocations(std::span<std::uint8_t> image,
-                                                 const ImageInfo& info,
-                                                 const std::uint64_t base_delta)
-{
-    if (info.reloc_directory_size == 0 || info.reloc_directory_rva == 0 ||
-        info.reloc_directory_rva >= image.size()) {
-        return {}; // no relocation directory: nothing to rewrite
-    }
-    if (base_delta == 0) {
-        return {}; // image sits at its declared base: values are already correct
-    }
-    auto offset = static_cast<std::size_t>(info.reloc_directory_rva);
-    const auto end = static_cast<std::size_t>(info.reloc_directory_rva + info.reloc_directory_size);
-    while (offset + 8 <= end && end <= image.size()) {
-        const auto page_rva = read32(image, offset);
-        const auto block_size = read32(image, offset + 4);
-        if (block_size < 8 || block_size > end - offset) {
-            break; // malformed block: stop deterministically
-        }
-        const auto entry_count = (block_size - 8) / 2;
-        for (std::size_t i = 0; i < entry_count; ++i) {
-            const auto entry = read16(image, offset + 8 + 2 * i);
-            const auto type = entry >> 12;
-            const auto target = static_cast<std::size_t>(page_rva + (entry & 0xFFF));
-            if (type == kRelocHighLow) {
-                if (target + 4 > image.size()) {
-                    continue;
-                }
-                const auto value = read32(image, target);
-                write32(image, target, static_cast<std::uint32_t>(value + base_delta));
-            } else if (type == kRelocDir64Value) {
-                if (target + 8 > image.size()) {
-                    continue;
-                }
-                const auto value = read64(image, target);
-                write64(image, target, value + base_delta);
-            }
-            // other types: padding or unsupported, skipped
-        }
-        offset += block_size;
-    }
-    return {};
-}
+namespace {
 
-std::expected<void, LoadError> validate_relocations(std::span<const std::uint8_t> image,
-                                                    const ImageInfo& info)
+template <typename Fixup>
+std::expected<void, LoadError> walk_relocations(std::span<const std::uint8_t> image,
+                                                const ImageInfo& info, Fixup fixup)
 {
-    if (info.reloc_directory_size == 0 || info.reloc_directory_rva == 0 ||
-        info.reloc_directory_rva >= image.size()) {
-        return {}; // no relocation directory: nothing to validate
+    const std::size_t start = info.reloc_directory_rva;
+    const std::size_t size = info.reloc_directory_size;
+    if (start == 0 && size == 0) {
+        return {}; // no relocation directory declared: nothing to rewrite
     }
-    auto offset = static_cast<std::size_t>(info.reloc_directory_rva);
-    const auto end = static_cast<std::size_t>(info.reloc_directory_rva + info.reloc_directory_size);
-    if (end > image.size()) {
+    if (start == 0 || size == 0 || start >= image.size() || size > image.size() - start) {
         return std::unexpected(LoadError::kBadReloc);
     }
-    while (offset + 8 <= end) {
+    const auto end = start + size;
+    for (auto offset = start; offset < end;) {
+        const auto remaining = end - offset;
+        if (remaining < 8) {
+            break; // trailing alignment padding after the last block
+        }
         const auto page_rva = read32(image, offset);
         const auto block_size = read32(image, offset + 4);
-        if (block_size < 8 || block_size > end - offset) {
+        if (page_rva == 0 && block_size == 0) {
+            return {}; // the zero terminator block ends the table normally
+        }
+        if (block_size < 8 || block_size > remaining || block_size % 2 != 0) {
             return std::unexpected(LoadError::kBadReloc);
         }
         const auto entry_count = (block_size - 8) / 2;
         for (std::size_t i = 0; i < entry_count; ++i) {
             const auto entry = read16(image, offset + 8 + 2 * i);
             const auto type = entry >> 12;
-            if (type != kRelocHighLow && type != kRelocDir64Value) {
-                continue; // padding or an unknown type: not a fixup claim
+            if (type == kRelocAbsolute) {
+                continue;
             }
-            const auto target = static_cast<std::size_t>(page_rva + (entry & 0xFFF));
-            const auto width = type == kRelocHighLow ? 4 : 8;
-            if (target + width > image.size()) {
+            if (type != kRelocHighLow && type != kRelocDir64Value) {
                 return std::unexpected(LoadError::kBadReloc);
             }
+            const auto target = static_cast<std::uint64_t>(page_rva) + (entry & 0xFFF);
+            const auto width = type == kRelocHighLow ? 4u : 8u;
+            // A fixup must not change the table being traversed.
+            if (target + width > image.size() || (target < end && target + width > start)) {
+                return std::unexpected(LoadError::kBadReloc);
+            }
+            fixup(static_cast<std::size_t>(target), width);
         }
         offset += block_size;
     }
     return {};
+}
+
+} // namespace
+
+std::expected<void, LoadError> apply_relocations(std::span<std::uint8_t> image,
+                                                 const ImageInfo& info,
+                                                 const std::uint64_t base_delta)
+{
+    if (base_delta == 0) {
+        return {};
+    }
+    return walk_relocations(image, info, [&](const std::size_t target, const unsigned width) {
+        if (width == 4) {
+            write32(image, target, static_cast<std::uint32_t>(read32(image, target) + base_delta));
+        } else {
+            write64(image, target, read64(image, target) + base_delta);
+        }
+    });
+}
+
+std::expected<void, LoadError> validate_relocations(std::span<const std::uint8_t> image,
+                                                    const ImageInfo& info)
+{
+    return walk_relocations(image, info, [](std::size_t, unsigned) {});
 }
 
 std::expected<std::vector<std::uint64_t>, LoadError>

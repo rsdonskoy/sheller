@@ -13,7 +13,7 @@ the JSON. Editing a JSON without regenerating the seed fails
 {
   "schema": 1,
   "module": "ntdll.dll",          // folded name, with extension
-  "arch": "x64",                  // the format carries x64 only ("x86" reserved)
+  "arch": "x64",                  // "x64" or "x86" (wow64 form)
   "images": [                     // applicability: whole-file xxhash64
     {"xxhash64": "0x21efce8c9258a643",
      "note": "where these bytes come from (build, image, tool)"}
@@ -28,7 +28,7 @@ the JSON. Editing a JSON without regenerating the seed fails
     {"name": "Data", "kind": "data",
      "layout": {"size": 8, "align": 8, "bytes": "1020304050607080"}},
     {"name": "Fn", "kind": "syscallstub",
-     "abi": {"x86_cleanup": 0}}                         // reserved (x86)
+     "abi": {"x86_cleanup": 0}}                         // required for x86
   ]
 }
 ```
@@ -36,9 +36,11 @@ the JSON. Editing a JSON without regenerating the seed fails
 Field rules:
 
 - `kind`: `syscallstub | intercept | trap | compat | data`. The derive
-  validates a `syscallstub` against the source body's `4C 8B D1 B8` prefix
-  (the shape is the verdict; names never decide). Aliases (names sharing
-  one EAT index) must carry the same kind - they share one derived body.
+  validates a `syscallstub` against the source body's shape: `4C 8B D1 B8`
+  for x64; the two wow64 shapes (`B8 <num32> BA <trans32> FF D2` gate, and
+  the base-check form) for x86. The shape is the verdict; names never
+  decide. Aliases (names sharing one EAT index) must carry the same kind -
+  they share one derived body.
 - `ret` (compat): the failure return value, decimal or `0x` hex. Required
   for `compat`, forbidden otherwise.
 - `out` (compat): `;`-separated OUT-parameter recipes. Reserved for now
@@ -48,8 +50,12 @@ Field rules:
   `2*size` hex characters. Required for `data`, forbidden otherwise.
 - Forwarded exports carry no entry: classification follows the chain to
   its target at bind time.
-- `abi.x86_cleanup`: schema-reserved stdcall cleanup byte count; unused
-  while the x86 directory mode does not exist.
+- `abi.x86_cleanup`: the stdcall cleanup byte count the generated stub's
+  `ret n` carries. Required for every x86 `compat` / `intercept` rule,
+  forbidden on every other kind and on every x64 manifest. The derive uses
+  it to emit `B8 <imm32> C2 <n>` / `31 C0 C2 <n>` (`C3` when `n` is 0); a
+  syscall stub keeps the source `ret n`, and trap/data rows generate no
+  return body.
 
 Applicability: a directory file is derived only when its whole-file
 xxhash64 (seed 0) appears in `images` for its folded module name and
@@ -60,9 +66,18 @@ manifest never guesses across a version drift.
 
 | file | build | anchor (whole-file xxhash64) |
 |---|---|---|
-| `ntdll.x64.json` | fixture corpus (`tests/boundary_fixture.h` image) | `0x6c806f42b18c5f46` |
+| `ntdll.x64.json` | fixture corpus (`tests/boundary_fixture.h` image) | `0x594c03e7cec6369a` |
 | `ntdll.x64.real.json` | local Windows build x64 System32 ntdll (2026-11-11 patch level) | `0x10d75b5a36dbefaf` |
 | `ntdll.x64.win1809.json` | Windows 10 1809/LTSC 2019 (build 17763) x64 System32 ntdll | `0xabfab64c572b14f7` |
+| `ntdll.x86.win1809.json` | Windows 10 1809/LTSC 2019 (build 17763) wow64 ntdll (SysWOW64) | `0x919b156f5bb4479b` |
+
+The x86 row is the **wow64** form: its source bytes are the 32-bit ntdll
+taken from the WinSxS wow64 component at patch level 10.0.17763.9376 (same
+build as the amd64 anchors; provenance in
+`openspec/changes/x86-directory-mode/evidence/EVIDENCE.md`). It carries
+2392 export rows (967 syscallstub / 1413 trap / 12 data) and every x86
+compat / intercept rule would carry `abi.x86_cleanup` (this anchor's
+functions are all stub/trap/data, so none do).
 
 File names describe the build, never the collection machine; the seed
 compiler disambiguates multiple manifests per (module, arch) by the file

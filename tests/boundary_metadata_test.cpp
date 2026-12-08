@@ -72,6 +72,34 @@ TEST(BoundaryMetadata, EncodeDecodeRoundTrip)
     EXPECT_EQ(decoded->apiset_anchor, input.apiset_anchor);
 }
 
+// 2.10 / D15: the boundary record carries every locally populated export -
+// including an unnamed (ordinal-only) slot with its true ordinal, kind and VA.
+// That record is the recovery source for an ordinal-only disposition (the
+// name-keyed counter row cannot match it), so the ordinal must survive encode
+// and decode here.
+TEST(BoundaryMetadata, OrdinalOnlyExportRecordCarriesItsOrdinal)
+{
+    MetadataInput input;
+    input.modules.push_back({"ntdll.dll", 0x77000000ULL, 0x42000, 3, 0x919b156f5bb4479bULL});
+    BoundaryRecord boundary;
+    boundary.name = "ntdll.dll";
+    // an unnamed trap slot at ordinal 8 (RtlDispatchAPC is named in the real
+    // build; this exercises the ordinal-only record path)
+    boundary.exports.push_back({"", 8, 2, 0x77000000ULL + 0x1200, 0});
+    input.boundaries.push_back(std::move(boundary));
+    input.apiset_bytes = {0x41, 0x50, 0x53, 0x4D};
+
+    const auto payload = encode(input);
+    ASSERT_TRUE(payload.has_value()) << payload.error().detail;
+    const auto decoded = decode(*payload);
+    ASSERT_TRUE(decoded.has_value()) << decoded.error().detail;
+    ASSERT_EQ(decoded->boundaries[0].exports.size(), 1u);
+    EXPECT_EQ(decoded->boundaries[0].exports[0].name, "");
+    EXPECT_EQ(decoded->boundaries[0].exports[0].ordinal, 8u);
+    EXPECT_EQ(decoded->boundaries[0].exports[0].kind, 2u); // trap
+    EXPECT_EQ(decoded->boundaries[0].exports[0].va, 0x77000000ULL + 0x1200);
+}
+
 TEST(BoundaryMetadata, EncodeIsDeterministic)
 {
     const auto first = encode(sample_input());

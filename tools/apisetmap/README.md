@@ -45,6 +45,15 @@ Field rules:
 | `ntdll.x64.json` | fixture corpus | see the file |
 | `ntdll.x64.win1809.json` | Windows 10 1809/LTSC 2019 (build 17763) x64 | `0xabfab64c572b14f7` |
 | `ntdll.x64.win26300.json` | Windows 11 26300 x64 | `0x10d75b5a36dbefaf` |
+| `ntdll.x86.win1809.json` | Windows 10 1809/LTSC 2019 (build 17763) wow64 | wow64 ntdll `0x919b156f5bb4479b` |
+
+The x86 row is the wow64 form: its `arch` is `"x86"` (map architecture byte 2)
+and its anchor is the **wow64** ntdll's whole-file xxhash64 (the amd64 anchor
+is unreachable here). The evidence generator's PE32 branch parses the 4-byte
+thunks, the bit-31 ordinal flag, the absolute `ff 25 <abs32>` thunk tail
+(with the observed `8b ff` hotpatch prologue) and the optional+96 data
+directories; contract→host rows are re-derived against the wow64 modules, not
+copied from the x64 map.
 
 Each `<stem>.json` ships with two companions that make the review chain
 reproducible:

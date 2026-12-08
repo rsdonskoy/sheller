@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <expected>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -30,6 +31,7 @@ enum class LoadError {
 };
 
 std::string_view load_error_message(LoadError error);
+std::string load_error_message(LoadError error, std::span<const std::uint8_t> file);
 
 // Cap: loader-route images stay within a sane span (The
 // guest is untrusted input).
@@ -72,7 +74,7 @@ std::expected<std::vector<std::uint8_t>, LoadError> build_image(std::span<const 
 
 // Applies base relocations in place: every HIGHLOW (32-bit) and DIR64
 // (64-bit) entry gains the base delta; ABSOLUTE entries are padding;
-// unknown types are skipped and counted. Idempotent at delta zero.
+// malformed blocks and unsupported types reject. Idempotent at delta zero.
 std::expected<void, LoadError> apply_relocations(std::span<std::uint8_t> image,
                                                  const ImageInfo& info, std::uint64_t base_delta);
 
