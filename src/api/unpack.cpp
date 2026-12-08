@@ -225,15 +225,29 @@ UnpackOutcome unpack_sample_impl(const std::filesystem::path& sample, const Unpa
                         std::string{api::detail::kMissingSyntheticModules}, std::move(artifacts),
                         std::nullopt, capture::Status::kCaptureFailed);
         }
-        if (const auto magic = api::detail::peek_pe_magic(sample);
-            magic.has_value() && magic.value() == 0x10B) {
-            // A host-domain boundary, distinct from the missing-directory
-            // failure in wording and status.
+        if (directory_mode && options.shellcode) {
+            // Bare shellcode is wrapped into a PE only by the x64 capture
+            // route; explicit directory mode does not extend shellcode input
+            // (there is no PE to derive the 32-bit world from). Named and
+            // explicit, never an incidental PE-parse failure.
             AnalysisArtifacts artifacts;
             artifacts.instrumented = false;
             return fail(AnalysisFailure::Kind::kCapture,
-                        std::string{api::detail::kX86SampleUnsupported}, std::move(artifacts),
-                        std::nullopt, capture::Status::kNotX64Pe);
+                        "shellcode input is not supported under explicit system-module directory "
+                        "mode",
+                        std::move(artifacts), std::nullopt, capture::Status::kCaptureFailed);
+        }
+        if (!directory_mode) {
+            if (const auto magic = api::detail::peek_pe_magic(sample);
+                magic.has_value() && magic.value() == 0x10B) {
+                // A host-domain boundary, distinct from the missing-directory
+                // failure in wording and status.
+                AnalysisArtifacts artifacts;
+                artifacts.instrumented = false;
+                return fail(AnalysisFailure::Kind::kCapture,
+                            std::string{api::detail::kX86SampleUnsupported}, std::move(artifacts),
+                            std::nullopt, capture::Status::kNotX64Pe);
+            }
         }
         auto container = engine::craft_sample_container(sample, false, options.synthetic_module_dir,
                                                         options.system_modules_dir,

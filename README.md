@@ -160,6 +160,36 @@ directories are never read - not at construction and not at run time: a
 own resident image bytes (relocated for the view base), on every host. You
 supply the DLLs; their license is your responsibility.
 
+The directory mode serves both guest modes with one strictness contract:
+x64 needs PE32+ (`0x8664`) members, x86 needs SysWOW64-shaped PE32 (`0x014C`)
+members, and a member whose width disagrees with the guest mode is a named
+rejection before anything maps - including the boundary pair, whose width is
+checked before the manifest lookup. An explicit-directory x86 world is the
+one place a PE32 executable is admitted on a non-Windows host (the directory
+supplies the whole 32-bit system world); outside directory mode the host
+rules are unchanged, and 32-bit **DLL** input stays a named rejection (a
+PE32 runner image is a separate piece of work). "SysWOW64-shaped" only means
+the width is right and the boundary ntdll is bound by its wow64 whole-file
+xxhash64 anchor plus the map's architecture byte - the identity of
+kernel32 / kernelbase / ucrtbase is a provisioning rule (take them from a
+fixed-patch-level WinSxS directory, not the live `SysWOW64`), not a
+construction-time check. The map's architecture byte is part of the anchor:
+an x64 map (byte 1) in an x86 world, or an x86 map (byte 2) in an x64 world,
+is a named rejection.
+
+The x86 directory's wow64 transition slot is resolved by export name, never a
+pinned RVA: the engine seeds the `CD 2E C3` stub page at `0x7FFD0000`, then
+writes the page address into ntdll's `Wow64Transition` export slot (resolved
+in ntdll's own EAT - wow64 kernel32/kernelbase export a same-named data symbol
+that must never be written) and into `TEB+0xC0`. The slot must resolve, the
+whole 4-byte write span must lie inside ntdll and fall in one non-executable
+section - any failure is a named rejection with the module and slot address,
+never a silent skip. Real SysWOW64 stubs reach the transition both ways (the
+`call dword ptr fs:[0xC0]` shape and the `mov edx, <thunk>` / `jmp [slot]`
+tail-jump shape); both land in the engine's existing int-2E answer, which
+reads arguments by stack (`esp + 8 + 4*i`, two return addresses deep - `edx`
+holds the thunk address, not an argument block).
+
 Strictness is the contract: a closure member the directory lacks is a named
 construction rejection, and `--system-modules-fallback` opts into pulling such
 members from the synthetic directory (marked in the module source table).
@@ -304,7 +334,12 @@ auditable.
   allocation search - derives from the selected page, which is engine-owned
   (no sample-writer attribution, no dump entry). The loader route keeps the
   fixed `0x7FFD0000`. The Linux sample route refuses PE32 with a named
-  failure (32-bit container replay is not supported).
+  failure (32-bit container replay is not supported) - the exception is
+  explicit directory mode, where a PE32 executable is admitted on every host
+  because the directory supplies the whole 32-bit system world (see
+  "Directory-mode system modules"). Directory mode also resolves the ntdll
+  `Wow64Transition` slot by export name rather than the pinned RVA and
+  rejects an unmapped slot by name.
   * Run-time allocation selects its span from the live mapping instead of a
     bare bump cursor. `NtAllocateVirtualMemory` reads and writes its
     `*BaseAddress` / `*RegionSize` slots at the guest pointer width (4 bytes

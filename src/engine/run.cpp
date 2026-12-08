@@ -351,20 +351,22 @@ std::expected<void, SyscallRunFailure> run_tls_callback_legs(PreparedGuest& gues
         const std::uint64_t magic = guest.metadata.entry_address;
         std::uint64_t rsp = layout.stack_base + layout.stack_size - 0x1000;
         if (guest.guest_mode == GuestMode::kX86) {
-            // stdcall callback(base, reason, reserved): args pushed on
-            // the stack under the return slot, callee cleans them.
+            // stdcall callback(base, reason, reserved): the stack at entry must
+            // hold [esp]=return, [esp+4]=base, [esp+8]=reason, [esp+12]=reserved
+            // (args pushed right-to-left under the return slot; callee cleans).
             rsp = (rsp - 4) & ~0x3ULL;
-            rsp -= 4;
-            uc_mem_write(guest.unicorn.get(), rsp, &magic, sizeof magic);
-            const auto image_base32 = static_cast<std::uint32_t>(guest.metadata.image_base);
-            rsp -= 4;
-            uc_mem_write(guest.unicorn.get(), rsp, &image_base32, sizeof image_base32);
-            const std::uint32_t reason = 1; // DLL_PROCESS_ATTACH
-            rsp -= 4;
-            uc_mem_write(guest.unicorn.get(), rsp, &reason, sizeof reason);
             const std::uint32_t reserved = 0;
             rsp -= 4;
             uc_mem_write(guest.unicorn.get(), rsp, &reserved, sizeof reserved);
+            const std::uint32_t reason = 1; // DLL_PROCESS_ATTACH
+            rsp -= 4;
+            uc_mem_write(guest.unicorn.get(), rsp, &reason, sizeof reason);
+            const auto image_base32 = static_cast<std::uint32_t>(guest.metadata.image_base);
+            rsp -= 4;
+            uc_mem_write(guest.unicorn.get(), rsp, &image_base32, sizeof image_base32);
+            rsp -= 4;
+            const auto magic32 = static_cast<std::uint32_t>(magic);
+            uc_mem_write(guest.unicorn.get(), rsp, &magic32, sizeof magic32);
             write_rsp(guest.unicorn.get(), rsp);
         } else {
             rsp = (rsp - 8) & ~0xFULL; // keep 16-byte alignment for the return slot

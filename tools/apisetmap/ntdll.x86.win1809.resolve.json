@@ -1,0 +1,210 @@
+{
+ "api-ms-win-core-appcompat-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-comm-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-console-l1-2-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-datetime-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-datetime-l1-1-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-debug-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-debug-l1-1-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-delayload-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-errorhandling-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-fibers-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-fibers-l2-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-file-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-file-l1-2-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-file-l1-2-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-file-l1-2-2": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-file-l2-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-file-l2-1-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-file-l2-1-2": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-interlocked-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-io-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-libraryloader-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-libraryloader-l1-2-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-libraryloader-l1-2-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-localization-l1-2-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-memory-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-memory-l1-1-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-memory-l1-1-2": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-namedpipe-l1-2-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-processenvironment-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-processthreads-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-processthreads-l1-1-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-processthreads-l1-1-2": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-realtime-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-registry-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-rtlsupport-l1-1-0": {
+  "host": "ntdll.dll",
+  "basis": "both kernel32.dll and ntdll.dll carry the observed Rtl* bodies; the Rtl* family is hosted by ntdll.dll (the same build schema places the l1-2-0 sibling on ntdll.dll). Choosing kernel32.dll would bind the importer slot back to kernel32.dll's own forwarding thunk rather than the resident target"
+ },
+ "api-ms-win-core-synch-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-synch-l1-2-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-sysinfo-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-sysinfo-l1-2-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-sysinfo-l1-2-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-sysinfo-l1-2-3": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-systemtopology-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-timezone-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-util-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-windowserrorreporting-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-windowserrorreporting-l1-1-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-wow64-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-wow64-l1-1-1": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-core-xstate-l2-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-security-base-l1-1-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "api-ms-win-security-base-l1-2-0": {
+  "host": "kernelbase.dll",
+  "basis": "x86 directory evidence: kernelbase.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ },
+ "ext-ms-win-kernel32-quirks-l1-1-0": {
+  "host": "kernel32.dll",
+  "basis": "x86 directory evidence: kernel32.dll carries every observed import body through a reachable slot (per-contract coverage in the evidence report)"
+ }
+}

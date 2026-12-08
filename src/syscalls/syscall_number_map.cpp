@@ -58,6 +58,18 @@ bool read_guest_c_string(uc_engine* const uc, const std::uint64_t address,
     return true;
 }
 
+// The module image's optional-header magic, read through the guest mapping:
+// true for PE32 (0x10B), false otherwise (PE32+ or unreadable).
+bool module_is_pe32(uc_engine* const uc, const std::uint64_t module_base)
+{
+    const auto pe_offset = read_guest_u32(uc, module_base + kELfanewOffset);
+    if (read_guest_u32(uc, module_base + pe_offset) != kPeSignature) {
+        return false;
+    }
+    return read_guest_u16(uc, module_base + pe_offset + kOptionalHeaderOffset + kMagicOffset) ==
+           kPe32Magic;
+}
+
 } // namespace
 
 std::vector<ExportedFunction> enumerate_exports(uc_engine* const uc,
@@ -116,36 +128,41 @@ std::vector<ExportedFunction> enumerate_exports(uc_engine* const uc,
 }
 
 std::optional<std::uint32_t> syscall_stub_number(uc_engine* const uc,
-                                                 const std::uint64_t function_va)
+                                                 const std::uint64_t function_va, const bool pe32)
 {
     std::array<std::uint8_t, 16> bytes{};
     if (uc_mem_read(uc, function_va, bytes.data(), bytes.size()) != UC_ERR_OK) {
         return std::nullopt;
     }
-    // Canonical Win10+ x64 ntdll stub: mov r10, rcx; mov eax, imm32; syscall.
-    static constexpr std::array<std::uint8_t, 4> kStubPrefix{0x4C, 0x8B, 0xD1, 0xB8};
-    if (bytes[0] == kStubPrefix[0] && bytes[1] == kStubPrefix[1] && bytes[2] == kStubPrefix[2] &&
-        bytes[3] == kStubPrefix[3]) {
-        return static_cast<std::uint32_t>(bytes[4]) | (static_cast<std::uint32_t>(bytes[5]) << 8) |
-               (static_cast<std::uint32_t>(bytes[6]) << 16) |
-               (static_cast<std::uint32_t>(bytes[7]) << 24);
+    const auto number_at = [&bytes](const std::size_t at) {
+        return static_cast<std::uint32_t>(bytes[at]) |
+               (static_cast<std::uint32_t>(bytes[at + 1]) << 8) |
+               (static_cast<std::uint32_t>(bytes[at + 2]) << 16) |
+               (static_cast<std::uint32_t>(bytes[at + 3]) << 24);
+    };
+    if (!pe32) {
+        // Canonical Win10+ x64 ntdll stub: mov r10, rcx; mov eax, imm32. The
+        // whole 8-byte read is in the buffer; the prefix is the verdict.
+        static constexpr std::array<std::uint8_t, 4> kStubPrefix{0x4C, 0x8B, 0xD1, 0xB8};
+        if (bytes[0] == kStubPrefix[0] && bytes[1] == kStubPrefix[1] &&
+            bytes[2] == kStubPrefix[2] && bytes[3] == kStubPrefix[3]) {
+            return number_at(4);
+        }
+        return std::nullopt;
     }
-    // x86 wow64 ntdll stub: mov eax, imm32; mov edx, transition; call edx.
-    // The number sits at +1; the wow64 call pattern (BA..FF D2) keeps the
-    // match off plain `mov eax` code.
+    // x86 wow64 ntdll gate stub: mov eax, imm32; mov edx, transition; call edx.
+    // Needs the full 12-byte span; the wow64 call pattern (BA..FF D2) keeps
+    // the match off plain `mov eax` code. Number at +1.
     if (bytes[0] == 0xB8 && bytes[5] == 0xBA && bytes[10] == 0xFF && bytes[11] == 0xD2) {
-        return static_cast<std::uint32_t>(bytes[1]) | (static_cast<std::uint32_t>(bytes[2]) << 8) |
-               (static_cast<std::uint32_t>(bytes[3]) << 16) |
-               (static_cast<std::uint32_t>(bytes[4]) << 24);
+        return number_at(1);
     }
     // x86 wow64 base-check stub: mov eax, imm32; call $+0; pop edx; cmp byte
     // [edx+0x14], 0x4b — NtQueryInformationProcess's family carries its own
-    // preferred-base check before reaching the transition. Number at +1.
+    // preferred-base check before reaching the transition. Needs the full
+    // 15-byte span; number at +1.
     if (bytes[0] == 0xB8 && bytes[5] == 0xE8 && bytes[10] == 0x5A && bytes[11] == 0x80 &&
         bytes[12] == 0x7A && bytes[14] == 0x4B) {
-        return static_cast<std::uint32_t>(bytes[1]) | (static_cast<std::uint32_t>(bytes[2]) << 8) |
-               (static_cast<std::uint32_t>(bytes[3]) << 16) |
-               (static_cast<std::uint32_t>(bytes[4]) << 24);
+        return number_at(1);
     }
     return std::nullopt;
 }
@@ -165,12 +182,14 @@ std::vector<SyscallNumberEntry> enumerate_ntdll_syscalls(uc_engine* const uc,
                                                          const std::uint64_t ntdll_base)
 {
     std::vector<SyscallNumberEntry> entries;
+    const bool pe32 = module_is_pe32(uc, ntdll_base);
     for (const auto& export_entry : enumerate_exports(uc, ntdll_base)) {
         const auto name = std::string_view(export_entry.name.data());
         if (name.size() < 3 || name.substr(0, 2) != "Nt") {
             continue;
         }
-        if (const auto number = syscall_stub_number(uc, export_entry.address); number.has_value()) {
+        if (const auto number = syscall_stub_number(uc, export_entry.address, pe32);
+            number.has_value()) {
             SyscallNumberEntry item;
             item.number = *number;
             std::memcpy(item.name.data(), export_entry.name.data(), kExportNameBytes);

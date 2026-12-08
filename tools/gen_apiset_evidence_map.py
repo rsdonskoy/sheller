@@ -156,14 +156,26 @@ class Image:
         if data[:2] != b"MZ" or data[e_lfanew:e_lfanew + 4] != b"PE\0\0":
             fail("%s is not a PE image" % self.path.name)
         machine = struct.unpack_from("<H", data, e_lfanew + 4)[0]
-        if machine != 0x8664:
-            fail("%s is not an x64 image" % self.path.name)
         magic = struct.unpack_from("<H", data, e_lfanew + 24)[0]
-        if magic != 0x20B:
-            fail("%s is not a PE32+ image" % self.path.name)
+        if machine == 0x8664 and magic == 0x20B:
+            self.pe32 = False
+        elif machine == 0x014C and magic == 0x10B:
+            self.pe32 = True
+        else:
+            fail("%s is not an AMD64/PE32+ or i386/PE32 image (machine 0x%04X magic 0x%03X)"
+                 % (self.path.name, machine, magic))
         opt = e_lfanew + 24
         num_sections = struct.unpack_from("<H", data, e_lfanew + 6)[0]
-        sec_table = opt + 0xF0
+        # the section table follows the optional header (PE32+ 0xF0, PE32 0xE0)
+        size_of_optional = struct.unpack_from("<H", data, e_lfanew + 20)[0]
+        sec_table = opt + size_of_optional
+        # data directories live at optional+112 (PE32+) / optional+96 (PE32);
+        # a thunk is 8 bytes (PE32+) / 4 bytes (PE32), and the ordinal flag is
+        # bit 63 (PE32+) / bit 31 (PE32)
+        dir_off = 96 if self.pe32 else 112
+        self.thunk_bytes = 4 if self.pe32 else 8
+        self.thunk_ordinal_flag = (1 << 31) if self.pe32 else (1 << 63)
+        self.thunk_rva_mask = 0x7FFFFFFF if self.pe32 else 0x7FFFFFFFFFFFFFFF
         self.sections = []
         for i in range(num_sections):
             off = sec_table + i * 40
@@ -183,10 +195,13 @@ class Image:
             return any(vrva <= rva < vrva + span and is_exec
                        for vrva, span, _roff, is_exec in self.sections)
         self.in_exec = in_exec
-        self.import_rva = struct.unpack_from("<I", data, opt + 112 + 8)[0]
-        self.delay_rva = struct.unpack_from("<I", data, opt + 112 + 13 * 8)[0]
-        self.export_rva = struct.unpack_from("<I", data, opt + 112)[0]
-        self.export_size = struct.unpack_from("<I", data, opt + 116)[0]
+        self.import_rva = struct.unpack_from("<I", data, opt + dir_off + 8)[0]
+        self.delay_rva = struct.unpack_from("<I", data, opt + dir_off + 13 * 8)[0]
+        self.export_rva = struct.unpack_from("<I", data, opt + dir_off)[0]
+        self.export_size = struct.unpack_from("<I", data, opt + dir_off + 4)[0]
+        # ImageBase: PE32 at optional+28 (4 bytes), PE32+ at optional+24 (8)
+        self.image_base = (struct.unpack_from("<Q", data, opt + 24)[0]
+                           if not self.pe32 else struct.unpack_from("<I", data, opt + 28)[0])
 
     def _parse_exports(self):
         data = self.data
@@ -238,14 +253,28 @@ class Image:
                 # way instead of string forwarders. Resolve where it jumps.
                 fo = self.rva2off(func_rva)
                 if fo is not None:
-                    # jmp [rip+disp32] spells as ff 25 or, REX.W-prefixed,
-                    # 48 ff 25
-                    if data[fo:fo + 2] == b"\xff\x25":
-                        disp = struct.unpack_from("<i", data, fo + 2)[0]
-                        self._thunk_slot_rvas[name] = func_rva + 6 + disp
-                    elif data[fo:fo + 3] == b"\x48\xff\x25":
-                        disp = struct.unpack_from("<i", data, fo + 3)[0]
-                        self._thunk_slot_rvas[name] = func_rva + 7 + disp
+                    if self.pe32:
+                        # x86 thunks: absolute `jmp dword ptr [<abs32>]` =
+                        # ff 25 <abs32>, optionally behind the observed
+                        # hotpatch prologue 8b ff (mov edi,edi)
+                        base_off = fo
+                        if data[fo:fo + 2] == b"\x8b\xff":
+                            base_off = fo + 2
+                        if data[base_off:base_off + 2] == b"\xff\x25":
+                            # the operand is an absolute VA; the map is keyed
+                            # by IAT RVA, so subtract the preferred image base
+                            abs_va = struct.unpack_from("<I", data, base_off + 2)[0]
+                            if abs_va >= self.image_base:
+                                self._thunk_slot_rvas[name] = abs_va - self.image_base
+                    else:
+                        # x64: jmp [rip+disp32] spells as ff 25 or,
+                        # REX.W-prefixed, 48 ff 25
+                        if data[fo:fo + 2] == b"\xff\x25":
+                            disp = struct.unpack_from("<i", data, fo + 2)[0]
+                            self._thunk_slot_rvas[name] = func_rva + 6 + disp
+                        elif data[fo:fo + 3] == b"\x48\xff\x25":
+                            disp = struct.unpack_from("<i", data, fo + 3)[0]
+                            self._thunk_slot_rvas[name] = func_rva + 7 + disp
 
     def _resolve_thunks(self):
         """Records each thunk slot's raw IAT binding "(dll, function)" - the
@@ -255,6 +284,16 @@ class Image:
             hit = self._iat_slot_map.get(iat_rva)
             if hit:
                 self.thunk_targets[slot] = hit
+
+    def _read_thunk(self, off):
+        """One INT/IAT entry: (is_ordinal, value) at the image's width."""
+        if self.pe32:
+            value = struct.unpack_from("<I", self.data, off)[0]
+            is_ord = bool(value & self.thunk_ordinal_flag)
+            return is_ord, value & self.thunk_rva_mask
+        value = struct.unpack_from("<Q", self.data, off)[0]
+        is_ord = bool(value & self.thunk_ordinal_flag)
+        return is_ord, value & self.thunk_rva_mask
 
     def _record_iat_slots(self, dll, int_rva, iat_rva):
         """Records which import name every FirstThunk slot of one descriptor
@@ -267,18 +306,19 @@ class Image:
         soff = self.rva2off(src_rva)
         if soff is None:
             return
+        stride = self.thunk_bytes
         j = 0
         while True:
-            value = struct.unpack_from("<Q", data, soff + j * 8)[0]
-            if value == 0:
+            is_ord, value = self._read_thunk(soff + j * stride)
+            if value == 0 and not is_ord:
                 break
-            if not (value >> 63) & 1:
-                foff = self.rva2off(value & 0x7FFFFFFF)
+            if not is_ord:
+                foff = self.rva2off(value)
                 if foff is not None:
                     fname = data[foff + 2:data.index(b"\0", foff + 2)].decode(
                         "ascii", errors="replace").lower()
                     if fname:
-                        self._iat_slot_map[iat_rva + 8 * j] = (dll, fname)
+                        self._iat_slot_map[iat_rva + stride * j] = (dll, fname)
             j += 1
 
     def _parse_delay_imports(self):
@@ -313,13 +353,13 @@ class Image:
                 if arr_off is not None:
                     j = 0
                     while True:
-                        value = struct.unpack_from("<Q", data, arr_off + j * 8)[0]
-                        if value == 0:
+                        is_ord, value = self._read_thunk(arr_off + j * self.thunk_bytes)
+                        if value == 0 and not is_ord:
                             break
-                        if (value >> 63) & 1:
+                        if is_ord:
                             self.ordinal_import_skips += 1
                         else:
-                            foff = self.rva2off(value & 0x7FFFFFFF)
+                            foff = self.rva2off(value)
                             if foff is not None:
                                 fname = data[foff + 2:data.index(b"\0", foff + 2)].decode(
                                     "ascii", errors="replace").lower()
@@ -354,13 +394,13 @@ class Image:
                 functions = self.contract_imports.setdefault(base, set())
                 j = 0
                 while True:
-                    value = struct.unpack_from("<Q", data, arr + j * 8)[0]
-                    if value == 0:
+                    is_ord, value = self._read_thunk(arr + j * self.thunk_bytes)
+                    if value == 0 and not is_ord:
                         break
-                    if (value >> 63) & 1:
+                    if is_ord:
                         self.ordinal_import_skips += 1
                     else:
-                        foff = self.rva2off(value & 0x7FFFFFFF)
+                        foff = self.rva2off(value)
                         fname = data[foff + 2:data.index(b"\0", foff + 2)].decode(
                             "ascii", errors="replace").lower()
                         functions.add(fname)
@@ -432,6 +472,7 @@ def main():
     if ntdll_hash != anchor_arg:
         fail("anchor mismatch: %s is %s, argument says 0x%016x"
              % (images["ntdll.dll"].path, hex(ntdll_hash), anchor_arg))
+    world_arch = "x86" if images["ntdll.dll"].pe32 else "x64"
     images_by_name = {img.name: img for img in images.values()}
 
     schema_contracts = {}
@@ -656,7 +697,7 @@ def main():
     doc = {
         "schema": 1,
         "kind": "apiset-evidence",
-        "arch": "x64",
+        "arch": world_arch,
         "anchor": {
             "xxhash64": hex(anchor_arg),
             "note": ("host candidates derived from EAT membership evidence "
@@ -693,7 +734,7 @@ def main():
             return 0
         out = {
             "schema": 1,
-            "arch": "x64",
+            "arch": world_arch,
             "anchor": {
                 "xxhash64": hex(anchor_arg),
                 "note": ("hosts confirmed per contract by same-source API Set "

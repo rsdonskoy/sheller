@@ -92,11 +92,21 @@ def load_module(path):
         seen.add(key)
         kind = KINDS[kind_name]
         ret, out, size, align, data_hex = 0, "", 0, 0, ""
+        x86_cleanup, has_x86_cleanup = 0, 0
         abi = entry.get("abi", {})
         if abi:
-            # schema-reserved x86 stdcall cleanup; the format derives x64 only
+            # x86 stdcall cleanup byte count; only compat / intercept rules
+            # may carry it, and it must be present for x86 compat/intercept
             if set(abi) != {"x86_cleanup"}:
                 fail("%s: abi carries unknown fields %s" % (path.name, sorted(abi)))
+            cleanup = abi.get("x86_cleanup")
+            if not isinstance(cleanup, int) or cleanup < 0 or cleanup > 0xFFFF:
+                fail("%s: %s export %r has a bad abi.x86_cleanup"
+                     % (path.name, kind_name, export_name))
+            if kind_name not in ("compat", "intercept"):
+                fail("%s: %s export %r must not carry abi.x86_cleanup"
+                     % (path.name, kind_name, export_name))
+            x86_cleanup, has_x86_cleanup = cleanup, 1
         if kind_name == "compat":
             ret, ok = parse_u64(entry.get("ret"))
             if not ok:
@@ -122,9 +132,15 @@ def load_module(path):
             data_hex = data_hex.lower()
         elif "layout" in entry:
             fail("%s: %s export %r must not carry layout" % (path.name, kind_name, export_name))
+        if arch == "x86" and kind_name in ("compat", "intercept") and not has_x86_cleanup:
+            fail("%s: x86 %s export %r must carry abi.x86_cleanup"
+                 % (path.name, kind_name, export_name))
+        if arch != "x86" and has_x86_cleanup:
+            fail("%s: abi.x86_cleanup on a non-x86 manifest" % (path.name))
         export_rows.append(
-            '    {"%s", %d, %d, 0x%016xULL, "%s", %d, %d, "%s"},'
-            % (export_name, entry.get("ordinal", 0), kind, ret, out, size, align, data_hex))
+            '    {"%s", %d, %d, 0x%016xULL, "%s", %d, %d, "%s", %d, %d},'
+            % (export_name, entry.get("ordinal", 0), kind, ret, out, size, align, data_hex,
+               x86_cleanup, has_x86_cleanup))
 
     body = [
         "// %s (%s)" % (name, arch),
@@ -194,6 +210,8 @@ def main():
         "    std::uint32_t data_size;     // kSeedData slot layout",
         "    std::uint32_t data_align;",
         "    const char* data_hex;        // kSeedData initial bytes, hex",
+        "    std::uint16_t x86_cleanup;   // kCompat/kIntercept stdcall ret n (x86)",
+        "    std::uint8_t has_x86_cleanup; // 1 when abi.x86_cleanup was carried",
         "};",
         "",
         "struct SeedImage {",

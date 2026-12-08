@@ -44,10 +44,15 @@ struct SyscallNumberEntry {
     std::array<char, kExportNameBytes> name{};
 };
 
-// The syscall immediate of the canonical ntdll stub (mov r10, rcx;
-// mov eax, imm32) at function_va, or nullopt when the bytes are not that
-// canonical prefix.
-std::optional<std::uint32_t> syscall_stub_number(uc_engine* uc, std::uint64_t function_va);
+// The syscall immediate of the module stub at function_va, selected by the
+// module's width. x64: the canonical ntdll stub (mov r10, rcx; mov eax,
+// imm32), number at +4. x86: the two wow64 shapes (gate `B8 <num32> BA ...
+// FF D2`, needs 12 bytes; base-check `B8 <num32> E8 .. 5A 80 7A <disp8>
+// 4B`, needs 15 bytes), number at +1. nullopt when the bytes are none of the
+// shapes of that width (a short span is shape-not-matching, never a prefix
+// guess).
+std::optional<std::uint32_t> syscall_stub_number(uc_engine* uc, std::uint64_t function_va,
+                                                 bool pe32);
 
 // All Nt-prefixed exports of ntdll whose stub decodes to a syscall number.
 std::vector<SyscallNumberEntry> enumerate_ntdll_syscalls(uc_engine* uc, std::uint64_t ntdll_base);

@@ -37,9 +37,11 @@ struct ApiSetMapFailure {
     std::string detail;
 };
 
-// The architecture byte the format carries today: x64 maps only; the byte
-// exists so a mismatch names itself.
+// The architecture byte the format carries: 1 for x64 maps, 2 for x86 maps
+// (the same spelling as tools/gen_apiset_map.py's ARCH_BYTES). The byte
+// exists so a world built for the other bitness names itself.
 inline constexpr std::uint8_t kApiSetMapArchX64 = 1;
+inline constexpr std::uint8_t kApiSetMapArchX86 = 2;
 
 // Loaded map view: validated once, queried per resolution. Copies the pool
 // and the entry tuples out of the source bytes, so the view outlives them.

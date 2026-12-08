@@ -20,6 +20,8 @@
 #include "loader_route.h"
 #include "run.h"
 
+#include "../src/syscalls/syscall_number_map.h"
+
 #include <sheller/peloader.h>
 
 #include "../src/engine/log_detail.h"
@@ -1044,10 +1046,15 @@ TEST(LoaderDirectory, MetadataRegionCarriesTheWorldRecord)
     EXPECT_EQ(**marker, bm::kMetadataBase);
 
     // no host path anywhere in the payload
-    EXPECT_EQ(std::search(payload_bytes.begin(), payload_bytes.begin() + payload_end,
-                          reinterpret_cast<const std::uint8_t*>("C:\\"),
-                          reinterpret_cast<const std::uint8_t*>("C:\\") + 3),
-              payload_bytes.begin() + payload_end);
+    bool host_path = false;
+    for (std::size_t i = 0; i + 3 <= payload_end; ++i) {
+        if (payload_bytes[i] == 'C' && payload_bytes[i + 1] == ':' &&
+            payload_bytes[i + 2] == '\\') {
+            host_path = true;
+            break;
+        }
+    }
+    EXPECT_FALSE(host_path);
 }
 
 TEST(LoaderDirectory, DoubleConstructionMetadataIsIdentical)
@@ -1594,8 +1601,487 @@ TEST(LoaderDirectory, RealDllCorpusStringCallExecutesRealCode)
 #endif
 }
 
-// Review regressions: public entry points and directory/replay contracts.
+// ---- x86 (wow64) real-corpus tests -----------------------------------------
+// Env-gated on SHELLER_REALDLL_DIR_X86 (an independent directory from the x64
+// corpus): a real SysWOW64 ntdll + kernel32 + kernelbase + the architecture-2
+// apiset-map.bin. The sample is a generated PE32 EXE (no repository fixture):
+// it calls kernel32!lstrlenA through its IAT - the real wow64 kernel32 thunk
+// lands in the real kernelbase body executing against guest memory - then
+// terminates through the derived ntdll's NtTerminateProcess stub. The exit
+// code proves the real body ran. A second case asserts the directory wow64
+// transition arm: the stub page carries CD 2E C3, TEB+0xC0 and the ntdll
+// Wow64Transition slot both point at it, and a base-check-stub service
+// (NtQueryInformationProcess) is answered.
 
+namespace realdll86 {
+
+constexpr const char* kCorpusDirEnv = "SHELLER_REALDLL_DIR_X86";
+constexpr const char* kRealString = "sheller-x86-real";
+
+std::string read_file_or_empty(const fs::path& path)
+{
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+} // namespace realdll86
+
+// PE32 EXE entry: push <str>; call [IAT lstrlenA]; push eax; push -1
+// (hProcess); call [IAT NtTerminateProcess]. lstrlenA (stdcall) leaves the
+// length in eax; NtTerminateProcess(ProcessHandle=-1, ExitStatus=len).
+std::vector<std::uint8_t> make_lstrlen_sample_pe32()
+{
+    std::vector<std::uint8_t> body;
+    const auto emit = [&body](const std::initializer_list<std::uint8_t> bytes) {
+        body.insert(body.end(), bytes.begin(), bytes.end());
+    };
+    const auto rel32 = [](const std::uint32_t from, const std::uint32_t to) {
+        std::vector<std::uint8_t> out;
+        const auto r = static_cast<std::int32_t>(to - from);
+        for (unsigned i = 0; i < 4; ++i) {
+            out.push_back(static_cast<std::uint8_t>(r >> (8 * i)));
+        }
+        return out;
+    };
+    const std::uint32_t string_rva = sheller_test::kBoundaryTextRva + 0x40;
+    const std::uint32_t iat = sheller_test::kImportingIatRva;
+    // push imm32 (string VA): 68 <imm32>. The fixture maps at
+    // kBoundarySourceBase (0x400000) and has no relocations, so the absolute
+    // immediate is (base + string_rva) - the sample is loaded at its declared
+    // base.
+    const std::uint32_t string_va = sheller_test::kBoundarySourceBase + string_rva;
+    emit({0x68});
+    for (unsigned i = 0; i < 4; ++i) {
+        body.push_back(static_cast<std::uint8_t>(string_va >> (8 * i)));
+    }
+    // call [IAT slot 0 = lstrlenA]: FF 15 <abs32>. lstrlenA is stdcall: it
+    // pops the pushed string itself.
+    {
+        const std::uint32_t slot_va = sheller_test::kBoundarySourceBase + iat;
+        emit({0xFF, 0x15});
+        for (unsigned i = 0; i < 4; ++i) {
+            body.push_back(static_cast<std::uint8_t>(slot_va >> (8 * i)));
+        }
+    }
+    // push eax (ExitStatus): 50
+    emit({0x50});
+    // push -1 (hProcess): 6A FF
+    emit({0x6A, 0xFF});
+    // call [IAT slot 1 = NtTerminateProcess] — ntdll block: 32-byte stride
+    {
+        const std::uint32_t slot_va = sheller_test::kBoundarySourceBase + iat + 32;
+        emit({0xFF, 0x15});
+        for (unsigned i = 0; i < 4; ++i) {
+            body.push_back(static_cast<std::uint8_t>(slot_va >> (8 * i)));
+        }
+    }
+    // padding then the string (make_importing_source_pe32 also copies the
+    // body's bytes at kBoundaryTextRva, so the 0x40 offset lands the string)
+    while (body.size() < 0x40) {
+        body.push_back(0xCC);
+    }
+    for (const char c : std::string(realdll86::kRealString)) {
+        body.push_back(static_cast<std::uint8_t>(c));
+    }
+    body.push_back(0);
+    (void)rel32;
+    (void)iat;
+    return sheller_test::make_importing_source_pe32(
+        {{"entry", nullptr, sheller_test::kBoundaryTextRva, body, {}}},
+        {{"kernel32.dll", {"lstrlenA"}}, {"ntdll.dll", {"NtTerminateProcess"}}});
+}
+
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996) // getenv is fine in a test
+#endif
+TEST(LoaderDirectory, RealDllCorpusX86StringCallExecutesRealCode)
+{
+    const char* env = std::getenv("SHELLER_REALDLL_DIR_X86");
+    if (env == nullptr) {
+        GTEST_SKIP() << "SHELLER_REALDLL_DIR_X86 not set (point it at a directory with the "
+                        "wow64 ntdll.dll + kernel32.dll + kernelbase.dll + apiset-map.bin)";
+    }
+    const fs::path corpus(env);
+    std::error_code ec;
+    if (!fs::is_directory(corpus, ec) || ec || !fs::exists(corpus / "ntdll.dll", ec) || ec) {
+        GTEST_SKIP() << "corpus directory lacks ntdll.dll";
+    }
+    const auto ntdll_bytes = realdll86::read_file_or_empty(corpus / "ntdll.dll");
+    ASSERT_FALSE(ntdll_bytes.empty());
+    const auto hash =
+        XXH64(reinterpret_cast<const void*>(ntdll_bytes.data()), ntdll_bytes.size(), 0);
+    auto rules = sheller::engine::BoundaryManifest::committed().rules_for("ntdll.dll", "x86", hash);
+    if (!rules.has_value()) {
+        GTEST_SKIP() << "corpus ntdll not registered in the x86 boundary manifest ("
+                     << sheller::engine::boundary_manifest_error_message(rules.error())
+                     << "); the reviewed wow64 1809 build is required";
+    }
+    if (!fs::exists(corpus / "kernel32.dll", ec) || ec ||
+        !fs::exists(corpus / "kernelbase.dll", ec) || ec ||
+        !fs::exists(corpus / "apiset-map.bin", ec) || ec) {
+        GTEST_SKIP() << "corpus directory lacks kernel32.dll, kernelbase.dll or apiset-map.bin";
+    }
+    auto map_bytes = realdll86::read_file_or_empty(corpus / "apiset-map.bin");
+    auto map_view = sheller::loader::ApiSetMapView::load(
+        std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(map_bytes.data()),
+                                      map_bytes.size()),
+        sheller::loader::kApiSetMapArchX86, hash);
+    if (!map_view.has_value()) {
+        GTEST_SKIP() << "corpus apiset-map rejected (x86 arch byte required): "
+                     << map_view.error().detail;
+    }
+
+    const auto sample = make_lstrlen_sample_pe32();
+    const auto sample_path = fs::temp_directory_path() / "sheller_realdll_x86_lstrlen.exe";
+    write_bytes(sample_path, sample);
+
+    const auto dir = fs::temp_directory_path() / "sheller_realdll_x86_run";
+    fs::create_directories(dir, ec);
+    for (const char* name : {"ntdll.dll", "kernel32.dll", "kernelbase.dll", "apiset-map.bin"}) {
+        fs::copy_file(corpus / name, dir / name, fs::copy_options::overwrite_existing);
+    }
+
+    sheller::engine::SyscallRunOptions options;
+    options.system_modules_dir = dir;
+    options.system_modules_fallback = true;
+    options.max_instructions = 400000;
+    sheller::log::detail::set_sink_impl(
+        [](const sheller::log::level, const std::string_view line) {
+            std::printf("[sheller] %.*s\n", static_cast<int>(line.size()), line.data());
+        },
+        sheller::log::level::kWarning);
+    const auto run = sheller::engine::run_pe_file(sample_path.string(), options);
+    ASSERT_TRUE(run.has_value()) << static_cast<int>(run.error().error) << " "
+                                 << (run.error().detail.empty() ? "" : run.error().detail.c_str());
+    EXPECT_TRUE(run->terminated);
+    // the real wow64 kernel32 body computed the guest string's length
+    EXPECT_EQ(run->exit_code, std::strlen(realdll86::kRealString));
+    fs::remove(sample_path, ec);
+    fs::remove_all(dir, ec);
+}
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
+// 7.12 (narrowed): the x86 directory world's wow64 transition seed. Under the
+// pinned directory mapping (kBases86[0] = 0x77000000) the base-check stub's
+// stored-ImageBase high byte is relocated to 0x77 != 0x4B, so the run takes the
+// global-slot tail-jump branch - the FS-pointer branch needs delta == 0, which
+// directory mode never produces. This asserts the seed itself: the stub page
+// carries CD 2E C3 at 0x7FFD0000, TEB+0xC0 and the ntdll Wow64Transition slot
+// both point at it, and the base-check-stub family (Nt/ZwQueryInformationProcess)
+// is classified syscallstub (its transition target is the seeded slot).
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996) // getenv is fine in a test
+#endif
+TEST(LoaderDirectory, RealDllCorpusX86Wow64TransitionSeeded)
+{
+    const char* env = std::getenv("SHELLER_REALDLL_DIR_X86");
+    if (env == nullptr) {
+        GTEST_SKIP() << "SHELLER_REALDLL_DIR_X86 not set";
+    }
+    const fs::path corpus(env);
+    std::error_code ec;
+    if (!fs::exists(corpus / "ntdll.dll", ec) || ec || !fs::exists(corpus / "kernel32.dll", ec) ||
+        ec || !fs::exists(corpus / "kernelbase.dll", ec) || ec ||
+        !fs::exists(corpus / "apiset-map.bin", ec) || ec) {
+        GTEST_SKIP() << "corpus directory incomplete";
+    }
+    const auto ntdll_bytes = realdll86::read_file_or_empty(corpus / "ntdll.dll");
+    const auto hash =
+        XXH64(reinterpret_cast<const void*>(ntdll_bytes.data()), ntdll_bytes.size(), 0);
+    if (!sheller::engine::BoundaryManifest::committed().rules_for("ntdll.dll", "x86", hash)) {
+        GTEST_SKIP() << "corpus ntdll not registered in the x86 boundary manifest";
+    }
+
+    const auto sample = make_lstrlen_sample_pe32();
+    const auto sample_path = fs::temp_directory_path() / "sheller_realdll_x86_seed.exe";
+    write_bytes(sample_path, sample);
+    const auto dir = fs::temp_directory_path() / "sheller_realdll_x86_seedrun";
+    fs::create_directories(dir, ec);
+    for (const char* name : {"ntdll.dll", "kernel32.dll", "kernelbase.dll", "apiset-map.bin"}) {
+        fs::copy_file(corpus / name, dir / name, fs::copy_options::overwrite_existing);
+    }
+
+    const auto guest = sheller::engine::prepare_pe_file(sample_path.string(), false, {}, dir, true);
+    ASSERT_TRUE(guest.has_value())
+        << static_cast<int>(guest.error().error) << " " << guest.error().detail;
+    EXPECT_EQ(guest->guest_mode, sheller::engine::GuestMode::kX86);
+
+    // the stub page is recorded and carries the int-2E bytes
+    ASSERT_TRUE(guest->wow64_stub_page.has_value());
+    constexpr std::uint64_t kStubBase = 0x7FFD0000ULL; // kLoaderWow64StubBase
+    EXPECT_EQ(guest->wow64_stub_page->base, kStubBase);
+    std::uint8_t stub[3]{};
+    ASSERT_EQ(uc_mem_read(guest->unicorn.get(), kStubBase, stub, sizeof stub), UC_ERR_OK);
+    EXPECT_EQ(stub[0], 0xCD);
+    EXPECT_EQ(stub[1], 0x2E);
+    EXPECT_EQ(stub[2], 0xC3);
+
+    // TEB+0xC0 points at the stub page
+    std::uint32_t teb_slot = 0;
+    ASSERT_EQ(uc_mem_read(guest->unicorn.get(), guest->metadata.teb_address + 0xC0, &teb_slot,
+                          sizeof teb_slot),
+              UC_ERR_OK);
+    EXPECT_EQ(teb_slot, static_cast<std::uint32_t>(kStubBase));
+
+    // ntdll's Wow64Transition export slot also points at the stub page
+    const auto* ntdll = [&]() -> const sheller::engine::mem_region::ModuleRecord* {
+        for (const auto& module : guest->loader_modules) {
+            if (std::string_view(module.name.data()) == "ntdll.dll") {
+                return &module;
+            }
+        }
+        return nullptr;
+    }();
+    ASSERT_NE(ntdll, nullptr);
+    // resolve by name in ntdll's own exports (bound to this module base)
+    const auto slot =
+        sheller::syscalls::resolve_export(guest->unicorn.get(), ntdll->base, "Wow64Transition");
+    ASSERT_TRUE(slot.has_value()) << "ntdll!Wow64Transition does not resolve";
+    std::uint32_t slot_value = 0;
+    ASSERT_EQ(uc_mem_read(guest->unicorn.get(), *slot, &slot_value, sizeof slot_value), UC_ERR_OK);
+    EXPECT_EQ(slot_value, static_cast<std::uint32_t>(kStubBase));
+
+    fs::remove(sample_path, ec);
+    fs::remove_all(dir, ec);
+}
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
+// 7.10: the ordinal-8 import binding. wow64 kernelbase imports ntdll
+// ordinal 8 (RtlDispatchAPC) by number. After the x86 world constructs (a
+// failed ordinal binding is a named construction rejection), the derived
+// ntdll's RtlDispatchAPC export must be present and bound to a real VA inside
+// the derived ntdll image. This is separate from the construct/replay
+// ordinal-only disposition mechanism (7.9): it exercises PE32 ordinal import
+// resolution, not rule generation for unnamed slots.
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#endif
+TEST(LoaderDirectory, RealDllCorpusX86Ordinal8ImportBinds)
+{
+    const char* env = std::getenv("SHELLER_REALDLL_DIR_X86");
+    if (env == nullptr) {
+        GTEST_SKIP() << "SHELLER_REALDLL_DIR_X86 not set";
+    }
+    const fs::path corpus(env);
+    std::error_code ec;
+    if (!fs::exists(corpus / "ntdll.dll", ec) || ec || !fs::exists(corpus / "kernel32.dll", ec) ||
+        ec || !fs::exists(corpus / "kernelbase.dll", ec) || ec ||
+        !fs::exists(corpus / "apiset-map.bin", ec) || ec) {
+        GTEST_SKIP() << "corpus directory incomplete";
+    }
+    const auto ntdll_bytes = realdll86::read_file_or_empty(corpus / "ntdll.dll");
+    const auto hash =
+        XXH64(reinterpret_cast<const void*>(ntdll_bytes.data()), ntdll_bytes.size(), 0);
+    if (!sheller::engine::BoundaryManifest::committed().rules_for("ntdll.dll", "x86", hash)) {
+        GTEST_SKIP() << "corpus ntdll not registered in the x86 boundary manifest";
+    }
+    const auto sample = make_lstrlen_sample_pe32();
+    const auto sample_path = fs::temp_directory_path() / "sheller_realdll_x86_ord8.exe";
+    write_bytes(sample_path, sample);
+    const auto dir = fs::temp_directory_path() / "sheller_realdll_x86_ord8run";
+    fs::create_directories(dir, ec);
+    for (const char* name : {"ntdll.dll", "kernel32.dll", "kernelbase.dll", "apiset-map.bin"}) {
+        fs::copy_file(corpus / name, dir / name, fs::copy_options::overwrite_existing);
+    }
+
+    // construction succeeds only when kernelbase's static ordinal-8 import
+    // bound against the derived ntdll (otherwise a named rejection)
+    const auto guest = sheller::engine::prepare_pe_file(sample_path.string(), false, {}, dir, true);
+    ASSERT_TRUE(guest.has_value())
+        << static_cast<int>(guest.error().error) << " " << guest.error().detail;
+
+    // the derived ntdll exposes RtlDispatchAPC (ordinal 8) at a real VA
+    const auto* ntdll = [&]() -> const sheller::engine::mem_region::ModuleRecord* {
+        for (const auto& module : guest->loader_modules) {
+            if (std::string_view(module.name.data()) == "ntdll.dll") {
+                return &module;
+            }
+        }
+        return nullptr;
+    }();
+    ASSERT_NE(ntdll, nullptr);
+    bool found = false;
+    for (const auto& entry : guest->loader_exports) {
+        if (entry.module_base == ntdll->base && entry.name == "RtlDispatchAPC") {
+            found = true;
+            // the bound VA lands inside the derived ntdll image
+            EXPECT_GE(entry.function_va, ntdll->base);
+            EXPECT_LT(entry.function_va, ntdll->base + ntdll->size);
+        }
+    }
+    EXPECT_TRUE(found) << "derived ntdll does not expose RtlDispatchAPC (ordinal 8)";
+
+    fs::remove(sample_path, ec);
+    fs::remove_all(dir, ec);
+}
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
+// 7.6: the width-mismatch diagnostic. An x86 world whose ntdll is a PE32+
+// image (the amd64 twin) must reject by name with the width diagnostic,
+// BEFORE the manifest lookup (a manifest miss would otherwise preempt it).
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#endif
+TEST(LoaderDirectory, X86WorldRejectsPe32PlusBoundaryMember)
+{
+    // The directory's ntdll is the PE32+ fixture; patch the generated map's
+    // arch byte to 2 so the map loads in an x86 world (the anchor already
+    // matches that ntdll's hash). This isolates the width diagnostic: it must
+    // fire in the boundary derive, before the manifest lookup, with the module
+    // and both widths named - not "not in the manifest".
+    const auto dir = make_directory("x86_width_boundary", {});
+    {
+        const auto map_path = dir / "apiset-map.bin";
+        std::ifstream in(map_path, std::ios::binary);
+        std::vector<std::uint8_t> map{std::istreambuf_iterator<char>(in),
+                                      std::istreambuf_iterator<char>()};
+        ASSERT_GT(map.size(), 12u);
+        map[12] = 2; // kApiSetMapArchX86
+        write_bytes(map_path, map);
+    }
+    const auto sample = sheller_test::make_importing_source_pe32(
+        {{"entry", nullptr, sheller_test::kBoundaryTextRva, {0xEB, 0xFE}, {}}}, {});
+    const auto sample_path = fs::temp_directory_path() / "sheller_x86_width_boundary.exe";
+    write_bytes(sample_path, sample);
+    const auto built =
+        sheller::engine::prepare_pe_file(sample_path.string(), false, {}, dir, false);
+    ASSERT_FALSE(built.has_value());
+    const auto detail = built.error().detail;
+    // the width diagnostic lands before the manifest lookup
+    EXPECT_NE(detail.find("PE32+"), std::string::npos) << detail;
+    EXPECT_NE(detail.find("x86"), std::string::npos) << detail;
+    EXPECT_NE(detail.find("ntdll"), std::string::npos) << detail;
+    EXPECT_EQ(detail.find("manifest"), std::string::npos) << detail;
+    std::error_code ec;
+    fs::remove(sample_path, ec);
+}
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
+// 7.8 (portable half, real bytes): serialize an x86 directory world and check
+// the container is self-sufficient - header bitness 32, the wow64 stub page
+// recorded as a region - then reparse it. The full off-directory replay is the
+// real-corpus leg below. Uses the real x86 corpus when set; otherwise the
+// synthetic x64-independent fixture is not applicable, so it skips.
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#endif
+TEST(LoaderDirectory, RealDllCorpusX86ContainerIsSelfSufficient)
+{
+    const char* env = std::getenv("SHELLER_REALDLL_DIR_X86");
+    if (env == nullptr) {
+        GTEST_SKIP() << "SHELLER_REALDLL_DIR_X86 not set";
+    }
+    const fs::path corpus(env);
+    std::error_code ec;
+    if (!fs::exists(corpus / "ntdll.dll", ec) || ec || !fs::exists(corpus / "apiset-map.bin", ec) ||
+        ec) {
+        GTEST_SKIP() << "corpus directory incomplete";
+    }
+    const auto sample = make_lstrlen_sample_pe32();
+    const auto sample_path = fs::temp_directory_path() / "sheller_x86_container.exe";
+    write_bytes(sample_path, sample);
+    const auto container = sheller::engine::craft_sample_container(
+        sample_path, false, {}, corpus, /*system_modules_fallback=*/true);
+    ASSERT_TRUE(container.has_value()) << container.error().detail;
+
+    // parse the container header: bitness 32
+    {
+        std::ispanstream in{
+            std::span<char>{reinterpret_cast<char*>(const_cast<std::uint8_t*>(container->data())),
+                            container->size()}};
+        sheller::snapshot::Reader reader{in};
+        const auto header = reader.read_header();
+        ASSERT_TRUE(header.has_value());
+        EXPECT_EQ(header->bitness, sheller::snapshot::kBitness32);
+        // ...and the wow64 stub page rides as a region record
+        const auto regs = reader.read_registers();
+        ASSERT_TRUE(regs.has_value());
+        const auto meta = reader.read_metadata();
+        ASSERT_TRUE(meta.has_value());
+        bool stub_region = false;
+        for (std::uint32_t i = 0; i < header->region_count; ++i) {
+            const auto region = reader.read_region();
+            ASSERT_TRUE(region.has_value());
+            if (region->header.base_address == 0x7FFD0000ULL && region->header.size == 0x1000u) {
+                stub_region = true;
+                // ...carrying the int-2E stub bytes
+                ASSERT_GE(region->content.size(), 3u);
+                EXPECT_EQ(region->content[0], 0xCD);
+                EXPECT_EQ(region->content[1], 0x2E);
+                EXPECT_EQ(region->content[2], 0xC3);
+            }
+        }
+        EXPECT_TRUE(stub_region) << "the wow64 stub page is not in the container regions";
+    }
+    // off-directory replay: the container is self-sufficient - run it with no
+    // system-modules directory and no synthetic directory
+    {
+        sheller::engine::SyscallRunOptions options;
+        options.max_instructions = 400000;
+        const auto run = sheller::engine::run_snapshot_syscalls(*container, options);
+        ASSERT_TRUE(run.has_value())
+            << static_cast<int>(run.error().error) << " " << run.error().detail;
+        EXPECT_TRUE(run->terminated);
+        EXPECT_EQ(run->exit_code, std::strlen(realdll86::kRealString));
+    }
+    fs::remove(sample_path, ec);
+}
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
+// 7.4: the wow64 slot resolution chain's three rejection shapes over a
+// hand-built PE32 image - the seed's steps 2/3 extracted as validate_wow64_slot.
+// (The pass chain is exercised end to end by RealDllCorpusX86Wow64TransitionSeeded.)
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#endif
+TEST(LoaderDirectory, Wow64SlotValidationShapes)
+{
+    const auto image = sheller_test::make_importing_source_pe32(
+        {{"entry", nullptr, sheller_test::kBoundaryTextRva, {0xEB, 0xFE}, {}}}, {});
+    constexpr std::uint64_t kBase = sheller_test::kBoundarySourceBase;
+    // rejection 1: the write span falls outside the image
+    {
+        const auto verdict =
+            sheller::engine::validate_wow64_slot(image, kBase, kBase + image.size() - 2);
+        ASSERT_TRUE(verdict.has_value());
+        EXPECT_NE(verdict->find("outside ntdll"), std::string::npos) << *verdict;
+    }
+    // rejection 2: the slot lands in the executable .text section
+    {
+        const auto verdict = sheller::engine::validate_wow64_slot(
+            image, kBase, kBase + sheller_test::kBoundaryTextRva);
+        ASSERT_TRUE(verdict.has_value());
+        EXPECT_NE(verdict->find("executable section"), std::string::npos) << *verdict;
+    }
+    // rejection 3: the slot is not inside any single section (the header gap
+    // before .text - RVA 0x40 is in the header, not a section body)
+    {
+        const auto verdict = sheller::engine::validate_wow64_slot(image, kBase, kBase + 0x40);
+        ASSERT_TRUE(verdict.has_value());
+        EXPECT_NE(verdict->find("not inside a single section"), std::string::npos) << *verdict;
+    }
+}
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
+// Review regressions: public entry points and directory/replay contracts.
 namespace {
 fs::path write_review_sample(const char* tag, std::vector<std::uint8_t> bytes,
                              const bool dll = false)

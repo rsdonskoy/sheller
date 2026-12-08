@@ -14,6 +14,7 @@
 #include <istream>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -75,12 +76,15 @@ reattach_synthetic_world(PreparedGuest& guest, const std::filesystem::path& synt
 std::expected<void, SyscallRunError> attach_directory_world(PreparedGuest& guest);
 
 // The bilateral replay-side check: the derived ntdll's e_res2
-// mode marker and the fixed metadata region must both be present and agree
+// mode marker and the metadata region must both be present and agree
 // (version, address); either side alone, or a damaged payload, is the named
 // rejection - never a silent fall back to the legacy route. Both sides
-// absent: nullopt, the container route without a directory.
+// absent: nullopt, the container route without a directory. Discovery is
+// mode-shaped: the metadata region sits at the container's own metadata
+// base (x64 fixed above 4GiB, x86 the 32-bit base) and the derived ntdll
+// marker is read at the mode's first reserved base (x86 = kBases86[0]).
 std::expected<std::optional<boundary_metadata::MetadataInput>, RebuildFailure>
-inspect_replay_metadata(const std::vector<snapshot::Region>& regions);
+inspect_replay_metadata(const std::vector<snapshot::Region>& regions, std::uint32_t bitness);
 
 // The directory mode's full-interval overlap gate: every mapped
 // interval - the resident modules, the sample image, the fixed environment
@@ -107,6 +111,13 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams = true,
 
 std::expected<PreparedGuest, RebuildFailure> prepare_guest(const std::filesystem::path& path,
                                                            bool execution_prep = false);
+
+// The x86 directory wow64 slot validation chain (the seed's steps 2 and 3):
+// the whole 4-byte write span must lie inside the module image and inside one
+// non-executable section. Returns the named rejection detail, or nullopt when
+// the slot is writable. Exposed for the rejection-shape unit tests.
+std::optional<std::string> validate_wow64_slot(const std::vector<std::uint8_t>& image,
+                                               std::uint64_t module_base, std::uint64_t slot_va);
 
 } // namespace sheller::engine
 

@@ -108,6 +108,12 @@ struct Reader {
 
 } // namespace
 
+bool has_payload_magic(const std::span<const std::uint8_t> payload)
+{
+    return payload.size() >= kMagic.size() &&
+           std::memcmp(payload.data(), kMagic.data(), kMagic.size()) == 0;
+}
+
 std::string_view metadata_error_message(const MetadataError error)
 {
     switch (error) {

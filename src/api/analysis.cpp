@@ -226,10 +226,17 @@ run_crafted_sample(const std::filesystem::path& input, const AnalysisOptions& op
         return std::unexpected(capture_failure(capture::Status::kCaptureFailed,
                                                std::string{api::detail::kMissingSyntheticModules}));
     }
-    if (const auto magic = api::detail::peek_pe_magic(input);
-        magic.has_value() && magic.value() == 0x10B) {
-        return std::unexpected(capture_failure(capture::Status::kNotX64Pe,
-                                               std::string{api::detail::kX86SampleUnsupported}));
+    // A PE32 sample is admitted on every host under explicit directory mode
+    // (the directory supplies the whole 32-bit system world, so the route does
+    // not depend on the host); outside directory mode the pre-existing
+    // rejection stays (Windows captures it, non-Windows refuses it by the
+    // x86-support contract).
+    if (!directory_mode) {
+        if (const auto magic = api::detail::peek_pe_magic(input);
+            magic.has_value() && magic.value() == 0x10B) {
+            return std::unexpected(capture_failure(
+                capture::Status::kNotX64Pe, std::string{api::detail::kX86SampleUnsupported}));
+        }
     }
     auto container = engine::craft_sample_container(
         input, options.run.windows_fidelity_dispatch, options.run.synthetic_module_dir,

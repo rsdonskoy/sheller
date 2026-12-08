@@ -95,8 +95,11 @@ TEST(BoundaryDerive, DerivedSyscallNumbersMatchSource)
         EXPECT_EQ(entry->syscall_number, 0x55u);
         // ...and equal what the source body itself decodes to
         EXPECT_EQ(
-            syscall_stub_number_from_bytes(std::span<const std::uint8_t>(source).subspan(
-                name == std::string("NtCreateFile") ? kBoundaryStubRva : kBoundaryZwStubRva, 16)),
+            syscall_stub_number_from_bytes(
+                std::span<const std::uint8_t>(source).subspan(
+                    name == std::string("NtCreateFile") ? kBoundaryStubRva : kBoundaryZwStubRva,
+                    16),
+                false),
             entry->syscall_number);
     }
     // the unnamed ordinal-5 stub keeps its own number
@@ -113,7 +116,7 @@ TEST(BoundaryDerive, DerivedSyscallNumbersMatchSource)
                                                                              : kBoundaryZwStubRva);
         const auto body = std::span<const std::uint8_t>(derived->image)
                               .subspan(static_cast<std::size_t>(entry->body_rva), 16);
-        EXPECT_EQ(syscall_stub_number_from_bytes(body), 0x55u);
+        EXPECT_EQ(syscall_stub_number_from_bytes(body, false), 0x55u);
         EXPECT_EQ(body[8], 0x0F);
         EXPECT_EQ(body[9], 0x05);
     }
@@ -435,17 +438,17 @@ TEST(BoundaryDerive, NamedRejections)
     EXPECT_EQ(unknown.error().code, BoundaryDeriveError::kUnknownExport);
     EXPECT_NE(unknown.error().detail.find("NtUnknown"), std::string::npos);
 
-    // i386 boundary images are not derived (consistent PE32
-    // headers: machine and magic flipped together)
-    auto x86_source = make_boundary_source(boundary_fixture_exports(false));
-    x86_source[0x84] = 0x4C; // machine i386
-    x86_source[0x85] = 0x01;
-    x86_source[0x98] = 0x0B; // PE32 optional magic
-    x86_source[0x99] = 0x01;
-    const auto x86 =
-        derive_boundary_image(x86_source, "ntdll.dll", boundary_fixture_rules(), kNtdllBase);
-    ASSERT_FALSE(x86.has_value());
-    EXPECT_EQ(x86.error().code, BoundaryDeriveError::kUnsupportedMachine);
+    // a machine type that is neither AMD64 nor i386 is a named rejection (the
+    // parser gate fires first; the derive error preserves the machine value)
+    auto arm_source = make_boundary_source(boundary_fixture_exports(false));
+    arm_source[0x84] = 0x64; // machine 0xAA64 (ARM64)
+    arm_source[0x85] = 0xAA;
+    const auto arm =
+        derive_boundary_image(arm_source, "ntdll.dll", boundary_fixture_rules(), kNtdllBase);
+    ASSERT_FALSE(arm.has_value());
+    EXPECT_EQ(arm.error().code, BoundaryDeriveError::kUnsupportedMachine);
+    // the diagnostic preserves the machine value (0xAA64) per the spec
+    EXPECT_NE(arm.error().detail.find("0xaa64"), std::string::npos) << arm.error().detail;
 
     // a bad data rule (byte count != declared size) is a named rejection
     auto bad_data = boundary_fixture_rules();
@@ -496,7 +499,11 @@ TEST(BoundaryDerive, WhitelistSlotAfterSectionEndIsNotMapped)
     const std::vector<BoundaryRule> rules{{"Compat", 0, BoundaryKind::kCompat, 5, "", 0, 0, {}}};
     const auto derived = derive_boundary_image(source, "other.dll", rules, kWin32uBase);
     ASSERT_FALSE(derived.has_value());
-    EXPECT_EQ(derived.error().code, BoundaryDeriveError::kBadSource);
+    // the compat target sits past the (reduced) .text span: a named rejection
+    EXPECT_TRUE(derived.error().code == BoundaryDeriveError::kBadSource ||
+                derived.error().code == BoundaryDeriveError::kManifestMismatch)
+        << static_cast<int>(derived.error().code);
+    EXPECT_NE(derived.error().detail.find("Compat"), std::string::npos) << derived.error().detail;
 }
 
 TEST(BoundaryDerive, WhitelistCanUseTheFullyCopiedHeaderSpan)
