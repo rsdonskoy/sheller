@@ -37,6 +37,34 @@ the esp stop target. The portable `admission_diff` suite (both platforms) compar
 admission routes' plans directly, and the plan text is frozen in
 `tests/data/admission-plans/`.
 
+## Test tiers (fast / e2e / gate)
+
+Every registered test carries exactly one `LABELS` tier, set in one block at the
+end of `tests/CMakeLists.txt`, so a daily run is a fast filter rather than the
+full suite:
+
+| label | what | measured (Release, `-j8`) |
+|---|---|---|
+| `fast` | cheap portable units; the default for any test not listed below | 68/68 in ~3-4 s |
+| `e2e` | drives the real capture / loader route or repeatedly execs the CLI (`admission_diff`, `dll_*`, `unpack_cli`, `analysis_facade`, `loader_directory`, `concurrency`, ...) | 26 tests |
+| `gate` | source scanners (`engine_nothrow/stdapi/at_sites/stdstream`, `version_consistency`, `export_surface`) | 6 tests |
+
+```bash
+ctest --preset windows-release-par -L fast    # daily: ~4 s (Linux: linux-release-par)
+ctest --preset windows-release-par            # full, parallel: ~56 s (CI-shaped set)
+```
+
+The `*-par` presets add `execution.jobs: 8`; the plain `windows-release` /
+`linux-release` presets stay serial (CI). The long e2e tail is
+`dll_capture_e2e`/`admission_diff`/`analysis_facade`; they get `TIMEOUT 1800`
+(the rest `600`). `admission_diff` is split into a cheap `admission_diff_fold`
+(`AdmissionFold.*` + the synthetic-route rejection, `fast`) and the heavy
+`admission_diff` (both-route + capture-backed golden, `e2e`) off the one binary.
+The `engine_trace` binary is registered three times (`engine_trace`,
+`engine_trace_quiet`, `engine_trace_nosink`) but all three use `test_temp.hpp`
+pid-unique paths, so parallel ctest is safe. Debug is for single targets only -
+it is ~an order of magnitude slower (a 2.8 s Release case is ~43 s in Debug).
+
 ## The two link routes, and which suites sit on which
 
 A test target links **either** the shared interface library (`sheller_shared`)
