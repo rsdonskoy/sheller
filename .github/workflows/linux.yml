@@ -25,8 +25,8 @@ jobs:
 
       - name: Install clang-format
         # pinned: ubuntu-24.04's apt clang-format is an 18.0 snapshot whose
-        # formatting diverges from the 18.1.x stable the tree is aligned to
-        run: pip install clang-format==18.1.8
+        # formatting diverges from the 23.1.x stable the tree is aligned to
+        run: pip install clang-format==23.1.5
 
       - name: Check formatting
         run: clang-format --dry-run -Werror $(git ls-files '*.h' '*.cpp')
