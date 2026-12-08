@@ -996,11 +996,15 @@ endif()
   # Durable local default: tests/corpus/real_dll/x86 (git-ignored, verified by
   # tools/corpus/check_corpus.py). Auto-use it when present so a local run needs
   # no -D, but never when the directory is absent (a fresh clone stays skip-pure).
-  if(NOT SHELLER_X86_CORPUS_DIR)
-    set(_x86_default "${CMAKE_CURRENT_SOURCE_DIR}/corpus/real_dll/x86")
-    if(EXISTS "${_x86_default}/ntdll.dll")
-      set(SHELLER_X86_CORPUS_DIR "${_x86_default}")
-    endif()
+  # A cached SHELLER_X86_CORPUS_DIR that no longer holds an ntdll.dll (e.g. a
+  # stale path from a deleted temp copy) falls back to the default too, so the
+  # target never registers against a corpus that is not there.
+  set(_x86_default "${CMAKE_CURRENT_SOURCE_DIR}/corpus/real_dll/x86")
+  if(SHELLER_X86_CORPUS_DIR AND NOT EXISTS "${SHELLER_X86_CORPUS_DIR}/ntdll.dll")
+    set(SHELLER_X86_CORPUS_DIR "")
+  endif()
+  if(NOT SHELLER_X86_CORPUS_DIR AND EXISTS "${_x86_default}/ntdll.dll")
+    set(SHELLER_X86_CORPUS_DIR "${_x86_default}")
   endif()
   if(SHELLER_X86_CORPUS_DIR)
     add_test(NAME loader_directory_x86_corpus
