@@ -12,10 +12,29 @@ Prerequisites: CMake >= 3.24, Ninja, MSVC 2022 / GCC 13+ / Clang 16+, and
 ```bash
 cmake --preset windows-release      # or linux-release
 cmake --build --preset windows-release
-ctest  --preset windows-release
+ctest  --preset windows-release-par -L fast   # daily: the cheap tier, parallel
 ```
 
-Presets: `linux-debug/release`, `windows-debug/release`, `linux-sanitizer` (ASan+UBSan).
+Presets: `linux-debug/release`, `windows-debug/release`, `linux-sanitizer` (ASan+UBSan),
+plus parallel test presets `windows-release-par` / `linux-release-par`.
+
+### Running the tests
+
+Tests carry one tier label: `fast` (cheap portable units, the default),
+`e2e` (drives the real capture / loader route or repeatedly execs the CLI),
+`gate` (source scanners). Use the tiers instead of running the whole suite after
+every edit:
+
+```bash
+ctest --preset windows-release-par -L fast    # daily loop: ~4 s
+ctest --preset windows-release-par            # before a push/PR: full, parallel
+```
+
+The `-par` presets run 8 jobs. The plain `windows-release` / `linux-release`
+presets (what CI invokes) stay serial and deterministic — do not edit them for
+local speed. **Do not run the full suite in Debug**: it is roughly an order of
+magnitude slower (a 2.8 s Release case costs ~43 s in Debug); use Debug only for
+the one target you are chasing, e.g. `ctest --preset windows-debug -R <one>`.
 
 ## Repository layout
 
@@ -83,14 +102,14 @@ docs/              cli.md (the command line) and embedding.md (linking the libra
   only allowed in `runtime/capture/` and `cli/`
 - identifiers, comments, report fields, and commits are in English; comments explain
   constraints and reasons, not what the code does
-- **clang-format is version-locked to 18.1.8**: CI runs `clang-format --dry-run
+- **clang-format is version-locked to 23.1.5**: CI runs `clang-format --dry-run
   -Werror` over every tracked `*.h`/`*.cpp`, and formatting decisions (notably
-  braced-init bin-packing) differ between major versions - a newer formatter
-  reports a file clean that 18.1.8 rejects, or vice versa. Install the exact
-  version locally (`pip install clang-format==18.1.8`) and make sure that binary
-  wins on PATH, then run the same command before pushing:
+  braced-init bin-packing) differ between major versions - a different major
+  version may report a file clean that 23.1.5 rejects, or vice versa. Install
+  the exact version locally (`pip install clang-format==23.1.5`) and make sure
+  that binary wins on PATH, then run the same command before pushing:
   `clang-format --dry-run -Werror $(git ls-files '*.h' '*.cpp')`
-  (`clang-format --version` must print `18.1.8`).
+  (`clang-format --version` must print `23.1.5`).
 
 ## Commits and pull requests
 

@@ -67,6 +67,12 @@
       "output": { "outputOnFailure": true }
     },
     {
+      "name": "linux-release-par",
+      "configurePreset": "linux-release",
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": 8, "noTestsAction": "error" }
+    },
+    {
       "name": "linux-sanitizer",
       "configurePreset": "linux-sanitizer",
       "output": { "outputOnFailure": true }
@@ -87,6 +93,13 @@
       "configurePreset": "windows-release",
       "configuration": "Release",
       "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "windows-release-par",
+      "configurePreset": "windows-release",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true },
+      "execution": { "jobs": 8, "noTestsAction": "error" }
     }
   ]
 }

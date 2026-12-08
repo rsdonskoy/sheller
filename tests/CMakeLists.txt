@@ -895,7 +895,18 @@ endif()
     PRIVATE GTest::gtest_main sheller_engine sheller_capture)
   sheller_apply_common(admission_diff_test)
   add_dependencies(admission_diff_test synth_modules)
-  add_test(NAME admission_diff COMMAND admission_diff_test)
+  # Split by measured weight. On Windows the golden case (PlanTextMatchesGolden)
+  # and the two-route cases both drive the real capture once per corpus sample -
+  # ~94s and ~102s in Debug - so they belong to the e2e tier. The only genuinely
+  # cheap cases are the name-fold units and the synthetic-route rejection, which
+  # never touch the capture route; those make a sub-second `fast` entry. On Linux
+  # the golden case is synthetic-only (the capture half is #if _WIN32), so the e2e
+  # entry is cheap there too - fine, `fast` is a subset, full still covers it.
+  # `admission_diff` stays the e2e name so CI's -R admission_diff is unchanged.
+  add_test(NAME admission_diff_fold COMMAND admission_diff_test
+    --gtest_filter=AdmissionFold.*:AdmissionDiff.SynthRouteRejectsTheSameCorpus)
+  add_test(NAME admission_diff COMMAND admission_diff_test
+    --gtest_filter=-AdmissionFold.*:AdmissionDiff.SynthRouteRejectsTheSameCorpus)
 
   # Boundary description seed: the codegen over
   # tools/boundary_manifest/*.json is deterministic, the committed
@@ -1789,4 +1800,77 @@ sheller_apply_common(concurrency_test)
 add_dependencies(concurrency_test synth_modules)
 
 add_test(NAME concurrency COMMAND concurrency_test)
+
+# ------------------------------------------------------------------- test tiers
+# Every test is tagged with exactly one tier so a daily run is a fast filter and a
+# full run is still one command. This block runs last, after every add_test, and
+# labels the tests this directory registered by asking the directory for them -
+# so a name listed here that the platform did not register (a Windows-only e2e on
+# Linux) is simply absent from the loop edge and set_tests_properties never sees
+# it. A test absent from both lists is `fast` by default: the cheap portable units
+# are the majority, and a new heavy test is one line in _shelter_e2e.
+#
+#   fast - sub-second to a few seconds, no live capture: the daily loop
+#   e2e  - drives the real capture / loader route or repeatedly execs the CLI
+#   gate - source scanners (engine discipline, export face, version)
+#
+#   ctest --preset windows-release-par -L fast      # daily
+#   ctest --preset windows-release-par              # before a push/PR (full)
+set(_shelter_e2e
+  analysis_facade
+  iat_repair
+  unpack_cli
+  shared_api
+  dll_admission
+  dll_e2e
+  dll_capture_e2e
+  admission_diff
+  apiset_evidence
+  loader_directory
+  loader_directory_x86_corpus
+  snapshot_craft
+  dll_fixture_semantics
+  world_diff
+  exception_e2e
+  loader_pe_e2e
+  loader_imports
+  loader_imports_e2e
+  loader_imports_x86_e2e
+  thread_e2e
+  concurrency
+  event_baseline
+  cli_run
+  capture_x86_e2e
+  capture_manifest_e2e
+  registry_intercept_e2e)
+set(_shelter_gate
+  engine_nothrow
+  engine_stdapi
+  engine_at_sites
+  engine_stdstream
+  version_consistency
+  export_surface)
+
+get_property(_shelter_tests DIRECTORY PROPERTY TESTS)
+foreach(_shelter_t IN LISTS _shelter_tests)
+  if(_shelter_t IN_LIST _shelter_gate)
+    set(_shelter_tier gate)
+  elseif(_shelter_t IN_LIST _shelter_e2e)
+    set(_shelter_tier e2e)
+  else()
+    set(_shelter_tier fast)
+  endif()
+  set_tests_properties(${_shelter_t} PROPERTIES
+    LABELS ${_shelter_tier}
+    TIMEOUT 600)
+endforeach()
+# The few known-long ones get more headroom than the default so a slow-but-live
+# case does not read as a hang; a real hang still fails here rather than sticking.
+# Guarded against the registered set: a platform that did not register one of
+# these names must not see set_tests_properties fail on a missing test.
+foreach(_shelter_t IN LISTS _shelter_tests)
+  if(_shelter_t IN_LIST "analysis_facade;admission_diff;dll_capture_e2e")
+    set_tests_properties(${_shelter_t} PROPERTIES TIMEOUT 1800)
+  endif()
+endforeach()
 
