@@ -13,6 +13,13 @@ Testing/
 *.snap
 !tests/goldens/*.snap
 
+# Real Windows DLL corpus for directory-mode tests: supplied locally under
+# tests/corpus/real_dll/{x86,x64}/, verified against tools/corpus/
+# real_dll_corpus.json by tools/corpus/check_corpus.py, and NEVER committed
+# (Microsoft binaries; see tools/corpus/README.md). Ignored here so a local
+# copy cannot be pushed by accident; the digest manifest is the tracked part.
+tests/corpus/real_dll/
+
 # OS junk
 Thumbs.db
 Desktop.ini

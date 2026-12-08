@@ -722,9 +722,14 @@ the repository.
 Both corpora are **supplied locally, never committed** (Microsoft binaries;
 redistribution is a licensing matter). `tools/corpus/real_dll_corpus.json`
 pins the exact reviewed size + sha256 + xxhash64 of every file, and
-`tools/corpus/check_corpus.py <x86|x64> <dir>` verifies a directory against it
-(named per-file mismatch, exit 1 on any drift) before a run. The x64 corpus is
-the System32 (PE32+) trio, the x86 corpus the SysWOW64 (PE32) trio. See
+`tools/corpus/check_corpus.py <x86|x64> [<dir>]` verifies a directory against
+it (named per-file mismatch, exit 1 on any drift) before a run. The durable
+local home is `tests/corpus/real_dll/{x86,x64}/` - inside the tree, git-ignored
+(`.gitignore`: `tests/corpus/real_dll/`), so it survives reboots unlike a temp
+directory. When `SHELLER_X86_CORPUS_DIR` is unset and that default x86 directory
+holds an `ntdll.dll`, CMake uses it automatically, so a local run needs no `-D`;
+a fresh clone (no corpus) stays skip-pure. The x64 corpus is the System32
+(PE32+) trio, the x86 corpus the SysWOW64 (PE32) trio. See
 `tools/corpus/README.md` for where to take the files (WinSxS components of the
 same build as the anchored ntdll) and why the manifest is committed instead of
 the DLLs.

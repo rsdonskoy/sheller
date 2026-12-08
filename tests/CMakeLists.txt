@@ -984,6 +984,33 @@ endif()
   sheller_apply_common(loader_directory_test)
   add_test(NAME loader_directory COMMAND loader_directory_test)
 
+  # The x86 (wow64) real-corpus tests: a separate target so a green suite can
+  # be told apart from a skipped corpus. Point SHELLER_X86_CORPUS_DIR at a
+  # directory holding the reviewed wow64 ntdll.dll + kernel32.dll +
+  # kernelbase.dll + apiset-map.bin (arch byte 2); unset leaves it
+  # unregistered. When set, every case MUST run - a GTEST_SKIP (unregistered
+  # anchor, missing file) is a failure here, so the target cannot pass by
+  # skipping.
+  set(SHELLER_X86_CORPUS_DIR "" CACHE PATH
+    "Directory with the reviewed wow64 ntdll/kernel32/kernelbase + apiset-map.bin")
+  # Durable local default: tests/corpus/real_dll/x86 (git-ignored, verified by
+  # tools/corpus/check_corpus.py). Auto-use it when present so a local run needs
+  # no -D, but never when the directory is absent (a fresh clone stays skip-pure).
+  if(NOT SHELLER_X86_CORPUS_DIR)
+    set(_x86_default "${CMAKE_CURRENT_SOURCE_DIR}/corpus/real_dll/x86")
+    if(EXISTS "${_x86_default}/ntdll.dll")
+      set(SHELLER_X86_CORPUS_DIR "${_x86_default}")
+    endif()
+  endif()
+  if(SHELLER_X86_CORPUS_DIR)
+    add_test(NAME loader_directory_x86_corpus
+      COMMAND loader_directory_test
+              --gtest_filter=LoaderDirectory.RealDllCorpusX86*)
+    set_tests_properties(loader_directory_x86_corpus PROPERTIES
+      ENVIRONMENT "SHELLER_REALDLL_DIR_X86=${SHELLER_X86_CORPUS_DIR}"
+      FAIL_REGULAR_EXPRESSION "SKIPPED|\\[  SKIPPED \\]")
+  endif()
+
   # Crafted containers: construction from a prepared guest, record fidelity,
   # attribution, determinism, synthetic-world reattach and its exact-base
   # predicate, LdrLoadDll handles, and the machine-derived size bound.
@@ -1367,6 +1394,18 @@ target_link_libraries(boundary_derive_test PRIVATE GTest::gtest_main sheller_eng
 sheller_apply_common(boundary_derive_test)
 
 add_test(NAME boundary_derive COMMAND boundary_derive_test)
+
+# x86 boundary derivation: the PE32 branch - two wow64 stub shapes extracted
+# by architecture, per-shape byte floors, deterministic output, x86 compat /
+# intercept bodies with stdcall cleanup, the >32-bit compat rejection, and the
+# moved-base relocation rejection. Portable by design.
+add_executable(x86_boundary_derive_test x86_boundary_derive_test.cpp)
+target_include_directories(x86_boundary_derive_test PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/loader")
+target_link_libraries(x86_boundary_derive_test PRIVATE GTest::gtest_main sheller_engine)
+sheller_apply_common(x86_boundary_derive_test)
+
+add_test(NAME x86_boundary_derive COMMAND x86_boundary_derive_test)
 
 # Eager delayed-import binding: the construction-time policy over
 # DataDirectory[13] - RVA-form descriptors bind their IAT slots to the

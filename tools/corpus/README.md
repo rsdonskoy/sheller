@@ -57,12 +57,28 @@ ntdll if you do not already have a matching `apiset-map.bin`
 `tools/apisetmap/README.md`), then verify:
 
 ```bash
-python tools/corpus/check_corpus.py x86 <dir>
-python tools/corpus/check_corpus.py x64 <dir>
+python tools/corpus/check_corpus.py x86            # tests/corpus/real_dll/x86
+python tools/corpus/check_corpus.py x64            # tests/corpus/real_dll/x64
+python tools/corpus/check_corpus.py x86 <other-dir>   # an explicit directory
 ```
 
 Exit 0 means every pinned file is present with the reviewed size + sha256 +
 xxhash64. Exit 1 names what is missing or drifted.
+
+### Default local location: `tests/corpus/real_dll/`
+
+Put the verified files here and the checker and the tests find them with no
+argument:
+
+```
+tests/corpus/real_dll/x86/{ntdll,kernel32,kernelbase,ucrtbase}.dll + apiset-map.bin
+tests/corpus/real_dll/x64/{ntdll,kernel32,kernelbase,ucrtbase,...}.dll + apiset-map.bin
+```
+
+This path is **git-ignored** (`.gitignore`: `tests/corpus/real_dll/`) and sits
+inside the repository tree, so it is stable across reboots and cleanups rather
+than a temp directory that can vanish under you - the same durable-but-uncommitted
+role `tests/packed_lin.snap` plays.
 
 ## Using a verified directory
 

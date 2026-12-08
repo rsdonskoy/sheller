@@ -9,9 +9,10 @@ against it is trustworthy and a "wrong patch level" mistake is named before the
 engine reports it as a confusing manifest rejection.
 
 Usage:
-    python tools/corpus/check_corpus.py x86 <dir>      # syswow64 trio + arch-2 map
-    python tools/corpus/check_corpus.py x64 <dir>      # system32 trio + optional CRT + arch-1 map
-    python tools/corpus/check_corpus.py x86 <dir> --quiet   # exit code only
+    python tools/corpus/check_corpus.py x86            # default: tests/corpus/real_dll/x86
+    python tools/corpus/check_corpus.py x64            # default: tests/corpus/real_dll/x64
+    python tools/corpus/check_corpus.py x86 <dir>      # an explicit directory
+    python tools/corpus/check_corpus.py x86 [<dir>] --quiet   # exit code only
 
 Exit 0: every pinned file present with matching size + sha256 (+ xxhash64).
 Exit 1: a mismatch, a missing required file, or an unknown corpus name.
@@ -107,15 +108,21 @@ REQUIRED = {
 def main(argv: list[str]) -> int:
     quiet = "--quiet" in argv
     args = [a for a in argv if a != "--quiet"]
-    if len(args) != 3:
+    if len(args) < 2 or len(args) > 3:
         print(__doc__.split("\n\n")[2], file=sys.stderr)
         return 1
-    corpus, directory = args[1], Path(args[2])
+    corpus = args[1]
     manifest_path = Path(__file__).with_name("real_dll_corpus.json")
     doc = json.loads(manifest_path.read_text())
     if corpus not in doc["corpora"]:
         print(f"unknown corpus '{corpus}' (have: {', '.join(doc['corpora'])})", file=sys.stderr)
         return 1
+    if len(args) == 3:
+        directory = Path(args[2])
+    else:
+        # repo-root-relative default: <repo>/tests/corpus/real_dll/<corpus>/
+        repo_root = Path(__file__).resolve().parents[2]
+        directory = repo_root / "tests" / "corpus" / "real_dll" / corpus
     pinned = doc["corpora"][corpus]["files"]
     required = REQUIRED[corpus]
 
