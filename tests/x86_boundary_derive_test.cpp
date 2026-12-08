@@ -42,7 +42,10 @@ std::vector<BoundaryExport> x86_exports()
 {
     return {
         {"NtGate", nullptr, kBoundaryTextRva, boundary_x86_gate_stub(0x2A, 0x08), {}},
-        {"NtBaseCheck", nullptr, kBoundaryTextRva + 0x40, boundary_x86_base_check_stub(0x19, 0x14),
+        {"NtBaseCheck",
+         nullptr,
+         kBoundaryTextRva + 0x40,
+         boundary_x86_base_check_stub(0x19, 0x14),
          {}},
     };
 }
@@ -104,10 +107,10 @@ TEST(X86BoundaryDerive, Deterministic)
 TEST(X86BoundaryDerive, CompatAndInterceptCarryStdcallCleanup)
 {
     auto exports = x86_exports();
-    exports.push_back({"CompatFn", nullptr, kBoundaryTextRva + 0x80,
-                       std::vector<std::uint8_t>(8, 0x90), {}});
-    exports.push_back({"InterceptFn", nullptr, kBoundaryTextRva + 0xA0,
-                       std::vector<std::uint8_t>(8, 0x90), {}});
+    exports.push_back(
+        {"CompatFn", nullptr, kBoundaryTextRva + 0x80, std::vector<std::uint8_t>(8, 0x90), {}});
+    exports.push_back(
+        {"InterceptFn", nullptr, kBoundaryTextRva + 0xA0, std::vector<std::uint8_t>(8, 0x90), {}});
     auto rules = x86_rules();
     BoundaryRule compat;
     compat.name = "CompatFn";
@@ -133,8 +136,7 @@ TEST(X86BoundaryDerive, CompatAndInterceptCarryStdcallCleanup)
     ASSERT_TRUE(derived.has_value()) << derived.error().detail;
 
     // compat: B8 01 00 00 C0 C2 0C 00  (mov eax, 0xC0000001; ret 0x0C)
-    const std::vector<std::uint8_t> expect_compat{0xB8, 0x01, 0x00, 0x00, 0xC0,
-                                                  0xC2, 0x0C, 0x00};
+    const std::vector<std::uint8_t> expect_compat{0xB8, 0x01, 0x00, 0x00, 0xC0, 0xC2, 0x0C, 0x00};
     const auto compat_at = static_cast<std::size_t>(kBoundaryTextRva + 0x80);
     EXPECT_TRUE(std::equal(expect_compat.begin(), expect_compat.end(),
                            derived->image.begin() + static_cast<std::ptrdiff_t>(compat_at)));
@@ -148,8 +150,8 @@ TEST(X86BoundaryDerive, CompatAndInterceptCarryStdcallCleanup)
 TEST(X86BoundaryDerive, X86CompatOver32BitsIsNamedRejection)
 {
     auto exports = x86_exports();
-    exports.push_back({"CompatFn", nullptr, kBoundaryTextRva + 0x80,
-                       std::vector<std::uint8_t>(8, 0x90), {}});
+    exports.push_back(
+        {"CompatFn", nullptr, kBoundaryTextRva + 0x80, std::vector<std::uint8_t>(8, 0x90), {}});
     auto rules = x86_rules();
     BoundaryRule compat;
     compat.name = "CompatFn";
@@ -168,8 +170,8 @@ TEST(X86BoundaryDerive, X86CompatOver32BitsIsNamedRejection)
 TEST(X86BoundaryDerive, X86CleanupOnTrapOrDataIsNamedRejection)
 {
     auto exports = x86_exports();
-    exports.push_back({"TrapFn", nullptr, kBoundaryTextRva + 0xC0,
-                       std::vector<std::uint8_t>(8, 0x90), {}});
+    exports.push_back(
+        {"TrapFn", nullptr, kBoundaryTextRva + 0xC0, std::vector<std::uint8_t>(8, 0x90), {}});
     auto rules = x86_rules();
     BoundaryRule trap;
     trap.name = "TrapFn";
@@ -189,8 +191,8 @@ TEST(X86BoundaryDerive, OrdinalOnlyTrapExportCarriesItsOrdinal)
     // it (no name), and the derived export keeps the empty name plus the true
     // ordinal - the recovery key the metadata restore uses for it (2.10/D15).
     auto exports = x86_exports();
-    exports.push_back({nullptr, nullptr, kBoundaryTextRva + 0xE0,
-                       std::vector<std::uint8_t>(8, 0x90), {}});
+    exports.push_back(
+        {nullptr, nullptr, kBoundaryTextRva + 0xE0, std::vector<std::uint8_t>(8, 0x90), {}});
     auto rules = x86_rules();
     BoundaryRule trap;
     trap.name = ""; // ordinal-keyed rule
