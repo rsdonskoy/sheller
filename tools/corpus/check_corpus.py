@@ -102,6 +102,10 @@ def xxhash64(data: bytes, seed: int = 0) -> int:
 REQUIRED = {
     "x86": {"ntdll.dll", "kernel32.dll", "kernelbase.dll", "ucrtbase.dll", "apiset-map.bin"},
     "x64": {"ntdll.dll", "kernel32.dll", "kernelbase.dll", "ucrtbase.dll", "apiset-map.bin"},
+    # the runtime corpus layers on top of the x86 corpus: the anchored ntdll
+    # and the generated full map are the two files the world cannot start
+    # without; every runtime DLL is pinned so an era mismatch is named
+    "x86-runtime": {"ntdll.dll", "apiset-map.bin"},
 }
 
 
