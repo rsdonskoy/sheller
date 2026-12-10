@@ -1,8 +1,10 @@
 // NtCreateEvent / NtDuplicateObject loader builtins: the policy-layer event
 // handle write-back, the engine-side pseudo-handle duplication validated on
 // the write ledger, the deferred name-parsed registration, and the
-// completed-call event each invocation emits. Portable: uc works on every
-// platform; nothing here touches a host sample.
+// completed-call event each invocation emits; plus the NtCreateThreadEx
+// dual-ABI parse (synthetic contract vs. real-number stack arguments,
+// issue 17). Portable: uc works on every platform; nothing here touches a
+// host sample.
 
 #include "exception_pipeline.h"
 #include "run.h"
@@ -409,6 +411,87 @@ TEST_F(LoaderBuiltinsTest, DuplicateRefusesInvalidOutSpan)
     expect_av(kReadOnlyPage + 0x40, 8);
     expect_av(kGuardPage + 0x40, 8);
     expect_av(kWritePage + 0x1000 - 4, 4);
+}
+
+// ---- NtCreateThreadEx (issue 17: real-ABI argument parsing) ----------------
+
+// The same builtin serves two ABIs selected by the delivering number: the
+// synthetic contract (kNumberCreateThreadEx: rdx = StartRoutine, r8 =
+// Argument) and the real NtCreateThreadEx number (StartRoutine/Argument in
+// stack slots 0/1; rdx = DesiredAccess). Issue 17: kernel32!CreateThread
+// lands on the real number with DesiredAccess = THREAD_ALL_ACCESS (0x1fffff),
+// which the register-only parse mistook for the thread entry.
+TEST_F(LoaderBuiltinsTest, CreateThreadExSyntheticNumberKeepsRegisterContract)
+{
+    open_engine(UC_MODE_64);
+    auto frame =
+        frame_for(syscalls::kNumberCreateThreadEx, syscalls::BuiltinHandler::kCreateThreadEx);
+    frame.rcx = kWritePage + 0x100;
+    frame.rdx = 0x140000000ULL; // StartRoutine in the synthetic contract
+    frame.r8 = 0x5ECB0001ULL;   // Argument
+
+    const auto outcome = syscalls::dispatch_syscall(state_.policy, uc_, frame, {});
+    EXPECT_EQ(outcome.status, syscalls::kStatusSuccess);
+    EXPECT_TRUE(outcome.thread_create);
+    EXPECT_EQ(outcome.thread_start, 0x140000000ULL);
+    EXPECT_EQ(outcome.thread_argument, 0x5ECB0001ULL);
+    EXPECT_EQ(outcome.thread_handle_ptr, kWritePage + 0x100);
+}
+
+TEST_F(LoaderBuiltinsTest, CreateThreadExRealNumberReadsStartRoutineFromTheStack)
+{
+    open_engine(UC_MODE_64);
+    // The issue-17 register layout: DesiredAccess in rdx (never the start
+    // address), StartRoutine at [rsp+0x28], Argument at [rsp+0x30].
+    auto frame = frame_for(0xC9, syscalls::BuiltinHandler::kCreateThreadEx);
+    frame.rcx = kWritePage + 0x100; // ThreadHandle* out
+    frame.rdx = 0x1FFFFF;           // DesiredAccess = THREAD_ALL_ACCESS
+    frame.r8 = 0;                   // ObjectAttributes
+    frame.r9 = ~std::uint64_t{0};   // ProcessHandle = -1
+    frame.rsp = kWritePage + 0x800;
+    const std::array<std::uint64_t, 5> stack{0x140000000ULL, 0x5ECB0001ULL, 0, 0, 0};
+    ASSERT_EQ(uc_mem_write(uc_, frame.rsp + 0x28, stack.data(), sizeof stack), UC_ERR_OK);
+
+    const auto outcome = syscalls::dispatch_syscall(state_.policy, uc_, frame, {});
+    EXPECT_EQ(outcome.status, syscalls::kStatusSuccess);
+    EXPECT_TRUE(outcome.thread_create);
+    EXPECT_EQ(outcome.thread_start, 0x140000000ULL);
+    EXPECT_EQ(outcome.thread_argument, 0x5ECB0001ULL);
+    EXPECT_EQ(outcome.thread_handle_ptr, kWritePage + 0x100);
+}
+
+TEST_F(LoaderBuiltinsTest, CreateThreadExRealNumberFailsClosedWhenStackArgsUnreadable)
+{
+    open_engine(UC_MODE_64);
+    auto frame = frame_for(0xC9, syscalls::BuiltinHandler::kCreateThreadEx);
+    frame.rcx = kWritePage + 0x100;
+    frame.rdx = 0x1FFFFF;
+    frame.rsp = 0x5FF900000000; // unmapped: no stack-argument span, no thread
+    const auto outcome = syscalls::dispatch_syscall(state_.policy, uc_, frame, {});
+    EXPECT_EQ(outcome.status, syscalls::kStatusAccessViolation);
+    EXPECT_FALSE(outcome.thread_create);
+    EXPECT_EQ(outcome.thread_start, 0U);
+    EXPECT_EQ(outcome.thread_argument, 0U);
+}
+
+// The x86 int-2E marshalling supplies the arguments out of band; the real-ABI
+// branch must take them from the window, not from the (4-byte) guest stack.
+TEST_F(LoaderBuiltinsTest, CreateThreadExRealNumberUsesTheMarshalledX86Window)
+{
+    open_engine(UC_MODE_32);
+    std::array<std::uint64_t, syscalls::kFrameStackArgCount> marshalled{0x401000ULL, 0x5ECB0001ULL,
+                                                                        0, 0, 0};
+    auto frame = frame_for(0xC9, syscalls::BuiltinHandler::kCreateThreadEx);
+    frame.rcx = kWritePage + 0x100;
+    frame.rdx = 0x1FFFFF;
+    frame.stack_args = &marshalled;
+
+    const auto outcome = syscalls::dispatch_syscall(state_.policy, uc_, frame, {});
+    EXPECT_EQ(outcome.status, syscalls::kStatusSuccess);
+    EXPECT_TRUE(outcome.thread_create);
+    EXPECT_EQ(outcome.thread_start, 0x401000ULL);
+    EXPECT_EQ(outcome.thread_argument, 0x5ECB0001ULL);
+    EXPECT_EQ(outcome.thread_handle_ptr, kWritePage + 0x100);
 }
 
 // ---- unregistered control -------------------------------------------------
