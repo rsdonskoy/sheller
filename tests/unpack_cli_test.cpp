@@ -358,6 +358,15 @@ TEST(UnpackCli, RunSampleSavesTheContainerAndReplaysIt)
     const auto snap = dir / "run.snap";
     const auto first = dir / "first.report.json";
     const auto second = dir / "second.report.json";
+    // The instruction budget is this case's deterministic end (packed.exe
+    // stops at 2,625,321 blocks); the wall clock is arbitrated at leg
+    // boundaries and recomputed at close-out, so on a slow build (sanitizer,
+    // debug) or under concurrent load the default 10 s arrives first and the
+    // run reports a timeout instead of the budget stop this case pins - the
+    // same block count, a different verdict. Every call below therefore
+    // passes --timeout-ms 0: the budget is the only bound, and the assertions
+    // here (container saved, replayed report equal, no intermediate
+    // snapshot) are all wall-clock-neutral.
     const auto run = [&](const std::string& args) {
         const auto cap = dir / "cli.out";
         const std::string cmd =
@@ -368,14 +377,15 @@ TEST(UnpackCli, RunSampleSavesTheContainerAndReplaysIt)
 
     const auto [save_rc, save_out] =
         run("run \"" + sample.string() + "\" --save-snapshot \"" + snap.string() +
-            "\" --report \"" + first.string() + "\" -b 1M");
+            "\" --report \"" + first.string() + "\" -b 1M --timeout-ms 0");
     EXPECT_EQ(save_rc, 0) << save_out;
     ASSERT_TRUE(fs::exists(snap)) << save_out;
     // The saved bytes are the executed container and obey the derived bound.
     EXPECT_LE(fs::file_size(snap), sheller::test::kContainerSizeBound);
 
-    const auto [replay_rc, replay_out] = run(
-        "run \"" + snap.string() + "\" --from-snapshot --report \"" + second.string() + "\" -b 1M");
+    const auto [replay_rc, replay_out] =
+        run("run \"" + snap.string() + "\" --from-snapshot --report \"" + second.string() +
+            "\" -b 1M --timeout-ms 0");
     EXPECT_EQ(replay_rc, 0) << replay_out;
     ASSERT_TRUE(fs::exists(second)) << replay_out;
     // The replayed container produces the same report as the construction
@@ -387,7 +397,7 @@ TEST(UnpackCli, RunSampleSavesTheContainerAndReplaysIt)
     const auto plain = dir / "plain";
     fs::create_directories(plain);
     const auto [plain_rc, plain_out] = run("run \"" + sample.string() + "\" --report \"" +
-                                           (plain / "r.json").string() + "\" -b 1M");
+                                           (plain / "r.json").string() + "\" -b 1M --timeout-ms 0");
     EXPECT_EQ(plain_rc, 0) << plain_out;
     for (const auto& entry : fs::directory_iterator(plain)) {
         EXPECT_FALSE(entry.path().filename().string().ends_with(".snap")) << entry.path();
