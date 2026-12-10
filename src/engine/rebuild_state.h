@@ -756,6 +756,17 @@ struct SyscallRunState {
     std::uint32_t esp_slot_width{};
     uc_hook esp_read_hook{0}; // the range-scoped window hook's handle
     bool esp_monitor_armed{};
+    // 32-bit batch restore (POPAD/POPFD) tracking: the restoring instruction's
+    // rip, the most recent reported slot address and a callback budget still
+    // expected. POPAD's discarded ESP slot may or may not report (the dead
+    // load is translator-eliminated on some unicorn builds), so the budget is
+    // the architectural slot count and the completion is the address face -
+    // the read that puts the interval end at the entry face. Zero budget left
+    // = no batch in progress; POPFD confirms on its first (only) read and
+    // never stores a batch.
+    std::uint64_t esp_batch_rip{};
+    std::uint64_t esp_batch_last_address{};
+    std::uint32_t esp_batch_reads_left{};
     bool esp_armed_next_xfer{}; // esp+xfer: restore confirmed, stop armed
     bool esp_stop_reached{};
     std::uint64_t esp_stop_rip{}; // the confirmed read's rip (stop-face evidence)

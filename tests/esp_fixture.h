@@ -250,4 +250,261 @@ inline std::vector<std::uint8_t> craft_esp_page_end_restore_snapshot()
     return craft_snapshot(page);
 }
 
+// ---- 32-bit batch fixtures (PUSHAD / PUSHFD, POPAD / POPFD) ----
+//
+// The x86 terminate tail, synthetic int-2e convention: edx points at an
+// argument block (handle, exit code), eax carries the synthetic
+// NtTerminateProcess number, int 2e. The argument block rides the image
+// page at kX86ArgBlockVa (the serializer plants it).
+constexpr std::uint32_t kX86ArgBlockVa = kImageBase + 0x800;
+constexpr std::array<std::uint8_t, 12> kX86TerminateTail{
+    0xBA, 0x00, 0x08, 0x40, 0x00, // mov edx, kX86ArgBlockVa
+    0xB8, 0x02, 0x10, 0x00, 0x00, // mov eax, 0x1002
+    0xCD, 0x2E};                  // int 2e
+
+inline std::vector<std::uint8_t> esp_x86_tail_bytes()
+{
+    return {kX86TerminateTail.begin(), kX86TerminateTail.end()};
+}
+
+// pushad / work / popad / terminate: the batch restore's exact face. The
+// window is [S-0x20, S); unicorn reports the popad's 7 slot reads (the
+// discarded ESP slot's dead load is translator-eliminated), the last at
+// S-4 completing the restore - the esp form stops inside that read.
+inline std::vector<std::uint8_t> esp_x86_pushad_code()
+{
+    constexpr std::array<std::uint8_t, 7> kHead{0x60,                         // pushad
+                                                0xBB, 0x34, 0x12, 0x00, 0x00, // mov ebx, 0x1234
+                                                0x61}; // popad (batch restore)
+    auto code = std::vector<std::uint8_t>{kHead.begin(), kHead.end()};
+    const auto tail = esp_x86_tail_bytes();
+    code.insert(code.end(), tail.begin(), tail.end());
+    return code;
+}
+
+// pushfd / popfd / terminate: the single-slot batch form. The window is
+// [S-4, S); the popfd's only read is its completion (its address is the
+// window top minus one slot by the first-slot check).
+inline std::vector<std::uint8_t> esp_x86_pushfd_code()
+{
+    constexpr std::array<std::uint8_t, 2> kHead{0x9C, 0x9D}; // pushfd; popfd
+    auto code = std::vector<std::uint8_t>{kHead.begin(), kHead.end()};
+    const auto tail = esp_x86_tail_bytes();
+    code.insert(code.end(), tail.begin(), tail.end());
+    return code;
+}
+
+// pushad / push ebx / work / pop ebx / popad / terminate: the mixed prefix -
+// the window covers the batch's 8 slots plus the single push, and the
+// restore rides both confirmation paths (the intermediate pop ebx, then the
+// popad batch).
+inline std::vector<std::uint8_t> esp_x86_mixed_prefix_code()
+{
+    constexpr std::array<std::uint8_t, 9> kHead{0x60, // pushad            -> S-0x20
+                                                0x53, // push ebx          -> S-0x24
+                                                0xBB, 0x78, 0x56, 0x00, 0x00, // mov ebx, 0x5678
+                                                0x5B,  // pop ebx  (intermediate: rsp+4 != S)
+                                                0x61}; // popad    (batch: completes at S-4)
+    auto code = std::vector<std::uint8_t>{kHead.begin(), kHead.end()};
+    const auto tail = esp_x86_tail_bytes();
+    code.insert(code.end(), tail.begin(), tail.end());
+    return code;
+}
+
+// The relocated-batch shape: the entry saves with pushad (the window arms)
+// then moves esp, so the popad's read interval starts at the wrong first
+// slot - every callback is turned away by the first-slot check and the run
+// closes on its own terminate, never a confirmation.
+inline std::vector<std::uint8_t> esp_x86_relocated_batch_code()
+{
+    constexpr std::array<std::uint8_t, 5> kHead{
+        0x60,             // pushad          (window [S-0x20, S))
+        0x83, 0xC4, 0x08, // add esp, 8
+        0x61};            // popad           (reads [S-0x18, S-8): first slot != S-0x20)
+    auto code = std::vector<std::uint8_t>{kHead.begin(), kHead.end()};
+    const auto tail = esp_x86_tail_bytes();
+    code.insert(code.end(), tail.begin(), tail.end());
+    return code;
+}
+
+// The popfd mismatch shape: two pushfds arm an 8-byte window, but the
+// restoring popfd reads with esp still two slots down - its only read is
+// not the window top's slot and the batch never starts.
+inline std::vector<std::uint8_t> esp_x86_popfd_mismatch_code()
+{
+    constexpr std::array<std::uint8_t, 3> kHead{
+        0x9C,  // pushfd          -> S-4
+        0x9C,  // pushfd          -> S-8 (extent 8)
+        0x9D}; // popfd           (reads S-8, not the expected S-4)
+    auto code = std::vector<std::uint8_t>{kHead.begin(), kHead.end()};
+    const auto tail = esp_x86_tail_bytes();
+    code.insert(code.end(), tail.begin(), tail.end());
+    return code;
+}
+
+// The anti-debug positive control in batch form: a window read at the
+// batch's own first slot whose decode is a mov (rejected), then the real
+// popad restore - the rejected read must not poison the batch state.
+inline std::vector<std::uint8_t> esp_x86_window_probe_code()
+{
+    constexpr std::array<std::uint8_t, 5> kHead{
+        0x60,             // pushad        (window [S-0x20, S))
+        0x8B, 0x04, 0x24, // mov eax, [esp] (reads S-0x20, rsp == S-0x20, not a restore)
+        0x61};            // popad         (batch restore)
+    auto code = std::vector<std::uint8_t>{kHead.begin(), kHead.end()};
+    const auto tail = esp_x86_tail_bytes();
+    code.insert(code.end(), tail.begin(), tail.end());
+    return code;
+}
+
+// The probe-guard corpus in batch form: a burn loop whose body reads the
+// window (esp parked at the batch's first slot), then the popad restore.
+// The probe's speculation must keep the window silent and still
+// fast-forward; the stop lands on the post-loop popad.
+inline std::vector<std::uint8_t> esp_x86_probe_guard_code()
+{
+    constexpr std::array<std::uint8_t, 13> kHead{
+        0x60,                         // pushad
+        0xB9, 0xE0, 0x93, 0x04, 0x00, // mov ecx, 300000
+        0x8B, 0x04, 0x24,             // loop: mov eax, [esp] (window read, rsp == S-0x20)
+        0xFF, 0xC9,                   // dec ecx
+        0x75, 0xF9};                  // jnz loop
+    constexpr std::array<std::uint8_t, 1> kRestore{0x61}; // popad (batch completion)
+    auto code = std::vector<std::uint8_t>{kHead.begin(), kHead.end()};
+    code.insert(code.end(), kRestore.begin(), kRestore.end());
+    const auto tail = esp_x86_tail_bytes();
+    code.insert(code.end(), tail.begin(), tail.end());
+    return code;
+}
+
+// The silent cell in batch form: the entry opens with a mov - no save
+// prefix, extent zero, no monitor - and the run terminates on its own.
+inline std::vector<std::uint8_t> esp_x86_no_save_prefix_code()
+{
+    constexpr std::array<std::uint8_t, 5> kHead{0xB8, 0x34, 0x12, 0x00, 0x00}; // mov eax, 0x1234
+    auto code = std::vector<std::uint8_t>{kHead.begin(), kHead.end()};
+    const auto tail = esp_x86_tail_bytes();
+    code.insert(code.end(), tail.begin(), tail.end());
+    return code;
+}
+
+// Shared 32-bit serializer: a bitness=32 snapshot over one image page (the
+// caller's page content), the stack page and the TEB page - the crafted
+// faces of snapshot_fixture with the x86 header and register file.
+inline std::vector<std::uint8_t> craft_x86_page_snapshot(const std::vector<std::uint8_t>& page)
+{
+    std::vector<std::uint8_t> stack(kRegionSize, std::uint8_t{0x5A});
+    std::vector<std::uint8_t> teb(kRegionSize, std::uint8_t{0});
+
+    auto metadata = fixture_metadata(kImageBase);
+    std::copy_n(page.begin(), metadata.original_entry_bytes.size(),
+                metadata.original_entry_bytes.begin());
+
+    std::ostringstream out;
+    snapshot::Writer writer{out};
+    if (!writer.write_header(
+            snapshot::Header{.version = snapshot::kVersion, .bitness = snapshot::kBitness32}) ||
+        !writer.write_registers(fixture_registers(kImageBase)) ||
+        !writer.write_metadata(metadata) ||
+        !writer.write_region(snapshot::RegionHeader{.base_address = kImageBase,
+                                                    .size = kRegionSize,
+                                                    .protection = kPageExecuteReadwrite,
+                                                    .type = kMemImage,
+                                                    .content = snapshot::kContentPresent},
+                             page.data()) ||
+        !writer.write_region(snapshot::RegionHeader{.base_address = kStackRegionBase,
+                                                    .size = kRegionSize,
+                                                    .protection = kPageReadwrite,
+                                                    .type = kMemPrivate,
+                                                    .content = snapshot::kContentPresent},
+                             stack.data()) ||
+        !writer.write_region(snapshot::RegionHeader{.base_address = 0x07F10000,
+                                                    .size = kRegionSize,
+                                                    .protection = kPageReadwrite,
+                                                    .type = kMemPrivate,
+                                                    .content = snapshot::kContentPresent},
+                             teb.data()) ||
+        !writer.finalize_region_count()) {
+        EXPECT_TRUE(false) << "crafted x86 snapshot serialization failed";
+    }
+    const auto str = out.str();
+    return {str.begin(), str.end()};
+}
+
+// Serializes the 32-bit batch fixture: the same crafted face as
+// craft_snapshot (RWX image page at kImageBase carrying the code, a stack
+// page and a TEB page, entry kImageBase, rsp kStackVa) with bitness=32 and
+// the int-2e argument block planted at kX86ArgBlockVa.
+inline std::vector<std::uint8_t> craft_esp_x86_snapshot(const std::vector<std::uint8_t>& code)
+{
+    std::vector<std::uint8_t> page(kRegionSize, std::uint8_t{0});
+    std::copy(code.begin(), code.end(), page.begin());
+    constexpr std::array<std::uint8_t, 8> kArgBlock{0xFF, 0xFF, 0xFF, 0xFF, 0x34, 0x12, 0x00, 0x00};
+    std::copy(kArgBlock.begin(), kArgBlock.end(), page.begin() + (kX86ArgBlockVa - kImageBase));
+    return craft_x86_page_snapshot(page);
+}
+
+// Two-section x86 arm fixture: .text saves and restores through the batch
+// forms, then jumps to text2. The jump is the run's only execution
+// transfer, so esp+xfer arms on the popad completion and the xfer machinery
+// stops before the landing block; the esp form stops inside that read and
+// the jump never runs. The image is PE32 (magic 0x10B): its sections exist
+// for the attribution map only because the map now parses PE32 section
+// tables - before this change a 32-bit image carried no section identity
+// and the transfer was invisible.
+inline std::vector<std::uint8_t> craft_esp_x86_arm_snapshot()
+{
+    constexpr std::array kSections{PeSection{".text", 0x1000}, PeSection{"text2", 0x2000}};
+    auto image = craft_pe_image32(kImageBase, kXferImageSize, 0x1000, kSections);
+
+    constexpr std::array<std::uint8_t, 14> kRestoreAndJump{
+        0x60,                         // pushad
+        0xBB, 0x34, 0x12, 0x00, 0x00, // mov ebx, 0x1234
+        0x61,                         // popad (batch completion)
+        0xB8, 0x00, 0x20, 0x40, 0x00, // mov eax, kImageBase + 0x2000
+        0xFF, 0xE0};                  // jmp eax
+    std::copy(kRestoreAndJump.begin(), kRestoreAndJump.end(),
+              image.begin() + static_cast<std::ptrdiff_t>(0x1000));
+    const auto tail = esp_x86_tail_bytes();
+    std::copy(tail.begin(), tail.end(), image.begin() + static_cast<std::ptrdiff_t>(0x2000));
+    constexpr std::array<std::uint8_t, 8> kArgBlock{0xFF, 0xFF, 0xFF, 0xFF, 0x34, 0x12, 0x00, 0x00};
+    std::copy(kArgBlock.begin(), kArgBlock.end(), image.begin() + (kX86ArgBlockVa - kImageBase));
+
+    auto metadata = fixture_metadata(kImageBase + 0x1000);
+    std::copy_n(image.begin() + 0x1000, metadata.original_entry_bytes.size(),
+                metadata.original_entry_bytes.begin());
+    std::vector<std::uint8_t> stack(kRegionSize, std::uint8_t{0x5A});
+    std::vector<std::uint8_t> teb(kRegionSize, std::uint8_t{0});
+
+    std::ostringstream out;
+    snapshot::Writer writer{out};
+    if (!writer.write_header(
+            snapshot::Header{.version = snapshot::kVersion, .bitness = snapshot::kBitness32}) ||
+        !writer.write_registers(fixture_registers(kImageBase + 0x1000)) ||
+        !writer.write_metadata(metadata) ||
+        !writer.write_region(snapshot::RegionHeader{.base_address = kImageBase,
+                                                    .size = kXferImageSize,
+                                                    .protection = kPageExecuteReadwrite,
+                                                    .type = kMemImage,
+                                                    .content = snapshot::kContentPresent},
+                             image.data()) ||
+        !writer.write_region(snapshot::RegionHeader{.base_address = kStackRegionBase,
+                                                    .size = kRegionSize,
+                                                    .protection = kPageReadwrite,
+                                                    .type = kMemPrivate,
+                                                    .content = snapshot::kContentPresent},
+                             stack.data()) ||
+        !writer.write_region(snapshot::RegionHeader{.base_address = 0x07F10000,
+                                                    .size = kRegionSize,
+                                                    .protection = kPageReadwrite,
+                                                    .type = kMemPrivate,
+                                                    .content = snapshot::kContentPresent},
+                             teb.data()) ||
+        !writer.finalize_region_count()) {
+        EXPECT_TRUE(false) << "esp x86 two-section snapshot serialization failed";
+    }
+    const auto str = out.str();
+    return {str.begin(), str.end()};
+}
+
 } // namespace sheller_test

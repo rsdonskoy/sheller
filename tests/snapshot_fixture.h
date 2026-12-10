@@ -286,6 +286,46 @@ inline std::vector<std::uint8_t> craft_pe_image(const std::uint64_t image_base,
     return image;
 }
 
+// A minimal PE32 image (magic 0x10B, full 224-byte optional header): the
+// 32-bit sibling of craft_pe_image. The fields parse_section_table reads
+// sit at the same offsets in both widths; the section table starts from
+// SizeOfOptionalHeader.
+inline std::vector<std::uint8_t> craft_pe_image32(const std::uint32_t image_base,
+                                                  const std::uint64_t image_size,
+                                                  const std::uint32_t entry_rva,
+                                                  std::span<const PeSection> sections)
+{
+    std::vector<std::uint8_t> image(static_cast<std::size_t>(image_size), std::uint8_t{0});
+    image[0] = 'M';
+    image[1] = 'Z';
+    put_u32(image, 0x3C, 0x40); // e_lfanew
+    put_u32(image, 0x40, 0x00004550);
+    put_u16(image, 0x44, 0x014C); // machine: i386
+    put_u16(image, 0x46, static_cast<std::uint16_t>(sections.size()));
+    put_u16(image, 0x54, 0xE0); // optional-header bytes
+    constexpr std::size_t kOptional = 0x58;
+    put_u16(image, kOptional, 0x010B); // PE32
+    put_u32(image, kOptional + 16, entry_rva);
+    put_u32(image, kOptional + 28, image_base);
+    put_u32(image, kOptional + 32, 0x1000); // section alignment
+    put_u32(image, kOptional + 36, 0x200);  // file alignment
+    put_u32(image, kOptional + 56, static_cast<std::uint32_t>(image_size));
+    put_u32(image, kOptional + 60, 0x200); // size of headers
+    put_u16(image, kOptional + 68, 3);     // console subsystem
+    constexpr std::size_t kSectionTable = kOptional + 0xE0;
+    for (std::size_t index = 0; index < sections.size(); ++index) {
+        const std::size_t at = kSectionTable + index * 40;
+        const auto name = sections[index].name;
+        std::copy(name.begin(), name.end(), image.begin() + static_cast<std::ptrdiff_t>(at));
+        put_u32(image, at + 8, 0x1000); // virtual size: one page
+        put_u32(image, at + 12, sections[index].rva);
+        put_u32(image, at + 16, 0x1000); // raw size
+        put_u32(image, at + 20, sections[index].rva);
+        put_u32(image, at + 36, 0x60000020); // code | execute | read
+    }
+    return image;
+}
+
 // The xfer fixture's image: .text carries the delay loop, text2 the landing
 // block that the stop must not let execute.
 inline std::vector<std::uint8_t> xfer_image()

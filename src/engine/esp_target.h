@@ -16,8 +16,17 @@
 //      rsp write-back (the probe's micro-experiment fact), so a genuine pop
 //      reads with callback rsp == the slot address; the restore is complete
 //      at the read where rsp + access width == the entry rsp.
-// A read that satisfies the window but not the decode (an anti-debug probe
-// of its own save area, or a later frame reusing the region) is not a
+// The 32-bit batch restore set (POPAD / POPFD) rides its own batch state
+// instead of criterion 3: the callbacks all carry the pre-pop rsp, the
+// first read must land at window_hi - slots * width (POPFD's single read is
+// the completion by that check), and the same instruction's further reads
+// must be strictly increasing in-window slots until one read puts the
+// interval end at the entry face - that address face is the completion,
+// whatever position it occupies in the sequence (POPAD's discarded ESP slot
+// reports on some unicorn builds and is translator-eliminated on others, so
+// the architectural slot count is only the batch's abort bound).
+// A read that satisfies the window but not either decode (an anti-debug
+// probe of its own save area, or a later frame reusing the region) is not a
 // restore: the run continues on the miss path, never stops.
 //
 // Known silent-miss shape (DLL inputs): UPX-class DllMain stubs open with
