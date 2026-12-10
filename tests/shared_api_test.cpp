@@ -183,6 +183,9 @@ TEST(SharedApi, LogSinkInstalledThroughTheExportReceivesEngineRecords)
 #else
     const fs::path sample = SHELLER_SAMPLE_PACKED_PATH;
     options.run.max_instructions = 0; // unbounded: see the loader-route case
+    // Wall-clock neutrality: an unbounded budget on a slow build would hit
+    // the 10 s default before the crash this route is expected to reach.
+    options.run.timeout_ms = 0;
     options.run.synthetic_system_modules = true;
     options.run.synthetic_module_dir = SYNTH_MODULE_DIR;
 #endif
@@ -259,8 +262,12 @@ TEST(SharedApi, AnalyzeSampleThroughTheLoaderRouteExecutes)
     // Unbounded instruction budget (0): the same shape the unpack face runs,
     // and the documented end of this route is the crash stop, not a budget
     // expiry - at the 1M default this input stops with "budget expired"
-    // (measured), which would test the wrong boundary.
+    // (measured), which would test the wrong boundary. The wall clock is off
+    // for the same reason: on a slow build (sanitizer, debug) the 10 s
+    // default would arrive first and turn the asserted crash into a timeout
+    // report - the same run shape, the wrong verdict.
     options.run.max_instructions = 0;
+    options.run.timeout_ms = 0;
     options.run.synthetic_system_modules = true;
     options.run.synthetic_module_dir = synth;
     const auto result = sheller::analyze(sample, options);
