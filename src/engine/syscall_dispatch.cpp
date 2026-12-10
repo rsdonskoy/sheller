@@ -9,6 +9,7 @@
 
 #include <cstring>
 #include <optional>
+#include <string_view>
 
 namespace sheller::engine {
 namespace {
@@ -143,8 +144,27 @@ void apply_duplicate_object(SyscallRunState* state, uc_engine* const uc,
 // effects, counters. The caller synthesizes the instruction-specific ABI
 // (x64 syscall vs x86 int 2e) and handles termination.
 syscalls::SyscallOutcome dispatch_one_syscall(SyscallRunState* state, uc_engine* const uc,
-                                              const syscalls::SyscallFrame& frame)
+                                              const syscalls::SyscallFrame& frame_in)
 {
+    // Classify the call site for the dual-ABI builtins (kCreateThreadEx):
+    // a syscall executing inside the guest's ntdll image answers the real
+    // NT ABI; everything else (synthetic contract stubs, sample-issued
+    // direct syscalls, crafted corpus) keeps the register contract. A null
+    // region map (policy probes) reads as "not ntdll". A caller may
+    // pre-stamp the flag (the x86 int-2e path knows the transition-gate
+    // call site directly, its rip sitting on the engine stub page); the
+    // scan can only confirm, never clear it.
+    syscalls::SyscallFrame frame = frame_in;
+    if (!frame.caller_in_ntdll && state != nullptr && state->region_map != nullptr) {
+        for (std::uint32_t i = 0; i < state->region_map->module_count(); ++i) {
+            const auto& module = state->region_map->module(i);
+            if (std::string_view(module.name.data()) == "ntdll.dll" && frame.rip >= module.base &&
+                frame.rip < module.base + module.size) {
+                frame.caller_in_ntdll = true;
+                break;
+            }
+        }
+    }
     const syscalls::WriteSink sink{&state->sink, &sink_trampoline};
     auto outcome = syscalls::dispatch_syscall(state->policy, uc, frame, sink);
     if (outcome.query_performance) {

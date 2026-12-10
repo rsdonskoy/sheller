@@ -184,6 +184,13 @@ void on_intr_callback(uc_engine* const uc, const std::uint32_t vector, void* con
         // The event's return-address and shallow-stack reads keep their old
         // address (the stub page's window head).
         frame.rsp = arg_window - 0x28;
+        // Call-site stamp for the dual-ABI builtins: the transition-gate call
+        // (the real SysWOW64 stub convention - arguments two return addresses
+        // deep) is the ntdll-originated call site even though the interrupted
+        // rip sits on the engine stub page; every other int-2e issuer keeps
+        // the register contract. dispatch_one_syscall ORs this stamp with its
+        // own rip-in-ntdll region-map scan.
+        frame.caller_in_ntdll = transition_call;
         auto outcome = dispatch_one_syscall(state, uc, frame);
         // the INTR hook is post-instruction: rip already sits past the int
         std::uint64_t next_rip = frame.rip;

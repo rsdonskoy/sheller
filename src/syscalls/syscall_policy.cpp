@@ -286,24 +286,28 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         // The handler only parses; the engine builds the thread (same split
         // as kAllocateMemory) and writes the synthetic handle to *out. The
         // out-pointer is rcx in both ABIs; the remaining arguments depend
-        // on which number delivered the call:
+        // on who is calling:
         //
         // - Synthetic contract number (kNumberCreateThreadEx): rcx/arg0 =
         //   ThreadHandle* out, rdx/arg1 = StartRoutine, r8/arg2 = Argument.
         // - Real NtCreateThreadEx number (the policy seeds this same builtin
-        //   by name, run.cpp seed loop): rcx = ThreadHandle*, rdx =
-        //   DesiredAccess, r8 = ObjectAttributes, r9 = ProcessHandle, with
-        //   StartRoutine and Argument in stack slots 0 and 1 - reading
-        //   frame.rdx as the start address (issue 17: kernel32!CreateThread
-        //   lands here with DesiredAccess = THREAD_ALL_ACCESS = 0x1fffff)
-        //   sent the thread to a fetch fault on a zeroed page.
+        //   by name, run.cpp seed loop), called through ntdll
+        //   (kernel32!CreateThread -> kernelbase -> ntdll!NtCreateThreadEx):
+        //   rcx = ThreadHandle*, rdx = DesiredAccess, r8 = ObjectAttributes,
+        //   r9 = ProcessHandle, with StartRoutine and Argument in stack
+        //   slots 0 and 1. Reading frame.rdx as the start address (issue 17:
+        //   DesiredAccess = THREAD_ALL_ACCESS = 0x1fffff) sent the thread to
+        //   a fetch fault on a zeroed page.
         //
-        // The reserved synthetic block (0x1000-0x1005) never collides with
-        // a real ntdll-resolved number, so frame.number selects the ABI.
-        // Real-ABI stack args that cannot be read fail closed: no thread,
-        // no TEB/stack mapping consumed.
+        // The discriminator is the call site, not the number: only a
+        // syscall executing inside the guest's ntdll image gets the real
+        // ABI. Sample-issued calls - including crafted stubs that predate
+        // the ABI fix and place StartRoutine in rdx on the real number -
+        // keep the register contract, preserving their byte-for-byte
+        // behavior. Real-ABI stack args that cannot be read fail closed:
+        // no thread, no TEB/stack mapping consumed.
         outcome.thread_handle_ptr = frame.rcx;
-        if (frame.number == kNumberCreateThreadEx) {
+        if (frame.number == kNumberCreateThreadEx || !frame.caller_in_ntdll) {
             outcome.thread_create = true;
             outcome.thread_start = frame.rdx;
             outcome.thread_argument = frame.r8;

@@ -168,6 +168,17 @@ struct SyscallFrame {
     std::uint64_t r8{};
     std::uint64_t r9{};
     std::uint64_t rsp{};
+    // True when the intercepted syscall instruction executes inside the
+    // guest's ntdll image (the kernel32/kernelbase -> ntdll path). The
+    // kCreateThreadEx parse uses it to select the real NtCreateThreadEx
+    // ABI (StartRoutine on the stack): a sample-issued syscall - crafted
+    // stubs included - keeps the register contract, which is the parse
+    // every pre-ABI-fix corpus was built against. Filled by the engine's
+    // dispatch_one_syscall chokepoint (region-map scan, ORed with any
+    // caller pre-stamp - the x86 int-2e path stamps the transition-gate
+    // call directly, its rip sitting on the engine stub page); policy-
+    // layer probes set it by hand.
+    bool caller_in_ntdll{};
     // Arguments 5..9. The x86 int-2E marshalling supplies them out of band
     // (the guest stack carries 4-byte values, so widening them into guest
     // memory would write bytes the syscall must not touch); null means the
