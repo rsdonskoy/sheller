@@ -1,84 +1,499 @@
 {
-  "note": "Real Windows system DLLs for Sheller directory-mode tests. The DLLs are NOT committed; supply them locally (see tools/corpus/README.md) and verify with tools/corpus/check_corpus.py. These digests pin exactly which build the boundary manifests anchor.",
-  "corpora": {
-    "x86": {
-      "description": "SysWOW64 (PE32) wow64 trio + arch-2 API Set map; boundary ntdll anchored in tools/boundary_manifest/ntdll.x86.win1809.json",
-      "ntdll_xxhash64": "0x919b156f5bb4479b",
-      "env": "SHELLER_REALDLL_DIR_X86 (or -DSHELLER_X86_CORPUS_DIR at configure time)",
-      "files": {
-        "apiset-map.bin": {
-          "size": 7368,
-          "xxhash64": "0x3b7a4d46437cc989",
-          "sha256": "b31ddb5e7356b4ad80bba9080a184e33d507d36de0cec596501ecdb21bb93116"
-        },
-        "kernel32.dll": {
-          "size": 670208,
-          "xxhash64": "0x06de52d555394cea",
-          "sha256": "fabc6f11e0ddba634151d2b9c3c8c6b92087a7c21ac974bd7d079e09042d1c21"
-        },
-        "kernelbase.dll": {
-          "size": 2141896,
-          "xxhash64": "0x8b46c3172644a38d",
-          "sha256": "7bd982ef243aedd2c7ce681556f60eb803af25bdf9bfca31cc1b12e889458ac5"
-        },
-        "ntdll.dll": {
-          "size": 1708896,
-          "xxhash64": "0x919b156f5bb4479b",
-          "sha256": "13ba272bc6de818b81cb4016f91f2a4d31299b9491b934bf06ecb48c5116f3fd"
-        },
-        "ucrtbase.dll": {
-          "size": 1218024,
-          "xxhash64": "0x0d78fa0058c6a7f2",
-          "sha256": "2ea926b643da886a2bdc138ae00e29cb135780054bb7de1ee2102635c9ee723d"
-        }
-      }
+ "note": "Real Windows system DLLs for Sheller directory-mode tests. The DLLs are NOT committed; supply them locally (see tools/corpus/README.md) and verify with tools/corpus/check_corpus.py. These digests pin exactly which build the boundary manifests anchor.",
+ "corpora": {
+  "x86": {
+   "description": "SysWOW64 (PE32) wow64 trio + arch-2 API Set map; boundary ntdll anchored in tools/boundary_manifest/ntdll.x86.win1809.json",
+   "ntdll_xxhash64": "0x919b156f5bb4479b",
+   "env": "SHELLER_REALDLL_DIR_X86 (or -DSHELLER_X86_CORPUS_DIR at configure time)",
+   "files": {
+    "apiset-map.bin": {
+     "size": 7368,
+     "xxhash64": "0x3b7a4d46437cc989",
+     "sha256": "b31ddb5e7356b4ad80bba9080a184e33d507d36de0cec596501ecdb21bb93116"
     },
-    "x64": {
-      "description": "System32 (PE32+) trio + optional CRT + arch-1 API Set map; boundary ntdll anchored in tools/boundary_manifest/ntdll.x64.win1809.json",
-      "ntdll_xxhash64": "0xabfab64c572b14f7",
-      "env": "SHELLER_REALDLL_DIR",
-      "files": {
-        "apiset-map.bin": {
-          "size": 7478,
-          "xxhash64": "0xd915ecb7ec289856",
-          "sha256": "d0c0f319b05b388987ad28a684646a0b7b9c6072b602e16722d9eb558261377b"
-        },
-        "kernel32.dll": {
-          "size": 747128,
-          "xxhash64": "0xe195e340d687d4e4",
-          "sha256": "ca521a9cc152709313be63f443a0dc4fdda588428ae057c2873e5ad720c71069"
-        },
-        "kernelbase.dll": {
-          "size": 2783288,
-          "xxhash64": "0xf2cc2bed1ff97f4c",
-          "sha256": "e61e020ab875c1221283e873cc1d0ca259a4d6435ad993952dfe7051e4327074"
-        },
-        "msvcp140.dll": {
-          "size": 557728,
-          "xxhash64": "0x83d4b4a89d79587f",
-          "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9"
-        },
-        "ntdll.dll": {
-          "size": 2034072,
-          "xxhash64": "0xabfab64c572b14f7",
-          "sha256": "2b00336d4081ac10803004eab6ee48cfadf73094d3ec1f6e1d951f6af8c1804a"
-        },
-        "ucrtbase.dll": {
-          "size": 1044528,
-          "xxhash64": "0x6e60fa83fd1b55a9",
-          "sha256": "5aa39cc81694ef6609a061875a431ffa65109dc0cc7b3afae0ef6bbe67932ee3"
-        },
-        "vcruntime140.dll": {
-          "size": 124544,
-          "xxhash64": "0xe0bac02263ef4fd3",
-          "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066"
-        },
-        "vcruntime140_1.dll": {
-          "size": 49792,
-          "xxhash64": "0xe50d02eb5b6b2cc9",
-          "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f"
-        }
-      }
+    "kernel32.dll": {
+     "size": 670208,
+     "xxhash64": "0x06de52d555394cea",
+     "sha256": "fabc6f11e0ddba634151d2b9c3c8c6b92087a7c21ac974bd7d079e09042d1c21"
+    },
+    "kernelbase.dll": {
+     "size": 2141896,
+     "xxhash64": "0x8b46c3172644a38d",
+     "sha256": "7bd982ef243aedd2c7ce681556f60eb803af25bdf9bfca31cc1b12e889458ac5"
+    },
+    "ntdll.dll": {
+     "size": 1708896,
+     "xxhash64": "0x919b156f5bb4479b",
+     "sha256": "13ba272bc6de818b81cb4016f91f2a4d31299b9491b934bf06ecb48c5116f3fd"
+    },
+    "ucrtbase.dll": {
+     "size": 1218024,
+     "xxhash64": "0x0d78fa0058c6a7f2",
+     "sha256": "2ea926b643da886a2bdc138ae00e29cb135780054bb7de1ee2102635c9ee723d"
     }
+   }
+  },
+  "x64": {
+   "description": "System32 (PE32+) trio + optional CRT + arch-1 API Set map; boundary ntdll anchored in tools/boundary_manifest/ntdll.x64.win1809.json",
+   "ntdll_xxhash64": "0xabfab64c572b14f7",
+   "env": "SHELLER_REALDLL_DIR",
+   "files": {
+    "apiset-map.bin": {
+     "size": 7478,
+     "xxhash64": "0xd915ecb7ec289856",
+     "sha256": "d0c0f319b05b388987ad28a684646a0b7b9c6072b602e16722d9eb558261377b"
+    },
+    "kernel32.dll": {
+     "size": 747128,
+     "xxhash64": "0xe195e340d687d4e4",
+     "sha256": "ca521a9cc152709313be63f443a0dc4fdda588428ae057c2873e5ad720c71069"
+    },
+    "kernelbase.dll": {
+     "size": 2783288,
+     "xxhash64": "0xf2cc2bed1ff97f4c",
+     "sha256": "e61e020ab875c1221283e873cc1d0ca259a4d6435ad993952dfe7051e4327074"
+    },
+    "msvcp140.dll": {
+     "size": 557728,
+     "xxhash64": "0x83d4b4a89d79587f",
+     "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9"
+    },
+    "ntdll.dll": {
+     "size": 2034072,
+     "xxhash64": "0xabfab64c572b14f7",
+     "sha256": "2b00336d4081ac10803004eab6ee48cfadf73094d3ec1f6e1d951f6af8c1804a"
+    },
+    "ucrtbase.dll": {
+     "size": 1044528,
+     "xxhash64": "0x6e60fa83fd1b55a9",
+     "sha256": "5aa39cc81694ef6609a061875a431ffa65109dc0cc7b3afae0ef6bbe67932ee3"
+    },
+    "vcruntime140.dll": {
+     "size": 124544,
+     "xxhash64": "0xe0bac02263ef4fd3",
+     "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066"
+    },
+    "vcruntime140_1.dll": {
+     "size": 49792,
+     "xxhash64": "0xe50d02eb5b6b2cc9",
+     "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f"
+    }
+   }
+  },
+  "x86-runtime": {
+   "description": "PE32 unpack-world runtime corpus: the 1809 SysWOW64 runtime DLLs layered on the anchored x86 corpus four + the generated full apiset-map.bin (anchor 0x919b156f5bb4479b, 1012+ entries; regenerates via tools/gen_runtime_apiset_map.py when the closure grows). Used as --system-modules for x86 unpack runs; the boundary pair needs tools/boundary_manifest/win32u.x86.win1809.json in the seed.",
+   "ntdll_xxhash64": "0x919b156f5bb4479b",
+   "env": "copy onto tests/corpus/real_dll/x86-runtime/ (start from the x86 corpus files, then add these)",
+   "files": {
+    "advapi32.dll": {
+     "size": 542336,
+     "xxhash64": "0x5f789d8053b92e31",
+     "sha256": "8402bf456f735ff5757f027d9a3e77dd2434ca197a013cd13e892ea1c8d38702",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "apiset-map.bin": {
+     "size": 71928,
+     "xxhash64": "0x6c755618925b5577",
+     "sha256": "13bce684192ffd5b3902f46c00a31e8943404f2a0ba5adb7fe971d4bdfb57000",
+     "source": "tests/corpus/real_dll/x86 corpus (anchored 1809; apiset-map.bin generated, see below)"
+    },
+    "bcrypt.dll": {
+     "size": 109328,
+     "xxhash64": "0xe0becbf2394d271e",
+     "sha256": "41cfeb114c59ae6c871904eadf9af67d49520e8dcb9f704937c2ab10d73b16fe",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "bcryptprimitives.dll": {
+     "size": 427168,
+     "xxhash64": "0xde65f238954edfe3",
+     "sha256": "9dbd7bfa72a74201d47d8161f976673a2073d9694c49ff09284fc89a11274efb",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "cfgmgr32.dll": {
+     "size": 235496,
+     "xxhash64": "0xc183b55c2ca82f28",
+     "sha256": "f65a71c132c0aa1e2006d80b76ae877c015e6fefd701c2c9fc4ada6c7deb6bc0",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "combase.dll": {
+     "size": 2601752,
+     "xxhash64": "0x0fa09298b5dff286",
+     "sha256": "fc2352e2b4ad4bc02d710c7031ea54d7ae4ae4777356a87cb917ba84ef4ffaa3",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "comctl32.dll": {
+     "size": 580976,
+     "xxhash64": "0xce6ba2a44125c1f5",
+     "sha256": "ccad64d9cdd81d48b380af62b10fd96202f8233863fe0483eed4caf30434fe55",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "comdlg32.dll": {
+     "size": 993280,
+     "xxhash64": "0x83ef4b5a2a7b6c82",
+     "sha256": "c7b4d56b809897f78fba6bf6e1f10a1654cc61aefeebbf23d1b2072c707db68e",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "crtdll.dll": {
+     "size": 149019,
+     "xxhash64": "0x180c550cc98ca53d",
+     "sha256": "f6f4951f98185ba8ddcdaa43f13b8106b9b667bb7f5ee027dc51b4bca4556adc",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "crypt32.dll": {
+     "size": 2058904,
+     "xxhash64": "0x07ac150b12388f03",
+     "sha256": "9cbcadbad800997cb047e34177e953c4f013c35dfcd6e1eca7dc7e6e8b06cbfa",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "cryptbase.dll": {
+     "size": 43352,
+     "xxhash64": "0x22e5f068c987cde8",
+     "sha256": "4a1d08f0848dd13c3ed7dce393f30aaa78c8ba03771902a9ef75fc59be566634",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "cryptsp.dll": {
+     "size": 93776,
+     "xxhash64": "0xecebde062342ccbe",
+     "sha256": "6f2b20e678f18c5d1a15d50aeb0601ec257bde70710552e7df986f382473e373",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "gdi32.dll": {
+     "size": 151032,
+     "xxhash64": "0xd0d1d87bc6ada277",
+     "sha256": "e60a203fb1c6538d7e871848358aeae89a1f92624daf7e835682ef0549afd90d",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "gdi32full.dll": {
+     "size": 1559336,
+     "xxhash64": "0xf7e68db46d664756",
+     "sha256": "a80127c2b3720080bd71078fd9a43c580e710678136dbf478a0844387aba5718",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "gdiplus.dll": {
+     "size": 1490944,
+     "xxhash64": "0x32349aaebe97482b",
+     "sha256": "99403505c302dbb717818fcdfb6ac904e0e626fc6e1f8825d8ed00beaac36c15",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "iertutil.dll": {
+     "size": 2269976,
+     "xxhash64": "0xd87ea52dfdd62e39",
+     "sha256": "f974ca337f6454aa382695d8f54b983c4145e97ce1e76f466c98b33899f385f8",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "imagehlp.dll": {
+     "size": 95488,
+     "xxhash64": "0x0cc698957bd370fe",
+     "sha256": "c648046e9d96945939ca630636aa4512dad7505bfdec1ea2ce02536cd007274d",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "imm32.dll": {
+     "size": 145296,
+     "xxhash64": "0x10fef81907b84b31",
+     "sha256": "747a7d3aa5506418f6b071d77c06a12bb5865820501b5a6c1b8ee9eb3b2f4bfc",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "iphlpapi.dll": {
+     "size": 199008,
+     "xxhash64": "0x0dace2e309c3a26e",
+     "sha256": "8fc5d33fe8021bfd464f8fcdca3fbd768464d262bf746a763d58dffacc4cf48e",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "kernel.appcore.dll": {
+     "size": 51336,
+     "xxhash64": "0xbc5270ece0c357b8",
+     "sha256": "a9c13e40fa60b731269b2b81e752a77d9bd02bdd26872403339d4b7101e5fdb3",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "kernel32.dll": {
+     "size": 670208,
+     "xxhash64": "0x06de52d555394cea",
+     "sha256": "fabc6f11e0ddba634151d2b9c3c8c6b92087a7c21ac974bd7d079e09042d1c21",
+     "source": "tests/corpus/real_dll/x86 corpus (anchored 1809; apiset-map.bin generated, see below)"
+    },
+    "kernelbase.dll": {
+     "size": 2141896,
+     "xxhash64": "0x8b46c3172644a38d",
+     "sha256": "7bd982ef243aedd2c7ce681556f60eb803af25bdf9bfca31cc1b12e889458ac5",
+     "source": "tests/corpus/real_dll/x86 corpus (anchored 1809; apiset-map.bin generated, see below)"
+    },
+    "lz32.dll": {
+     "size": 2560,
+     "xxhash64": "0x82a1a6389536511c",
+     "sha256": "10b7161602a1437e625f6d89e52210d59fa72233ffc02645109d1ce2165914b6",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "mfc42.dll": {
+     "size": 1178624,
+     "xxhash64": "0x95897ae7d1924d52",
+     "sha256": "44aad26fbf4c758fdfd4a16b828d701e37d533780aa937b13f9ffad39787ede2",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "mpr.dll": {
+     "size": 102680,
+     "xxhash64": "0x9972ff7aef96f5f5",
+     "sha256": "2a5b9388b7b39967d7536d0a18a96812d570cf4ed361daee2d606b56217c1fb2",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "msasn1.dll": {
+     "size": 50616,
+     "xxhash64": "0x20eb974ed4c21d5f",
+     "sha256": "7385496f68a7b5555584c32bd4c8c74a73951c6c3bc2ae9f773114813753dcde",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "mscoree.dll": {
+     "size": 315904,
+     "xxhash64": "0x799a678deaf683fc",
+     "sha256": "95db24ac4faddcfc1a1fc57ed68db3092f5ac1976642c1b4099c46b59b093b7d",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "msdart.dll": {
+     "size": 121856,
+     "xxhash64": "0x26ebbaf61f38ab19",
+     "sha256": "43fabbd6e852786ea373db5071d4c4e440b39cc2057f76cd261e547239696b4f",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "msimg32.dll": {
+     "size": 6656,
+     "xxhash64": "0x84e4a96ab396e9eb",
+     "sha256": "382c69126e562b26f3f7d9c63e7b9d7b20b6c0ff4747ab3c42503c8a65897f87",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "msvbvm60.dll": {
+     "size": 1436032,
+     "xxhash64": "0x74b0eabb9d958975",
+     "sha256": "898288bd3b21d0e7d5f406df2e0b69a5bbfa4f241baf29a2cdf8a3cf4d4619f2",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "msvcirt.dll": {
+     "size": 64512,
+     "xxhash64": "0xdf159acab2d77b76",
+     "sha256": "6da6ccebf7e1d9656e43e74ffae8d44ba8edebf043dd61b35b36079527305c36",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "msvcp60.dll": {
+     "size": 446976,
+     "xxhash64": "0x29b04c4f2790009a",
+     "sha256": "f4e8f7e48fec59c7c4146e064abecb7b2a1535108ce753c997d0b457ecba7c37",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "msvcp_win.dll": {
+     "size": 532464,
+     "xxhash64": "0xedaa0242602c3612",
+     "sha256": "649fe0ca137b3aa4f9b786698a6038bdddd5df6e41d14191e68bbbff44c3329e",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "msvcrt.dll": {
+     "size": 798680,
+     "xxhash64": "0xba097749d22285ee",
+     "sha256": "e451f5ab912fa358d1dd4b3639fde9b565aee65688e2b5e87e4afc8375554f6a",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "netapi32.dll": {
+     "size": 73864,
+     "xxhash64": "0x79ccefa92b9bf701",
+     "sha256": "ebd7efc181bd315acf43caed3296983c57aaf930062c7f6b6089c9335cd048bf",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "netutils.dll": {
+     "size": 37160,
+     "xxhash64": "0x97e94bfcef55f823",
+     "sha256": "f4b1d07e8bd1eacf80143241fe2d086792f1e43387e94da826e0dcaaacf77d3e",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "ntdll.dll": {
+     "size": 1708896,
+     "xxhash64": "0x919b156f5bb4479b",
+     "sha256": "13ba272bc6de818b81cb4016f91f2a4d31299b9491b934bf06ecb48c5116f3fd",
+     "source": "tests/corpus/real_dll/x86 corpus (anchored 1809; apiset-map.bin generated, see below)"
+    },
+    "ole32.dll": {
+     "size": 1052856,
+     "xxhash64": "0x8d5b32a203241a4e",
+     "sha256": "f3b0a0638b98435c2d0fb9c6a0100a559a728cf6f7ea829a08494df1ff744a5b",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "oleacc.dll": {
+     "size": 321024,
+     "xxhash64": "0x5e2937ca18b2d78a",
+     "sha256": "d834c62b7f9e4e7404d369986f4903dc73d1d6d3be2f6766fa7cdfa856244bd0",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "oleaut32.dll": {
+     "size": 648664,
+     "xxhash64": "0xc071dbd856f31b62",
+     "sha256": "4d8a8166d7cc1d5060df679065246424c54d74151a971262109df1e5c0c37856",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "oledlg.dll": {
+     "size": 148992,
+     "xxhash64": "0x4bcffdd812bd5371",
+     "sha256": "fee9c4f928cbecc29dc5e024f9e5c62c7b6da66ec584a61995dd8fba7f54eea1",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "powrprof.dll": {
+     "size": 341560,
+     "xxhash64": "0x77bb20e263818447",
+     "sha256": "e873a8eaa2179f0d628ce29e07ec16ab9678f1d223e7f7636259552e0dfb9c21",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "profapi.dll": {
+     "size": 118296,
+     "xxhash64": "0xe12d2035ac19737e",
+     "sha256": "c5874eee1d846ac22306366194d131e876e2b8a064dfd202901226a1bc1ac3e4",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "psapi.dll": {
+     "size": 17208,
+     "xxhash64": "0xeadd80bb48bbea87",
+     "sha256": "550c6c449f101e9eebf00906ef04de5427f9e8dc27fef57bd03cb02f8cd3a0f7",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "rpcrt4.dll": {
+     "size": 795976,
+     "xxhash64": "0x6d24b902caf09262",
+     "sha256": "62e3e112216388e3db52cc5a9df5e717e94695a39919439d667504daac291d2b",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "sechost.dll": {
+     "size": 514208,
+     "xxhash64": "0x65b389f2bc5f3a4d",
+     "sha256": "8654e1c86bd08ed41d6dea21ba68e747adce73dcf24d0314d0c0b880f4b812ed",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "setupapi.dll": {
+     "size": 4529848,
+     "xxhash64": "0x82d48f41bdc94245",
+     "sha256": "e4b8b58e86477480c97dc626a3d23b09cd93049d1dc5621962ea9e56a769d601",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "shcore.dll": {
+     "size": 571536,
+     "xxhash64": "0x62e186b6e75097c9",
+     "sha256": "070158625f6d5529d841b03d6eaa3bf40829bc3f9d72c7f6eb7199318bcd4f15",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "shell32.dll": {
+     "size": 5685152,
+     "xxhash64": "0x52fa330a105cafdb",
+     "sha256": "16429b1ce77c47b6ada3da516d090a9e021357a944325904ad8ef8f9c290e599",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "shfolder.dll": {
+     "size": 8704,
+     "xxhash64": "0x7080963844fb1c45",
+     "sha256": "38c14cf704ee6ef8c4efa9ba48bfa05cf43fa9eafbf056b149549fcf47a00afd",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "shlwapi.dll": {
+     "size": 302112,
+     "xxhash64": "0xee07c333c50fba22",
+     "sha256": "6992775949d0688cdb9b9955195cc770dd0df7d9c5f8718601c1905f8517ca13",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "srvcli.dll": {
+     "size": 75440,
+     "xxhash64": "0x92734dd9f9a801db",
+     "sha256": "5b874c1677e0cc6fc13ac542d4a9f31b37efd240dc5cd1bd6833dd784f809188",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "sspicli.dll": {
+     "size": 136512,
+     "xxhash64": "0x170e305b995446f0",
+     "sha256": "5667dd57eb84e6dc0e8476f8267908c188f2647cffed5c4f65b3245b79998154",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "ucrtbase.dll": {
+     "size": 1218024,
+     "xxhash64": "0x0d78fa0058c6a7f2",
+     "sha256": "2ea926b643da886a2bdc138ae00e29cb135780054bb7de1ee2102635c9ee723d",
+     "source": "tests/corpus/real_dll/x86 corpus (anchored 1809; apiset-map.bin generated, see below)"
+    },
+    "urlmon.dll": {
+     "size": 1801568,
+     "xxhash64": "0xd4e6de3d323f9ad7",
+     "sha256": "fd7b8187c52087da49bd52b24ffa5e9f13ec8420bad225524e0aaa25a8cc4211",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "user32.dll": {
+     "size": 1783376,
+     "xxhash64": "0x6ba9c8485746142b",
+     "sha256": "797d9b76d5844728db354278294865fee0862c8a184bcbbbddd6442b32cf94eb",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "version.dll": {
+     "size": 27328,
+     "xxhash64": "0x18b2c882936b9592",
+     "sha256": "fa269baf40d86e954dcde0677925c714ed754ed565adea174ff795b942d525b5",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "win32u.dll": {
+     "size": 100552,
+     "xxhash64": "0x622e28c515d17e1c",
+     "sha256": "e2ab1c5c23cf639b30011a6fbbc56c098644669478010616c0290403208b74b1",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "windows.storage.dll": {
+     "size": 6388560,
+     "xxhash64": "0x1648e744a9c25848",
+     "sha256": "db3c15a6e5f75da89b5f54fe5db61d82c7ed5a588d7085c826831f7beddd26f1",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "winhttp.dll": {
+     "size": 816920,
+     "xxhash64": "0x2b600efb182d0a6a",
+     "sha256": "af210a6945e8b84bb469c1154cda5eaacac87e34b082a4251e0fec113501d378",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "wininet.dll": {
+     "size": 4634624,
+     "xxhash64": "0x95a04e588ce72050",
+     "sha256": "9567bd805d3772ec8bc16ec2911f9e930ff9627e92ea74ad7b83a289925251cf",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "winmm.dll": {
+     "size": 135520,
+     "xxhash64": "0xeef3f7ad0e0ae903",
+     "sha256": "7438cd69393eb887accace539c8fc16175a0fbe4c1ece59696abfd3cbbe1d837",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "winmmbase.dll": {
+     "size": 110720,
+     "xxhash64": "0x6c8987759ede19f1",
+     "sha256": "7e14ba0c74ac39f58c81b94a572d7e30aa24b0c35975ee0d807c3e306eb33a04",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "winspool.drv": {
+     "size": 437248,
+     "xxhash64": "0x8e63209c83eb774a",
+     "sha256": "13a7a23f32d7cee4f8350fd519afebb7651ad8b5fb6045001066a5708e2c2410",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "wintrust.dll": {
+     "size": 310056,
+     "xxhash64": "0x7c28fb9c4c1afe08",
+     "sha256": "1888a3e53196ce85fc77d6549311d9512dd54025a3fa3ea1da5133eff466f687",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "ws2_32.dll": {
+     "size": 400624,
+     "xxhash64": "0x83e061a25b6fda71",
+     "sha256": "98f98cae288317bacb43970531ad077ffb4489cd619fdec85cc15fb88a2eceed",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "wsock32.dll": {
+     "size": 16384,
+     "xxhash64": "0x073be3620082bea2",
+     "sha256": "00d421bbce3b7fb87d55a3872d62acf42af582bad33166d529d7dd9b3d2cc2ed",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    },
+    "wtsapi32.dll": {
+     "size": 52864,
+     "xxhash64": "0xa720634c5eb9e876",
+     "sha256": "b69d817a73bb5b0a4981b8491e3e8fe454d81f33b9dfa29f2ffbd98f2ece8055",
+     "source": "Windows 10 1809 SysWOW64 (etwsbx 192.168.0.9)"
+    }
+   }
   }
+ }
 }

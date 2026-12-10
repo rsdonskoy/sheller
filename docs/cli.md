@@ -135,16 +135,23 @@ beyond their reach.
 
 The `esp` targets face the shells that save registers on the stack at their
 entry (the classic push-then-pop stub, UPX-class): the engine statically scans
-the entry's contiguous push sequence for the save extent (capped at 64 bytes;
-an entry that opens with anything else - `sub rsp` straight into a call - has
-no such area and the monitor is not established), watches the save area below
-the entry stack pointer, and confirms a restore when a decoded register pop
-reads with the callback stack pointer at the slot address and puts it back at
-the entry face. The confirmation emits the passive `stack-restore` event in
+the entry's contiguous save sequence for the save extent (capped at 64 bytes;
+`PUSH` widens it by the stack slot, and in 32-bit worlds `PUSHAD` by eight
+slots and `PUSHFD` by one; an entry without any save prefix - it opens with a
+`mov` or dives straight into a call - has no such area and the monitor is not
+established), watches the save area below the entry stack pointer, and
+confirms a restore when a decoded register pop reads with the callback stack
+pointer at the slot address and puts it back at the entry face - in 32-bit
+worlds the batch restores `POPAD` / `POPFD` confirm through the same window
+(POPAD's discarded ESP slot reports on some unicorn builds and is
+translator-eliminated on others; the confirm is the read that ends the
+interval at the entry face, whatever position it holds). All three stop targets work identically in 32-bit
+(WOW64) worlds and 64-bit ones; the widths differ (4-byte slots), nothing
+else does. The confirmation emits the passive `stack-restore` event in
 every instrumented run - the stop is only ever the goal's. `esp` stops inside
 that confirming read (stop line `esp target reached (stack restore confirmed)`,
-exit 0, dump); `esp+xfer` arms there. A miss - no save area, a relocated stack
-(the VM shape), or an anti-debug probe reading its own save area with
+exit 0, dump); `esp+xfer` arms there. A miss - no save prefix, a relocated
+stack (the VM shape), or an anti-debug probe reading its own save area with
 something other than a pop - prints `esp target not reached` and closes the
 run on its own terms.
 

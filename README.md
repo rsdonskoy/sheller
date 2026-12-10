@@ -90,7 +90,10 @@ and a wall clock crossed inside the leg the transfer ends does not turn it into 
 timeout; a miss is one hint line, naming the limit that arrived first when one
 did. The same option also carries the ESP-law targets `esp` (stop at the
 confirmed entry stack restore) and `esp+xfer` (arm on it, stop at the next
-transfer). On `unpack`, `esp+xfer` is the target that restores the entry point:
+transfer). All three targets work the same in 32-bit (WOW64) worlds and 64-bit
+ones: the esp window scan reads the 32-bit batch saves (`PUSHAD`/`PUSHFD`)
+alongside plain pushes, and `POPAD`/`POPFD` confirm restores like the pop chain
+does. On `unpack`, `esp+xfer` is the target that restores the entry point:
 the delivery transfer fires the OEP candidate the repair stamps into the
 written image, while bare `esp` stops before the payload jump - the image is
 dumped and its imports repaired, but the entry point stays the stub's (the OEP

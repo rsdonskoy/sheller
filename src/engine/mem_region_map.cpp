@@ -28,7 +28,15 @@ constexpr std::size_t kSizeOfImageOffset = 56;
 constexpr std::size_t kSizeOfHeadersOffset = 60;
 constexpr std::uint16_t kDosMagic = 0x5A4D;
 constexpr std::uint32_t kPeSignature = 0x00004550;
+constexpr std::uint16_t kPe32Magic = 0x10B;
 constexpr std::uint16_t kPe32PlusMagic = 0x20B;
+// Optional-header floors per magic: the loader's data-directory minimum
+// (loader.cpp reads data directories from opt+0x60/opt+0x70), which also
+// covers the end of every field this parse reads (kSizeOfHeadersOffset + 4
+// = 64). Below the floor the section-table start would land inside the
+// optional header and "parse" its bytes as garbage sections.
+constexpr std::size_t kOptionalHeaderMin32 = 0x60;
+constexpr std::size_t kOptionalHeaderMin64 = 0x70;
 constexpr std::size_t kFileHeaderSize = 20;
 
 // Mirror of IMAGE_SECTION_HEADER (winnt.h); the stride of the section table
@@ -239,7 +247,7 @@ std::string_view pe_parse_error_message(const PeParseError error)
     case PeParseError::kBadPe:
         return "missing PE signature or headers truncated";
     case PeParseError::kNotPe32Plus:
-        return "not a PE32+ image";
+        return "unsupported optional-header magic";
     case PeParseError::kTruncated:
         return "section table extends past the input";
     case PeParseError::kBadImageSize:
@@ -259,16 +267,25 @@ PeParseError parse_section_table(const std::uint8_t* image, const std::size_t si
         read_u32(image + pe_offset) != kPeSignature) {
         return PeParseError::kBadPe;
     }
-    const auto optional = pe_offset + 24;
-    if (optional + kSizeOfHeadersOffset + 4 > size ||
-        read_u16(image + optional + kMagicOffset) != kPe32PlusMagic) {
+    const auto optional = pe_offset + kOptionalHeaderOffset;
+    if (optional + kSizeOfHeadersOffset + 4 > size) {
+        // The optional header cannot hold the fixed fields this parse reads
+        // (magic through SizeOfHeaders): truncated input, not a magic verdict.
+        return PeParseError::kTruncated;
+    }
+    const auto magic = read_u16(image + optional + kMagicOffset);
+    if (magic != kPe32Magic && magic != kPe32PlusMagic) {
         return PeParseError::kNotPe32Plus;
     }
 
     const auto section_count = read_u16(image + pe_offset + kNumberOfSectionsOffset);
     const auto optional_size = read_u16(image + pe_offset + kSizeOfOptionalHeaderOffset);
+    const auto optional_floor = magic == kPe32Magic ? kOptionalHeaderMin32 : kOptionalHeaderMin64;
+    if (optional_size < optional_floor || optional_size > size - optional) {
+        return PeParseError::kTruncated;
+    }
     const auto table = optional + optional_size;
-    if (table + sizeof(SectionHeader) * section_count > size) {
+    if (section_count > (size - table) / sizeof(SectionHeader)) {
         return PeParseError::kTruncated;
     }
 

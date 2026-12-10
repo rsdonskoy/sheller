@@ -1,0 +1,17 @@
+{
+ "api-ms-win-core-largeinteger-l1-1-0": [
+  "kernelbase.dll",
+  "ntdll.dll",
+  "kernel32.dll"
+ ],
+ "api-ms-win-core-com-l1-1-0": [
+  "combase.dll",
+  "ole32.dll"
+ ],
+ "api-ms-win-core-psm-key-l1-1-1": [
+  "kernelbase.dll"
+ ],
+ "api-ms-win-core-job-l2-1-0": [
+  "kernel32.dll"
+ ]
+}

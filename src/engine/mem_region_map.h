@@ -1,6 +1,6 @@
 // Memory region map: every region of the
 // captured guest address space attributed to its owner - module images
-// refined to PE32+ sections from the Ldr list and image headers, and every
+// refined to PE32/PE32+ sections from the Ldr list and image headers, and every
 // other snapshot region (private/mapped) attributed at region level with
 // its captured protection and MEM type. The shared substrate for xfer
 // attribution, the export-walk / direct-syscall signals and
@@ -189,7 +189,7 @@ enum class PeParseError {
     kNone = 0,
     kBadDos,       // missing MZ signature or e_lfanew out of range
     kBadPe,        // missing PE signature or headers truncated
-    kNotPe32Plus,  // not a PE32+ image (x86 images are not supported)
+    kNotPe32Plus,  // unsupported optional-header magic (neither PE32 nor PE32+)
     kTruncated,    // section table extends past the input
     kBadImageSize, // SizeOfImage outside [1, 4GB)
 };
@@ -212,7 +212,9 @@ struct ImageLayout {
     std::vector<SectionRecord> sections;
 };
 
-// Parses the section table from the first bytes of a loaded PE32+ image.
+// Parses the section table from the first bytes of a loaded PE image (the
+// PE32 and PE32+ optional headers share the fields and offsets this parse
+// reads; the magic picks the length floor).
 PeParseError parse_section_table(const std::uint8_t* image, std::size_t size, ImageLayout& out);
 
 // One synthesis candidate: a snapshot region's captured facts (base, size,
@@ -230,7 +232,7 @@ struct UnknownImageCandidate {
 // enumerated (reflective loads): candidates are chained while adjacent
 // (previous end == next base) and MEM_IMAGE, a chain overlapping any Ldr
 // module span is abandoned whole, and the lowest 64KB-aligned member base
-// anchors the image - the PE32+ headers parse from that member's content.
+// anchors the image - the image headers parse from that member's content.
 // Size is min(size_of_image, chain union); the name is
 // "unknown-image-<16 lowercase hex digits of base>". Products are appended
 // after the Ldr set ascending by base (the load-bearing order: sample

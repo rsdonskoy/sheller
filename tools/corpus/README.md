@@ -60,10 +60,54 @@ ntdll if you do not already have a matching `apiset-map.bin`
 python tools/corpus/check_corpus.py x86            # tests/corpus/real_dll/x86
 python tools/corpus/check_corpus.py x64            # tests/corpus/real_dll/x64
 python tools/corpus/check_corpus.py x86 <other-dir>   # an explicit directory
+python tools/corpus/check_corpus.py x86-runtime <dir> # the PE32 unpack world
 ```
 
 Exit 0 means every pinned file is present with the reviewed size + sha256 +
 xxhash64. Exit 1 names what is missing or drifted.
+
+### The `x86-runtime` corpus (PE32 unpack world)
+
+Unpacking real PE32 malware needs far more than the anchored core four: the
+samples import VB/MFC/CRT/COM runtimes, and those runtimes resolve API Set
+contracts the 105-entry corpus map does not carry. `x86-runtime` pins the
+**runtime DLL set** layered on the x86 corpus: the 1809 SysWOW64 runtime DLLs
+(shell32, ole32/oleaut32/combase, msvbvm60, wininet, crypt32, ...), the
+anchored four, and the **generated full apiset map** (anchor still
+`0x919b156f5bb4479b`; every api-ms/ext-ms contract the runtime set references,
+~1000+ entries).
+
+Assembly recipe (the directory the `--system-modules` flag points at):
+
+```bash
+mkdir runtime-dir && cp tests/corpus/real_dll/x86/* runtime-dir/
+cp tests/corpus/real_dll/x86-runtime/*.dll runtime-dir/   # + winspool.drv
+# the x86-runtime apiset-map.bin overrides the corpus one
+cp tests/corpus/real_dll/x86-runtime/apiset-map.bin runtime-dir/
+python tools/corpus/check_corpus.py x86-runtime runtime-dir
+```
+
+- Sources: 1809 SysWOW64 (WinSxS preferred, same rule as the core corpus).
+  The manifest records each file's provenance; a DLL absent from every pinned
+  source fails the check rather than silently mixing eras.
+- Regenerating the map when the closure grows (a new runtime DLL imports an
+  unlisted contract): `python tools/gen_runtime_apiset_map.py <dir>
+  <out.json>` then `python tools/gen_apiset_map.py <out.json> <dir>/apiset-map.bin`,
+  and re-pin the new `apiset-map.bin` digest in `real_dll_corpus.json`.
+  Contracts absent from every schema go through
+  `tools/corpus/runtime_apiset_candidates.json` (ordered candidate hosts;
+  a host that fails resolution is appended to
+  `runtime_apiset_failed_hosts.txt` and the next candidate takes over).
+- The `win32u.dll` boundary member needs its manifest:
+  `tools/boundary_manifest/win32u.x86.win1809.json` (and the 26300
+  `win32u.x86.json` variant) register the win32u exports the derive requires;
+  `src/engine/boundary_seed.inc` is regenerated from them.
+
+Two hard route limits this corpus cannot lift (engine, not corpus): PE32
+**DLL** samples are rejected in directory mode ("DLL input is only supported
+for x64 images"), and PE32 runs only ever reach the default stop face - the
+xfer counter stays 0 and esp never confirms, so unpack dumps keep the stub's
+entry point.
 
 ### Default local location: `tests/corpus/real_dll/`
 

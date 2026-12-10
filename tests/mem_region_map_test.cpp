@@ -23,13 +23,18 @@ namespace {
 namespace mem = sheller::engine::mem_region;
 
 // Builds a minimal loaded-image header: DOS header, PE signature, file
-// header (section_count sections), PE32+ optional header, section table.
-// size_of_image lands in the optional header at +56 - the parse rejects
-// zero (the [1, 4GB) legality bound).
+// header (section_count sections), optional header, section table. The
+// optional-header size and magic are parameters (PE32+ full defaults: 240
+// bytes, magic 0x20B; a PE32 image passes 224 / 0x10B - the fields the
+// parse reads sit at the same offsets in both widths). size_of_image lands
+// in the optional header at +56 - the parse rejects zero (the [1, 4GB)
+// legality bound).
 std::vector<std::uint8_t> build_image(std::uint32_t size_of_headers,
                                       std::uint32_t section_alignment,
                                       const std::vector<std::array<std::uint8_t, 40>>& sections,
-                                      std::uint32_t size_of_image = 0x4000)
+                                      std::uint32_t size_of_image = 0x4000,
+                                      std::uint16_t optional_size = 240,
+                                      std::uint16_t magic = 0x20B)
 {
     std::vector<std::uint8_t> image(size_of_headers, 0);
     image[0] = 'M';
@@ -40,10 +45,8 @@ std::vector<std::uint8_t> build_image(std::uint32_t size_of_headers,
     std::memcpy(image.data() + pe_offset, &pe_signature, sizeof pe_signature);
     const std::uint16_t section_count = static_cast<std::uint16_t>(sections.size());
     std::memcpy(image.data() + pe_offset + 6, &section_count, sizeof section_count);
-    const std::uint16_t optional_size = 240;
     std::memcpy(image.data() + pe_offset + 20, &optional_size, sizeof optional_size);
     const auto optional = pe_offset + 24;
-    const std::uint16_t magic = 0x20B;
     std::memcpy(image.data() + optional, &magic, sizeof magic);
     std::memcpy(image.data() + optional + 32, &section_alignment, sizeof section_alignment);
     std::memcpy(image.data() + optional + 56, &size_of_image, sizeof size_of_image);
@@ -103,6 +106,30 @@ TEST(PeParse, SyntheticImageSectionTable)
     EXPECT_STREQ(layout.sections[1].name.data(), ".data");
 }
 
+TEST(PeParse, Pe32ImageSectionTable)
+{
+    // PE32 optional header (magic 0x10B, full 224-byte length): the parse
+    // reads the same fixed fields at the same offsets and locates the
+    // section table from SizeOfOptionalHeader.
+    const auto image = build_image(0x200, 0x1000,
+                                   {section_entry(".text", 0x800, 0x1000, 0x60000020),
+                                    section_entry(".data", 0x40, 0x3000, 0xC0000040)},
+                                   0x4000, 224, 0x10B);
+    mem::ImageLayout layout;
+    ASSERT_EQ(mem::parse_section_table(image.data(), image.size(), layout),
+              mem::PeParseError::kNone);
+    EXPECT_EQ(layout.size_of_headers, 0x200U);
+    EXPECT_EQ(layout.size_of_image, 0x4000U);
+    ASSERT_EQ(layout.sections.size(), 2U);
+    EXPECT_EQ(layout.sections[0].rva, 0x1000U);
+    EXPECT_EQ(layout.sections[0].span, 0x1000U); // 0x800 aligned up to 0x1000
+    EXPECT_EQ(layout.sections[0].characteristics, 0x60000020U);
+    EXPECT_STREQ(layout.sections[0].name.data(), ".text");
+    EXPECT_EQ(layout.sections[1].rva, 0x3000U);
+    EXPECT_EQ(layout.sections[1].span, 0x1000U); // 0x40 aligned up to 0x1000
+    EXPECT_STREQ(layout.sections[1].name.data(), ".data");
+}
+
 TEST(PeParse, BadInputsReportErrors)
 {
     const auto image = synthetic_two_section_image();
@@ -118,16 +145,49 @@ TEST(PeParse, BadInputsReportErrors)
     bad[0x40] = 'X';
     EXPECT_EQ(mem::parse_section_table(bad.data(), bad.size(), layout), mem::PeParseError::kBadPe);
 
-    // not PE32+
+    // unknown optional-header magic
     bad = image;
-    const std::uint16_t magic = 0x10B;
+    const std::uint16_t magic = 0x107;
     std::memcpy(bad.data() + 0x40 + 24, &magic, sizeof magic);
     EXPECT_EQ(mem::parse_section_table(bad.data(), bad.size(), layout),
               mem::PeParseError::kNotPe32Plus);
 
+    // SizeOfOptionalHeader below the magic's floor (patched over an intact
+    // optional header, so the magic stays legal): the section table would
+    // start inside the optional header - refused, never parsed as garbage
+    // sections
+    bad = synthetic_two_section_image();
+    const std::uint16_t zero_sizeopt = 0;
+    std::memcpy(bad.data() + 0x40 + 20, &zero_sizeopt, sizeof zero_sizeopt);
+    EXPECT_EQ(mem::parse_section_table(bad.data(), bad.size(), layout),
+              mem::PeParseError::kTruncated);
+    bad = synthetic_two_section_image();
+    const std::uint16_t short64_sizeopt = 0x68; // below the PE32+ floor of 0x70
+    std::memcpy(bad.data() + 0x40 + 20, &short64_sizeopt, sizeof short64_sizeopt);
+    EXPECT_EQ(mem::parse_section_table(bad.data(), bad.size(), layout),
+              mem::PeParseError::kTruncated);
+    bad = synthetic_two_section_image();
+    const std::uint16_t short32_sizeopt = 0x50; // below even the PE32 floor of 0x60
+    std::memcpy(bad.data() + 0x40 + 20, &short32_sizeopt, sizeof short32_sizeopt);
+    EXPECT_EQ(mem::parse_section_table(bad.data(), bad.size(), layout),
+              mem::PeParseError::kTruncated);
+    // legal PE32 length but its own floor still binds: 0x50 < 0x60 under the
+    // PE32 magic is refused even though 0x50 carries a legal magic field
+    bad = build_image(0x200, 0x1000, {section_entry(".text", 0x800, 0x1000, 0x60000020)}, 0x4000,
+                      0x50, 0x10B);
+    EXPECT_EQ(mem::parse_section_table(bad.data(), bad.size(), layout),
+              mem::PeParseError::kTruncated);
+
     // section table truncated
     bad = image;
     bad.resize(0x180);
+    EXPECT_EQ(mem::parse_section_table(bad.data(), bad.size(), layout),
+              mem::PeParseError::kTruncated);
+
+    // section-table entry count running past the input
+    bad = synthetic_two_section_image();
+    const std::uint16_t inflated_count = 5; // (0x200 - 0x148) / 40 fits only 4
+    std::memcpy(bad.data() + 0x40 + 6, &inflated_count, sizeof inflated_count);
     EXPECT_EQ(mem::parse_section_table(bad.data(), bad.size(), layout),
               mem::PeParseError::kTruncated);
 }
