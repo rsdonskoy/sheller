@@ -1349,6 +1349,9 @@ TEST(AnalysisFacade, UnpackPackedPipelineProducesRequestedArtifacts)
     const auto dir = sheller_test::temp_path("sheller_facade_test");
     fs::create_directories(dir);
     sheller::UnpackOptions options;
+    // The pinned corpus is the default route and this host has none -
+    // opt into the live capture route explicitly.
+    options.host_system_modules = true;
     options.output = dir / "packed.unp";
     const auto outcome = facade::unpack_sample_impl(sample, options);
     ASSERT_FALSE(outcome.failure.has_value()) << outcome.failure->message;
@@ -1392,6 +1395,9 @@ TEST(AnalysisFacade, UnpackWorkDirsUniqueUnderConcurrency)
     fs::path second_dir;
     auto run_unpack = [&](fs::path* sink) {
         sheller::UnpackOptions options;
+    // The pinned corpus is the default route and this host has none -
+    // opt into the live capture route explicitly.
+    options.host_system_modules = true;
         options.output =
             dir / ("hello_" + std::to_string(reinterpret_cast<std::uintptr_t>(sink)) + ".unp");
         const auto outcome = facade::unpack_sample_impl(sample, options);
@@ -1460,6 +1466,9 @@ TEST(AnalysisFacade, UnpackRepairFailureCarriesArtifactsAndCleansUp)
     const auto dir = sheller_test::temp_path("sheller_facade_test");
     fs::create_directories(dir);
     sheller::UnpackOptions options;
+    // The pinned corpus is the default route and this host has none -
+    // opt into the live capture route explicitly.
+    options.host_system_modules = true;
     options.output = dir / "hello.unp";
     const auto outcome = facade::unpack_sample_impl(sample, options);
     ASSERT_TRUE(outcome.failure.has_value());
@@ -1489,6 +1498,9 @@ TEST(AnalysisFacade, UnpackBudgetOverridesBoundTheRun)
     const auto dir = sheller_test::temp_path("sheller_facade_test");
     fs::create_directories(dir);
     sheller::UnpackOptions options;
+    // The pinned corpus is the default route and this host has none -
+    // opt into the live capture route explicitly.
+    options.host_system_modules = true;
     options.output = dir / "packed_bounded.unp";
     options.timeout_ms = 100;
     const auto outcome = facade::unpack_sample_impl(sample, options);
@@ -1518,6 +1530,9 @@ TEST(AnalysisFacade, UnpackXferStopKeepsThePipelineSuccessful)
     const auto dir = sheller_test::temp_path("sheller_facade_test");
     fs::create_directories(dir);
     sheller::UnpackOptions options;
+    // The pinned corpus is the default route and this host has none -
+    // opt into the live capture route explicitly.
+    options.host_system_modules = true;
     options.output = dir / "packed_xfer.unp";
     options.xfer_number = 1;
     options.max_instructions = 50000000;
@@ -1545,6 +1560,9 @@ TEST(AnalysisFacade, UnpackXferStopVetoesTheWallClockMidLeg)
     const auto dir = sheller_test::temp_path("sheller_facade_test");
     fs::create_directories(dir);
     sheller::UnpackOptions options;
+    // The pinned corpus is the default route and this host has none -
+    // opt into the live capture route explicitly.
+    options.host_system_modules = true;
     options.output = dir / "xfer_delay.unp";
     options.xfer_number = 1;
     options.max_instructions = 0;
@@ -1571,6 +1589,9 @@ TEST(AnalysisFacade, UnpackTimelineAndSaveSnapshotDeliver)
     const auto dir = sheller_test::temp_path("sheller_facade_test");
     fs::create_directories(dir);
     sheller::UnpackOptions options;
+    // The pinned corpus is the default route and this host has none -
+    // opt into the live capture route explicitly.
+    options.host_system_modules = true;
     options.output = dir / "packed_tl.unp";
     options.timeline = true;
     options.save_snapshot = dir / "packed_mid.snap";

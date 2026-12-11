@@ -412,6 +412,11 @@ struct UnpackOptions {
     // construct their world instead of capturing a native process.
     std::filesystem::path system_modules_dir;
     bool system_modules_fallback{false};
+    // Host-capture opt-in (Windows only): without it, a non-directory unpack
+    // is a named failure - implicit capture-host dependence is off by
+    // default. Explicit directory mode and the non-Windows synthetic craft
+    // route are unaffected.
+    bool host_system_modules{false};
 };
 
 struct UnpackOutcome {

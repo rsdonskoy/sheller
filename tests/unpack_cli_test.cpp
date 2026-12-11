@@ -110,7 +110,7 @@ TEST(UnpackCli, OneShotProducesImageAndOneReport)
     fs::create_directories(out.parent_path());
     const auto out_str = out.string();
 
-    const auto cmd = std::string(kCliCommand) + " unpack \"" + sample.string() + "\" -o \"" +
+    const auto cmd = std::string(kCliCommand) + " unpack --host-system-modules \"" + sample.string() + "\" -o \"" +
                      out_str + "\" --event-level full";
     const auto cap = sheller_test::temp_path("sheller_unpack_cli_out.txt");
     const std::string full = cmd + " > \"" + cap.string() + "\" 2>&1";
@@ -216,7 +216,7 @@ TEST(UnpackCli, XferStopReachesTheOepTransfer)
     const auto cap = dir / "cli.out";
     // The UPX stub decompresses millions of blocks before the OEP jump, so
     // the acceptance command gives the instruction budget explicitly.
-    const std::string cmd = std::string(kCliCommand) + " unpack \"" + sample.string() + "\" -o \"" +
+    const std::string cmd = std::string(kCliCommand) + " unpack --host-system-modules \"" + sample.string() + "\" -o \"" +
                             out.string() + "\" --stop xfer=1 -b 50M --timeout-ms 300000";
     const std::string full = cmd + " > \"" + cap.string() + "\" 2>&1";
     const auto rc = std::system(full.c_str());
@@ -241,7 +241,7 @@ TEST(UnpackCli, XferMissPrintsTheHintAndStillUnpacks)
     fs::create_directories(dir);
     const auto out = dir / "packed_xfer_miss.unp";
     const auto cap = dir / "cli.out";
-    const std::string cmd = std::string(kCliCommand) + " unpack \"" + sample.string() + "\" -o \"" +
+    const std::string cmd = std::string(kCliCommand) + " unpack --host-system-modules \"" + sample.string() + "\" -o \"" +
                             out.string() + "\" --stop xfer=5 -b 50M --timeout-ms 300000";
     const std::string full = cmd + " > \"" + cap.string() + "\" 2>&1";
     const auto rc = std::system(full.c_str());
@@ -269,7 +269,7 @@ TEST(UnpackCli, EspXferStopStampsTheOepEntry)
     fs::create_directories(dir);
     const auto out = dir / "packed_esp_xfer.unp";
     const auto cap = dir / "cli.out";
-    const std::string cmd = std::string(kCliCommand) + " unpack \"" + sample.string() + "\" -o \"" +
+    const std::string cmd = std::string(kCliCommand) + " unpack --host-system-modules \"" + sample.string() + "\" -o \"" +
                             out.string() + "\" --stop esp+xfer -b 50M --timeout-ms 300000";
     const std::string full = cmd + " > \"" + cap.string() + "\" 2>&1";
     const auto rc = std::system(full.c_str());
@@ -299,7 +299,7 @@ TEST(UnpackCli, EspStopWithoutTheArmLeavesTheEntryUnstamped)
     fs::create_directories(dir);
     const auto out = dir / "packed_esp_bare.unp";
     const auto cap = dir / "cli.out";
-    const std::string cmd = std::string(kCliCommand) + " unpack \"" + sample.string() + "\" -o \"" +
+    const std::string cmd = std::string(kCliCommand) + " unpack --host-system-modules \"" + sample.string() + "\" -o \"" +
                             out.string() + "\" --stop esp -b 50M --timeout-ms 300000";
     const std::string full = cmd + " > \"" + cap.string() + "\" 2>&1";
     const auto rc = std::system(full.c_str());
@@ -325,7 +325,7 @@ TEST(UnpackCli, ReportOverrideWritesOnlyThere)
     const auto out = dir / "packed.exe.unp";
     const auto report = dir / "custom.report.json";
 
-    const auto cmd = std::string(kCliCommand) + " unpack \"" + sample.string() + "\" -o \"" +
+    const auto cmd = std::string(kCliCommand) + " unpack --host-system-modules \"" + sample.string() + "\" -o \"" +
                      out.string() + "\" --report \"" + report.string() + "\"";
     const auto cap = dir / "cli.out";
     const std::string full = cmd + " > \"" + cap.string() + "\" 2>&1";
@@ -451,7 +451,7 @@ TEST(UnpackCli, X86SampleInputIsRejectedExplicitly)
 
     const auto out = dir / "x86.unp";
     const auto [unpack_rc, unpack_out] =
-        run("unpack \"" + sample.string() + "\" -o \"" + out.string() + "\"");
+        run("unpack --host-system-modules \"" + sample.string() + "\" -o \"" + out.string() + "\"");
     EXPECT_NE(unpack_rc, 0) << unpack_out;
     EXPECT_NE(unpack_out.find("32-bit sample input"), std::string::npos) << unpack_out;
     EXPECT_FALSE(fs::exists(out));

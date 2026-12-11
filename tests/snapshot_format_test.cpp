@@ -721,4 +721,184 @@ TEST(SnapshotFormat, V3DuplicatePhysicalClockBlockRejected)
     EXPECT_TRUE(!in.eof()) << "fixture must actually carry a trailing block";
 }
 
+// The v3 sources block rides after the clock block (the last trailing
+// block). Round trip: the rows the writer emitted come back field-equal, in
+// the emitted order.
+TEST(SnapshotFormat, V3SourcesRoundTrip)
+{
+    const std::vector<snapshot::ModuleSource> rows{
+        snapshot::ModuleSource{"kernel32.dll", 0x7FF600000000ULL,
+                               snapshot::kModuleSourceHostSystem},
+        snapshot::ModuleSource{"ntdll.dll", 0x7FF700000000ULL,
+                               snapshot::kModuleSourceHostSystem},
+    };
+    std::ostringstream out;
+    {
+        snapshot::Writer writer{out};
+        ASSERT_TRUE(writer.write_header(snapshot::Header{
+            .version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
+        ASSERT_TRUE(writer.write_registers(test_registers()));
+        ASSERT_TRUE(writer.write_metadata(test_metadata()));
+        ASSERT_TRUE(writer.write_region(region_with_content(), region_content().data()));
+        ASSERT_TRUE(writer.finalize_region_count());
+        ASSERT_TRUE(writer.write_clock(test_clock()));
+        ASSERT_TRUE(writer.write_sources(rows));
+    }
+    std::istringstream in(out.str());
+    snapshot::Reader reader{in};
+    ASSERT_TRUE(reader.read_header().has_value());
+    ASSERT_TRUE(reader.read_registers().has_value());
+    ASSERT_TRUE(reader.read_metadata().has_value());
+    ASSERT_TRUE(reader.read_region().has_value());
+    ASSERT_TRUE(reader.read_clock().has_value());
+    const auto sources = reader.read_sources_optional();
+    ASSERT_TRUE(sources.has_value()) << snapshot::error_message(sources.error());
+    ASSERT_TRUE(sources->has_value());
+    EXPECT_EQ((*sources)->size(), rows.size());
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        EXPECT_EQ((**sources)[i].name, rows[i].name);
+        EXPECT_EQ((**sources)[i].base, rows[i].base);
+        EXPECT_EQ((**sources)[i].source, rows[i].source);
+    }
+    // exactly one sources block per container
+    const auto again = reader.read_sources_optional();
+    ASSERT_FALSE(again.has_value());
+    EXPECT_EQ(again.error(), snapshot::Error::kBadSources);
+}
+
+// An empty table is written as a zero-count block ("enumerated, none
+// resident") and reads back as an empty row set - distinct from a container
+// that never carried the block.
+TEST(SnapshotFormat, V3SourcesEmptyTableRoundTrips)
+{
+    std::ostringstream out;
+    {
+        snapshot::Writer writer{out};
+        ASSERT_TRUE(writer.write_header(snapshot::Header{
+            .version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
+        ASSERT_TRUE(writer.write_registers(test_registers()));
+        ASSERT_TRUE(writer.write_metadata(test_metadata()));
+        ASSERT_TRUE(writer.write_region(region_with_content(), region_content().data()));
+        ASSERT_TRUE(writer.finalize_region_count());
+        ASSERT_TRUE(writer.write_clock(test_clock()));
+        ASSERT_TRUE(writer.write_sources({}));
+    }
+    std::istringstream in(out.str());
+    snapshot::Reader reader{in};
+    ASSERT_TRUE(reader.read_header().has_value());
+    ASSERT_TRUE(reader.read_registers().has_value());
+    ASSERT_TRUE(reader.read_metadata().has_value());
+    ASSERT_TRUE(reader.read_region().has_value());
+    ASSERT_TRUE(reader.read_clock().has_value());
+    const auto sources = reader.read_sources_optional();
+    ASSERT_TRUE(sources.has_value());
+    ASSERT_TRUE(sources->has_value());
+    EXPECT_TRUE((*sources)->empty());
+}
+
+// A legacy v3 container (clock block, no sources block): the read is
+// non-destructive and reports absence.
+TEST(SnapshotFormat, V3SourcesAbsentReturnsNullopt)
+{
+    std::istringstream in(canonical_v3_snapshot());
+    snapshot::Reader reader{in};
+    ASSERT_TRUE(reader.read_header().has_value());
+    ASSERT_TRUE(reader.read_registers().has_value());
+    ASSERT_TRUE(reader.read_metadata().has_value());
+    for (std::uint32_t i = 0; i < 2; ++i) {
+        ASSERT_TRUE(reader.read_region().has_value());
+    }
+    ASSERT_TRUE(reader.read_clock().has_value());
+    const auto sources = reader.read_sources_optional();
+    ASSERT_TRUE(sources.has_value());
+    EXPECT_FALSE(sources->has_value());
+    // nothing was consumed: the stream sits exactly at EOF
+    EXPECT_EQ(in.peek(), std::char_traits<char>::eof());
+}
+
+// v1/v2 containers predate the block: the read is a named rejection, not a
+// presence/absence decision.
+TEST(SnapshotFormat, ReadSourcesOnV1AndV2IsRejected)
+{
+    for (const auto version : {snapshot::kVersion, snapshot::kVersionV2}) {
+        std::ostringstream out;
+        snapshot::Writer writer{out};
+        ASSERT_TRUE(writer.write_header(snapshot::Header{.version = version,
+                                                         .bitness = snapshot::kBitness64}));
+        ASSERT_TRUE(writer.write_registers(test_registers()));
+        ASSERT_TRUE(writer.write_metadata(test_metadata()));
+        ASSERT_TRUE(writer.write_region(region_with_content(), region_content().data()));
+        ASSERT_TRUE(writer.finalize_region_count());
+        std::istringstream in(out.str());
+        snapshot::Reader reader{in};
+        ASSERT_TRUE(reader.read_header().has_value());
+        ASSERT_TRUE(reader.read_registers().has_value());
+        ASSERT_TRUE(reader.read_metadata().has_value());
+        ASSERT_TRUE(reader.read_region().has_value());
+        EXPECT_EQ(reader.read_sources_optional().error(), snapshot::Error::kBadSources);
+    }
+}
+
+TEST(SnapshotFormat, V3SourcesTruncatedPayloadIsRejected)
+{
+    std::ostringstream out;
+    {
+        snapshot::Writer writer{out};
+        ASSERT_TRUE(writer.write_header(snapshot::Header{
+            .version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
+        ASSERT_TRUE(writer.write_registers(test_registers()));
+        ASSERT_TRUE(writer.write_metadata(test_metadata()));
+        ASSERT_TRUE(writer.write_region(region_with_content(), region_content().data()));
+        ASSERT_TRUE(writer.finalize_region_count());
+        ASSERT_TRUE(writer.write_clock(test_clock()));
+        ASSERT_TRUE(writer.write_sources({snapshot::ModuleSource{"ntdll.dll", 0x1000,
+                                                                  snapshot::kModuleSourceHostSystem}}));
+    }
+    std::string bytes = out.str();
+    bytes.resize(bytes.size() - 4); // cut the row's name bytes mid-payload
+    std::istringstream in(bytes);
+    snapshot::Reader reader{in};
+    ASSERT_TRUE(reader.read_header().has_value());
+    ASSERT_TRUE(reader.read_registers().has_value());
+    ASSERT_TRUE(reader.read_metadata().has_value());
+    ASSERT_TRUE(reader.read_region().has_value());
+    ASSERT_TRUE(reader.read_clock().has_value());
+    const auto sources = reader.read_sources_optional();
+    ASSERT_FALSE(sources.has_value());
+    EXPECT_EQ(sources.error(), snapshot::Error::kTruncated);
+}
+
+TEST(SnapshotFormat, V3SourcesOversizedRowIsRejected)
+{
+    std::ostringstream out;
+    {
+        snapshot::Writer writer{out};
+        ASSERT_TRUE(writer.write_header(snapshot::Header{
+            .version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
+        ASSERT_TRUE(writer.write_registers(test_registers()));
+        ASSERT_TRUE(writer.write_metadata(test_metadata()));
+        ASSERT_TRUE(writer.write_region(region_with_content(), region_content().data()));
+        ASSERT_TRUE(writer.finalize_region_count());
+        ASSERT_TRUE(writer.write_clock(test_clock()));
+        // a name past the row cap must be refused by the writer itself
+        const std::string huge(snapshot::kMaxSourceNameBytes + 1, 'x');
+        EXPECT_EQ(writer.write_sources({snapshot::ModuleSource{huge, 0x1000,
+                                                               snapshot::kModuleSourceHostSystem}})
+                      .error(),
+                  snapshot::Error::kBadSources);
+    }
+}
+
+TEST(SnapshotFormat, WriteSourcesRequiresV3Header)
+{
+    std::ostringstream out;
+    snapshot::Writer writer{out};
+    ASSERT_TRUE(writer.write_header(
+        snapshot::Header{.version = snapshot::kVersionV2, .bitness = snapshot::kBitness64}));
+    EXPECT_EQ(writer.write_sources({snapshot::ModuleSource{"ntdll.dll", 0x1000,
+                                                           snapshot::kModuleSourceHostSystem}})
+                  .error(),
+              snapshot::Error::kBadSources);
+}
+
 } // namespace

@@ -105,6 +105,40 @@ inline constexpr std::size_t kClockBlockSize = kClockCpuid0x16Offset + 3 * sizeo
 inline constexpr std::uint32_t kClockPayloadSize =
     static_cast<std::uint32_t>(kClockBlockSize - kClockBaseTscOffset);
 
+// v3 trailing module-source block (the host-route provenance table):
+// marker | count (u32) | count rows of { name_len (u32) | name (UTF-8,
+// folded, with extension) | base (u64) | source (u8) }. Field-level
+// little-endian, like every other block. Written by the Windows host
+// capture so a photographed world's system-module provenance rides in
+// the container; the last trailing block, after the clock block. The
+// source byte is the producer's class spelling index - the capture
+// writes 1 (host-system, the System32/SysWOW64 route) - the snapshot
+// format itself stays engine-enum-free, so the reader validates shape
+// and bounds only and the engine rejects a class it does not know.
+inline constexpr std::uint8_t kSourcesMarker[7] = {'M', 'O', 'D', 'S', 'R', 'C', '1'};
+inline constexpr std::size_t kSourcesCountOffset = sizeof kSourcesMarker;
+inline constexpr std::size_t kSourcesRowNameLenOffset = 0;
+inline constexpr std::size_t kSourcesRowBaseOffset = kSourcesRowNameLenOffset + sizeof(std::uint32_t);
+inline constexpr std::size_t kSourcesRowSourceOffset = kSourcesRowBaseOffset + sizeof(std::uint64_t);
+inline constexpr std::size_t kSourcesRowFixedSize = kSourcesRowSourceOffset + sizeof(std::uint8_t);
+// Bounds keep a corrupt file from driving huge allocations; a photographed
+// world's system-module set sits far below them.
+inline constexpr std::uint32_t kMaxSourcesCount = 256;
+inline constexpr std::uint32_t kMaxSourceNameBytes = 260;
+
+// One photographed-world module's provenance row.
+struct ModuleSource {
+    std::string name{};   // folded, with extension ("ntdll.dll")
+    std::uint64_t base{}; // the module's load base in the captured world
+    std::uint8_t source{}; // producer class index (1 = host-system today)
+};
+
+// Producer class indices for ModuleSource::source; the engine's
+// SystemModuleSource enum mirrors this order (keep both in sync - the reader
+// validates against the engine enum's range).
+inline constexpr std::uint8_t kModuleSourceSynthetic = 0;
+inline constexpr std::uint8_t kModuleSourceHostSystem = 1;
+
 // Canonical x64 GPR order: rax rcx rdx rbx rsp rbp rsi rdi r8..r15.
 enum class Gpr : std::uint8_t {
     kRax = 0,
@@ -230,6 +264,7 @@ enum class Error {
     kBadContent,         // content flag is neither absent nor present
     kBadPending,         // pending-module block invalid or out of place
     kBadClock,           // clock-policy block invalid, out of place, or repeated
+    kBadSources,         // module-source block invalid, out of place, or repeated
 };
 
 std::string_view error_message(Error error);
@@ -260,6 +295,12 @@ class Writer {
     // after finalize_region_count and - on the engine's production paths -
     // after write_pending (trailing block order: pending, then clock).
     std::expected<void, Error> write_clock(const ClockPolicy& clock);
+    // Appends the module-source (provenance) block: one row per photographed
+    // system module. Only valid on kVersionV3; call once, after the clock
+    // block (it is the last trailing block). An empty list is written as an
+    // explicit zero-count block - "enumerated and found none", distinct from
+    // a legacy container that never recorded provenance.
+    std::expected<void, Error> write_sources(const std::vector<ModuleSource>& sources);
 
   private:
     std::expected<void, Error> write_bytes(const void* data, std::size_t size);
@@ -268,6 +309,7 @@ class Writer {
     std::uint32_t region_count_{};
     std::uint32_t header_version_{kVersion}; // write_pending: v2/v3, write_clock: v3
     bool clock_written_{false};              // write_clock is once-per-file
+    bool sources_written_{false};            // write_sources is once-per-file
 };
 
 class Reader {
@@ -300,6 +342,14 @@ class Reader {
     // payload mismatch or an engine-unsafe policy (zero blocks_per_tick or
     // zero qpc_frequency) is kBadClock.
     std::expected<ClockPolicy, Error> read_clock();
+    // Reads the trailing module-source block. v3 only, at most one, after
+    // the clock block: nullopt (nothing consumed) when the next bytes do not
+    // open a sources block - the legacy shape for every pre-provenance
+    // container; a second call, or a first call on a v1/v2 file, is
+    // kBadSources. A sources-like first byte commits to a full strict parse:
+    // any malformed byte, out-of-range count/name, or trailing repeat is a
+    // named error.
+    std::expected<std::optional<std::vector<ModuleSource>>, Error> read_sources_optional();
 
   private:
     Error read_bytes(void* data, std::size_t size);
@@ -307,12 +357,16 @@ class Reader {
     // read_pending_optional: caller has gated header/once and committed to a
     // pending-like first byte.
     std::expected<PendingModule, Error> parse_pending_block();
+    // The strict sources parse behind read_sources_optional: caller has
+    // gated header/once and committed to a sources-like first byte.
+    std::expected<std::vector<ModuleSource>, Error> parse_sources_block();
 
     std::istream& in_;
     std::uint8_t header_bitness{kBitness64}; // captured from read_header
     std::uint32_t header_version{kVersion};  // captured from read_header
     bool pending_read_{false};
     bool clock_read_{false};
+    bool sources_read_{false};
 };
 
 } // namespace sheller::snapshot

@@ -205,7 +205,7 @@ UnpackOutcome unpack_sample_impl(const std::filesystem::path& sample, const Unpa
     api::detail::Wiring wiring;
     const bool directory_mode = !options.system_modules_dir.empty();
 #ifdef _WIN32
-    if (!directory_mode) {
+    if (!directory_mode && options.host_system_modules) {
         capture::Options capture_options;
         capture_options.sample_path = sample;
         capture_options.shellcode = options.shellcode;
@@ -218,6 +218,20 @@ UnpackOutcome unpack_sample_impl(const std::filesystem::path& sample, const Unpa
     } else
 #endif
     {
+#ifdef _WIN32
+        if (!directory_mode) {
+            // The pinned directory is the default route; the library never
+            // captures the host implicitly. Named and actionable, never a
+            // silent fallback to a capture-host-dependent world.
+            AnalysisArtifacts artifacts;
+            artifacts.instrumented = false;
+            return fail(AnalysisFailure::Kind::kCapture,
+                        "no pinned system-module directory resolved; pass system_modules_dir "
+                        "(or --system-modules) or opt into host capture with host_system_modules "
+                        "(or --host-system-modules)",
+                        std::move(artifacts), std::nullopt, capture::Status::kCaptureFailed);
+        }
+#endif
         if (!directory_mode && options.synthetic_module_dir.empty()) {
             AnalysisArtifacts artifacts;
             artifacts.instrumented = false;

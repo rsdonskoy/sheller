@@ -25,6 +25,8 @@
 
 #include <windows.h>
 
+#include <tlhelp32.h>
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -32,6 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cwctype>
 #include <expected>
 #include <filesystem>
 #include <format>
@@ -1070,6 +1073,63 @@ class SnapshotFileBuffer : public std::streambuf {
     HANDLE file_;
 };
 
+// The v3 sources block's producer: walk the suspended sample's module list
+// and attribute every resident system module by the host directory that
+// delivered it. Only System32 / SysWOW64 modules are host-dependence facts
+// (the sample's own image and private DLLs are not). Enumeration failure is
+// a named capture failure - silently dropping the table would make a
+// host-dependent container look self-contained again.
+std::expected<std::vector<snapshot::ModuleSource>, Result>
+enumerate_system_module_sources(const SpawnedSample& sample)
+{
+    std::vector<std::pair<std::wstring, std::uint8_t>> prefixes;
+    wchar_t directory[MAX_PATH];
+    if (const UINT length = GetSystemDirectoryW(directory, MAX_PATH);
+        length != 0 && length < MAX_PATH) {
+        prefixes.emplace_back(std::wstring(directory, length) + L"\\",
+                              snapshot::kModuleSourceHostSystem);
+    }
+    if (const UINT length = GetSystemWow64DirectoryW(directory, MAX_PATH);
+        length != 0 && length < MAX_PATH) {
+        prefixes.emplace_back(std::wstring(directory, length) + L"\\",
+                              snapshot::kModuleSourceHostSystem);
+    }
+    if (prefixes.empty()) {
+        return std::unexpected(fail(Status::kCaptureFailed, "cannot resolve the system directories"));
+    }
+    UniqueObjectHandle module_snapshot{
+        CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32,
+                                 GetProcessId(sample.proc_handle.get()))};
+    if (module_snapshot.get() == nullptr || module_snapshot.get() == INVALID_HANDLE_VALUE) {
+        return std::unexpected(
+            fail(Status::kCaptureFailed, "cannot enumerate the sample's modules"));
+    }
+    std::vector<snapshot::ModuleSource> rows;
+    MODULEENTRY32W entry{.dwSize = sizeof(MODULEENTRY32W)};
+    for (BOOL more = Module32FirstW(module_snapshot.get(), &entry); more != FALSE;
+         more = Module32NextW(module_snapshot.get(), &entry)) {
+        const std::wstring path{entry.szExePath};
+        for (const auto& [prefix, source] : prefixes) {
+            if (path.size() >= prefix.size() &&
+                _wcsnicmp(path.data(), prefix.data(), prefix.size()) == 0) {
+                // fold the name (the report table compares folded names)
+                std::string name;
+                name.reserve(lstrlenW(entry.szModule));
+                for (const wchar_t* cursor = entry.szModule; *cursor != L'\0'; ++cursor) {
+                    const auto folded = static_cast<wchar_t>(towlower(*cursor));
+                    const auto narrow = static_cast<char>(folded & 0x7F);
+                    name.push_back(narrow);
+                }
+                rows.push_back(snapshot::ModuleSource{
+                    std::move(name), reinterpret_cast<std::uintptr_t>(entry.modBaseAddr), source});
+                break;
+            }
+        }
+    }
+    std::ranges::sort(rows, {}, &snapshot::ModuleSource::base);
+    return rows;
+}
+
 // The writer sequence both entries share: photograph the suspended sample
 // into the container (pending module and clock block included).
 Result capture_into_stream(SpawnedSample& sample, const EffectiveCapture& effective,
@@ -1091,6 +1151,13 @@ Result capture_into_stream(SpawnedSample& sample, const EffectiveCapture& effect
         }
     }
     if (const auto written = writer.write_clock(snapshot::default_clock_policy()); !written) {
+        return fail(Status::kWriteFailed, std::string(snapshot::error_message(written.error())));
+    }
+    const auto sources = enumerate_system_module_sources(sample);
+    if (!sources) {
+        return sources.error();
+    }
+    if (const auto written = writer.write_sources(*sources); !written) {
         return fail(Status::kWriteFailed, std::string(snapshot::error_message(written.error())));
     }
     return {Status::kOk, *captured};
