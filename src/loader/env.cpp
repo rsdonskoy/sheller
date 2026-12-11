@@ -86,6 +86,30 @@ std::array<std::vector<std::size_t>, 3> chain_sequences(const std::size_t count,
     return out;
 }
 
+// Writes the deterministic ProcessParameters environment block and points the
+// Environment field at it: one ASCII variable in UTF-16LE, NUL-terminated,
+// with the block's terminating NUL implicit (the page is zero-initialized).
+// x64 keeps the pointer at +0x80 with its byte size at +0x88; x86 keeps a
+// 32-bit pointer at +0x40 with its byte size at +0x44.
+void write_environment_block(std::vector<std::uint8_t>& env, const std::uint64_t params_off,
+                             const std::uint64_t block_va, const bool x64)
+{
+    constexpr std::string_view kVariable = "SHELLER_CONSTRUCTED=1";
+    std::size_t at = static_cast<std::size_t>(kEnvEnvironmentOffset);
+    for (const char ch : kVariable) {
+        env[at++] = static_cast<std::uint8_t>(ch);
+        env[at++] = 0; // UTF-16LE
+    }
+    const std::uint64_t block_bytes = (kVariable.size() + 1) * 2; // text + terminator
+    if (x64) {
+        store64(env, params_off + 0x80, block_va);    // Environment
+        store64(env, params_off + 0x88, block_bytes); // EnvironmentSize
+    } else {
+        store32(env, params_off + 0x40, static_cast<std::uint32_t>(block_va));
+        store32(env, params_off + 0x44, static_cast<std::uint32_t>(block_bytes));
+    }
+}
+
 } // namespace
 
 std::expected<EnvironmentBuild, EnvNameTooLong>
@@ -130,6 +154,13 @@ build_environment(const std::uint64_t env_base, const std::uint64_t image_base,
 
     // -- ProcessParameters page (env[0x2000..0x3000]) --
     store32(env, kEnvParamsOffset, 0x1000);
+    // RTL_USER_PROCESS_PARAMETERS.Environment (+0x80) and EnvironmentSize
+    // (+0x88): one deterministic variable in a NUL-terminated UTF-16 block at
+    // kEnvEnvironmentOffset. Left zero (as it was), the guest's
+    // GetEnvironmentStringsW walks a NULL pointer and the CRT wide-char scan
+    // faults - the measured divergence on tests/packed.dll, where the host
+    // world carries a real block in this field.
+    write_environment_block(env, kEnvParamsOffset, env_base + kEnvEnvironmentOffset, true);
 
     // -- Ldr area (env[0x3000..0x13000]) --
     // PEB_LDR_DATA header
@@ -254,6 +285,10 @@ build_environment_x86(const std::uint64_t env_base, const std::uint64_t image_ba
 
     // -- ProcessParameters page (env[0x2000..0x3000]) --
     store32(env, kEnvParamsOffset, 0x1000);
+    // Same fidelity fix as the x64 builder: a real environment block behind
+    // the 32-bit Environment field, so a guest's GetEnvironmentStringsW does
+    // not walk a NULL pointer.
+    write_environment_block(env, kEnvParamsOffset, env_base + kEnvEnvironmentOffset, false);
 
     // -- Ldr area (env[0x3000..0x13000]) --
     // PEB_LDR_DATA32 header: Length 0x30, Initialized; the three LIST_ENTRY32

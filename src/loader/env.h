@@ -21,7 +21,18 @@ inline constexpr std::uint64_t kEnvTebOffset = 0x0000;
 inline constexpr std::uint64_t kEnvPebOffset = 0x1000;
 inline constexpr std::uint64_t kEnvParamsOffset = 0x2000;
 inline constexpr std::uint64_t kEnvLdrOffset = 0x3000;
-inline constexpr std::uint64_t kEnvBlockSize = 0x13000;
+// The ProcessParameters environment block: one deterministic page after the
+// Ldr area. RTL_USER_PROCESS_PARAMETERS.Environment points here, so a guest's
+// GetEnvironmentStringsW walks a NUL-terminated UTF-16 block instead of a
+// NULL pointer (the measured packed.dll divergence: the constructed world
+// left Environment zero and the CRT's wide-char scan then faulted).
+inline constexpr std::uint64_t kEnvEnvironmentOffset = 0x13000;
+inline constexpr std::uint64_t kEnvEnvironmentBytes = 0x1000;
+// Written as the summed literal: tools/container_size_bound.py parses this
+// constant textually (a literal, not an expression) to derive the crafted
+// container's size bound.
+inline constexpr std::uint64_t kEnvBlockSize = 0x14000;
+static_assert(kEnvBlockSize == kEnvEnvironmentOffset + kEnvEnvironmentBytes);
 
 // Per-module LDR_DATA_TABLE_ENTRY stride and field offsets (x64 Win10/11
 // shape the by-hash shells walk: InLoadOrder node, DllBase at +0x30,
