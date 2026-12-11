@@ -115,7 +115,11 @@ inline constexpr std::uint64_t kLoaderStackBase = 0x300000000ULL;
 inline constexpr std::uint64_t kLoaderStackSize = 0x100000;
 inline constexpr std::uint64_t kLoaderStackTop = kLoaderStackBase + kLoaderStackSize;
 inline constexpr std::uint64_t kLoaderEnvBase = 0x330000000ULL;
-inline constexpr std::uint64_t kLoaderEnvBlockSize = 0x13000;
+// The environment block the constructed world maps. The TEB/PEB/params/Ldr
+// pages fill [0, 0x13000); one more page carries the ProcessParameters
+// environment block itself (see kEnvEnvironmentOffset in loader/env.h) - the
+// page GetEnvironmentStringsW reads through RTL_USER_PROCESS_PARAMETERS.
+inline constexpr std::uint64_t kLoaderEnvBlockSize = 0x14000;
 
 enum class GuestMode { kX64, kX86 };
 
