@@ -942,6 +942,20 @@ endif()
   target_include_directories(boundary_metadata_test PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine")
   target_link_libraries(boundary_metadata_test PRIVATE GTest::gtest_main sheller_engine)
+
+  # Directory-mode replay-time file contract (design 3.3): the system-
+  # directory classification edges - the refused tree, the component
+  # boundary (System32x is not System32), case/separator variations, and
+  # the non-system paths that must keep serving. Windows-only: the helper
+  # classifies the live host's System32/SysWOW64 spellings.
+  if(WIN32)
+    add_executable(system_dir_refusal_test system_dir_refusal_test.cpp)
+    target_include_directories(system_dir_refusal_test PRIVATE
+      "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine")
+    target_link_libraries(system_dir_refusal_test PRIVATE GTest::gtest_main sheller_engine)
+    sheller_apply_common(system_dir_refusal_test)
+    add_test(NAME system_dir_refusal COMMAND system_dir_refusal_test)
+  endif()
   sheller_apply_common(boundary_metadata_test)
   add_test(NAME boundary_metadata COMMAND boundary_metadata_test)
 

@@ -7,9 +7,14 @@
 #include "../syscalls/syscall_number_map.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <fstream>
 #include <iterator>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace sheller::engine {
 namespace {
@@ -542,6 +547,56 @@ bool is_dos_drive_name(const std::u16string& wide)
     return alpha && (wide.size() == 1 || (wide.size() == 2 && wide[1] == u':'));
 }
 
+// Directory mode's replay-time file contract (design 3.3): a pinned
+// world's file opens may never serve the replay host's own system
+// directories - the bytes there are a host-dependence fact (the exact leak
+// this change exists to kill), and on a corpus-less replay host the pinned
+// directory is not even present to serve instead. The honest answer is the
+// one the KnownDlls path already gives: OBJECT_NAME_NOT_FOUND, so the
+// replayed loader keeps the real missing-object failure path. Windows-host-
+// only by construction: on other hosts no "C:\Windows\..." path exists to
+// probe, so the check has nothing to do there.
+#ifdef _WIN32
+bool under_replay_host_system_directory(const std::filesystem::path& host_path)
+{
+    const auto folded = [](std::string s) {
+        std::transform(s.begin(), s.end(), s.begin(), [](const unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+        return s;
+    };
+    const auto under = [&folded](const char* const root, const std::size_t length,
+                                 const std::string& norm) {
+        if (root == nullptr || length == 0) {
+            return false;
+        }
+        const auto base =
+            folded(std::filesystem::path(std::string(root, length)).lexically_normal().string());
+        if (norm == base) {
+            return true;
+        }
+        // a component-boundary prefix match, not a sibling ("System32x"
+        // must not match the "System32" root)
+        return norm.size() > base.size() && norm.compare(0, base.size(), base) == 0 &&
+               (base.back() == '/' || base.back() == '\\' || norm[base.size()] == '/' ||
+                norm[base.size()] == '\\');
+    };
+    const auto norm = folded(host_path.lexically_normal().string());
+    char directory[MAX_PATH] = {};
+    if (const auto len = GetSystemDirectoryA(directory, sizeof directory); len != 0) {
+        if (under(directory, len, norm)) {
+            return true;
+        }
+    }
+    if (const auto len = GetSystemWow64DirectoryA(directory, sizeof directory); len != 0) {
+        if (under(directory, len, norm)) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 // Resolve a guest OBJECT_ATTRIBUTES' ObjectName to a host filesystem path.
 // Returns nullopt when the name is unreadable or the host object is absent
 // (the failure status rides the outcome). Existing directories - including
@@ -617,6 +672,23 @@ std::optional<ResolvedGuestPath> resolve_guest_file_path(SyscallRunState& state_
     // replay host's CWD (which is wherever sheller itself was launched)
     const auto host_path = guest_path.is_relative() ? state_.relative_base / guest_path
                                                     : std::filesystem::absolute(guest_path, ec);
+#ifdef _WIN32
+    // Directory mode (pinned world): an absolute guest path into the replay
+    // host's own system directories is refused, never served - the bytes
+    // there would make the run a function of the replay host. The sample's
+    // own files (relative paths) and every non-system absolute path keep
+    // resolving exactly as before.
+    if (state_.directory_mode && !guest_path.is_relative() &&
+        under_replay_host_system_directory(host_path)) {
+        if (diag::file_on()) {
+            diag::emit(sheller::log::level::kDebug, diag::file_on(),
+                       "[file] guest={} refused: replay-host system directory in directory mode",
+                       guest_path.string());
+        }
+        outcome.status = syscalls::kStatusObjectNameNotFound;
+        return std::nullopt;
+    }
+#endif
     const bool directory = !ec && std::filesystem::is_directory(host_path, ec);
     {
         // Diagnostic file-open trace: what the guest asked for, and whether
