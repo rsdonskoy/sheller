@@ -1138,18 +1138,28 @@ finish_run(SyscallRunState& state, PreparedGuest& guest, const SyscallRunOptions
         }
     }
 
-    // The boundary-trap stop: a deliberate, named termination - never a
-    // crash, never a budget expiry, never a completed call.
+    // The boundary-trap stop: a deliberate, named stop at an instruction the
+    // engine has no answer for. It is NOT the world's end on its own - the
+    // trap hook stops the current leg only, and the run loop continues, so a
+    // guest that recovers (a packed payload's CRT resuming after a
+    // kernelbase-internal call) can still reach its own termination. Only a
+    // run that never terminates is a trap failure; a later genuine
+    // termination wins and the trap degrades to the diagnostic line below.
+    const bool trap_ended_the_run = state.boundary_trap.fired && !state.terminated;
     if (state.boundary_trap.fired) {
-        stats.terminated = false;
         auto detail = std::format("boundary-trap: {}!{} (ordinal {}) at 0x{:x} called from 0x{:x}",
                                   state.boundary_trap.module, state.boundary_trap.name,
                                   state.boundary_trap.ordinal, state.boundary_trap.va,
                                   state.boundary_trap.caller);
         sheller::log::write(sheller::log::level::kWarning, "sheller run: " + detail);
-        SyscallRunFailure failure{SyscallRunError::kBoundaryTrap, 0, stats, {}};
-        failure.detail = std::move(detail);
-        return std::unexpected(failure);
+        if (trap_ended_the_run) {
+            stats.terminated = false;
+            SyscallRunFailure failure{SyscallRunError::kBoundaryTrap, 0, stats, {}};
+            failure.detail = std::move(detail);
+            return std::unexpected(failure);
+        }
+        // The guest recovered and terminated after the trap: the termination
+        // stands, and the trap line above already named the stop it survived.
     }
     // unicorn2 stops silently (UC_ERR_OK) when the count or the timeout
     // expires; only real emulation faults come back as errors here.
