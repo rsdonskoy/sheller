@@ -789,18 +789,14 @@ std::expected<LoadedSnapshot, RebuildFailure> load_snapshot_stream(std::istream&
         return std::unexpected(replay_metadata.error());
     }
     loaded.replay_metadata = std::move(*replay_metadata);
-    // v2 carries exactly one pending-module block (the DLL-input route's
-    // sample bytes); a v2 file that ends before it, or a malformed block, is
-    // not a loadable container. A second physical block (or any trailing
-    // byte) after the first is likewise rejected - the format defines one
-    // block per container, and a silent tail would let hand-built doubles
-    // through. v1 files stop at the region table - unchanged behavior.
     // v3 carries the optional pending block (same DLL route) plus exactly one
     // clock-policy block, in that order. "Absent" is the optional read's
     // nullopt; every other pending outcome - including a block that starts
     // like pending and then fails its bounds - is a named rejection. A v3
-    // file without a complete clock block, or with any trailing byte after
-    // it, is not loadable.
+    // file without a complete clock block is not loadable. The clock block
+    // may be followed by the optional module-source (provenance) block - the
+    // host-capture route's recorded system-module origins - and any trailing
+    // byte after it is likewise rejected.
     if (loaded.header.version == snapshot::kVersionV2) {
         auto pending = reader.read_pending();
         if (!pending) {
@@ -829,6 +825,15 @@ std::expected<LoadedSnapshot, RebuildFailure> load_snapshot_stream(std::istream&
                 std::string{"clock: "} + std::string{snapshot::error_message(clock.error())}));
         }
         loaded.clock_policy = std::move(*clock);
+        auto sources = reader.read_sources_optional();
+        if (!sources) {
+            return std::unexpected(failure(
+                RebuildError::kBadSnapshot,
+                std::string{"sources: "} + std::string{snapshot::error_message(sources.error())}));
+        }
+        if (sources->has_value()) {
+            loaded.module_sources = std::move(**sources);
+        }
         char trailing = 0;
         in.read(&trailing, 1);
         if (in.gcount() != 0) {
@@ -1376,6 +1381,23 @@ prepare_guest_stream(std::istream& in, const bool execution_prep, const Wow64Stu
                 failure(RebuildError::kBadSnapshot,
                         std::string{"resident-world attach rejected: "} +
                             std::string{syscall_run_error_message(attached.error())}));
+        }
+    }
+    // Last: the v3 sources block rides the snapshot; the directory attach
+    // above clears module_sources for its own table, so the captured table
+    // only reaches the guest when no directory world replaced it.
+    if (!loaded->module_sources.empty()) {
+        guest.module_sources.reserve(loaded->module_sources.size());
+        for (const auto& row : loaded->module_sources) {
+            if (row.source > static_cast<std::uint8_t>(SystemModuleSource::kFallbackSynthetic)) {
+                return std::unexpected(
+                    failure(RebuildError::kBadSnapshot,
+                            std::string{"sources block: unknown source class "} +
+                                std::to_string(row.source) + std::string{" for module "} +
+                                row.name));
+            }
+            guest.module_sources.emplace_back(
+                row.name, static_cast<SystemModuleSource>(row.source));
         }
     }
     return guest;

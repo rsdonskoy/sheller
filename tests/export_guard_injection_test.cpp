@@ -368,6 +368,11 @@ TEST(ExportGuardInjection, UnpackSampleNeverLetsAnEscapingThrowReachTheHost)
 {
     const auto sample = packed_sample();
     shared_api::UnpackOptions options{};
+    // The pinned corpus is the default route; the sweep arms allocation
+    // budgets through the real pipeline, so it opts into the host capture
+    // explicitly (inert on non-Windows hosts, where the synthetic craft
+    // route runs as before).
+    options.host_system_modules = true;
     // Outside the source tree, and per process: the work directory is created by the
     // library inside the path this test names, and tests/packed.exe is in the repository,
     // so a budget that gets far enough to reach the mkdir would leave an untracked

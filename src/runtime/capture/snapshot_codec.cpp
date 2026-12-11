@@ -36,6 +36,8 @@ std::string_view error_message(const Error error)
         return "pending-module block is invalid or out of place";
     case Error::kBadClock:
         return "clock-policy block is invalid, out of place, or repeated";
+    case Error::kBadSources:
+        return "module-source block is invalid, out of place, or repeated";
     }
     return "unknown snapshot error";
 }
@@ -193,6 +195,42 @@ std::expected<void, Error> Writer::write_clock(const ClockPolicy& clock)
     }
     clock_written_ = true;
     return write_bytes(block.data(), block.size());
+}
+
+std::expected<void, Error> Writer::write_sources(const std::vector<ModuleSource>& sources)
+{
+    if (header_version_ != kVersionV3 || sources_written_ ||
+        sources.size() > kMaxSourcesCount) {
+        return std::unexpected(Error::kBadSources);
+    }
+    return write_bytes(kSourcesMarker, sizeof kSourcesMarker)
+        .and_then([&]() -> std::expected<void, Error> {
+            std::array<std::uint8_t, sizeof(std::uint32_t)> count{};
+            le::store_le32(count.data(), static_cast<std::uint32_t>(sources.size()));
+            return write_bytes(count.data(), count.size());
+        })
+        .and_then([&]() -> std::expected<void, Error> {
+            for (const auto& source : sources) {
+                if (source.name.empty() || source.name.size() > kMaxSourceNameBytes) {
+                    return std::unexpected(Error::kBadSources);
+                }
+                std::array<std::uint8_t, kSourcesRowFixedSize> row{};
+                le::store_le32(row.data() + kSourcesRowNameLenOffset,
+                               static_cast<std::uint32_t>(source.name.size()));
+                le::store_le64(row.data() + kSourcesRowBaseOffset, source.base);
+                row[kSourcesRowSourceOffset] = source.source;
+                if (const auto written = write_bytes(row.data(), row.size()); !written) {
+                    return std::unexpected(written.error());
+                }
+                if (const auto written =
+                        write_bytes(source.name.data(), source.name.size());
+                    !written) {
+                    return std::unexpected(written.error());
+                }
+            }
+            sources_written_ = true;
+            return {};
+        });
 }
 
 Reader::Reader(std::istream& in) : in_(in)
@@ -438,6 +476,77 @@ std::expected<ClockPolicy, Error> Reader::read_clock()
     }
     clock_read_ = true;
     return clock;
+}
+
+std::expected<std::optional<std::vector<ModuleSource>>, Error> Reader::read_sources_optional()
+{
+    if (header_version != kVersionV3 || sources_read_) {
+        return std::unexpected(Error::kBadSources);
+    }
+    // Absence is decided by the first marker byte alone (the three legal
+    // trailing markers open with different bytes): anything not opening a
+    // sources block means the block is absent and the stream stays
+    // untouched. End of stream is absence too - the sources block is the
+    // last legal block, so a v3 container ending at the clock block (or
+    // after a sources block) is complete without it. A sources-like first
+    // byte commits to the full strict parse - a block that starts like
+    // sources and then fails its bounds is a corrupt container, not an
+    // absent one.
+    const int first = in_.peek();
+    if (first == std::char_traits<char>::eof()) {
+        return std::nullopt;
+    }
+    if (static_cast<std::uint8_t>(first) != kSourcesMarker[0]) {
+        return std::nullopt;
+    }
+    auto sources = parse_sources_block();
+    if (!sources) {
+        return std::unexpected(sources.error());
+    }
+    return std::optional(std::move(*sources));
+}
+
+std::expected<std::vector<ModuleSource>, Error> Reader::parse_sources_block()
+{
+    std::array<std::uint8_t, sizeof kSourcesMarker> marker{};
+    if (const Error error = read_bytes(marker.data(), marker.size()); error != Error::kNone) {
+        return std::unexpected(error);
+    }
+    if (std::memcmp(marker.data(), kSourcesMarker, sizeof kSourcesMarker) != 0) {
+        return std::unexpected(Error::kBadSources);
+    }
+    std::array<std::uint8_t, sizeof(std::uint32_t)> count_block{};
+    if (const Error error = read_bytes(count_block.data(), count_block.size());
+        error != Error::kNone) {
+        return std::unexpected(error);
+    }
+    const auto count = le::load_le32(count_block.data());
+    if (count > kMaxSourcesCount) {
+        return std::unexpected(Error::kBadSources);
+    }
+    std::vector<ModuleSource> sources;
+    sources.reserve(count);
+    for (std::uint32_t i = 0; i < count; ++i) {
+        std::array<std::uint8_t, kSourcesRowFixedSize> row{};
+        if (const Error error = read_bytes(row.data(), row.size()); error != Error::kNone) {
+            return std::unexpected(error);
+        }
+        ModuleSource source;
+        const auto name_len = le::load_le32(row.data() + kSourcesRowNameLenOffset);
+        if (name_len == 0 || name_len > kMaxSourceNameBytes) {
+            return std::unexpected(Error::kBadSources);
+        }
+        source.base = le::load_le64(row.data() + kSourcesRowBaseOffset);
+        source.source = row[kSourcesRowSourceOffset];
+        source.name.resize(name_len);
+        if (const Error error = read_bytes(source.name.data(), source.name.size());
+            error != Error::kNone) {
+            return std::unexpected(error);
+        }
+        sources.push_back(std::move(source));
+    }
+    sources_read_ = true;
+    return sources;
 }
 
 } // namespace sheller::snapshot

@@ -100,7 +100,7 @@ TEST(DllE2E, UnpackReproducesReferenceEntryPoint)
     fs::create_directories(dir);
     const auto output = dir / "packed.dll.unp";
     const auto result =
-        run_and_capture(std::format("unpack \"{}\" -o \"{}\" -b 60M --timeout-ms 300000",
+        run_and_capture(std::format("unpack --host-system-modules \"{}\" -o \"{}\" -b 60M --timeout-ms 300000",
                                     packed_dll().string(), output.string()));
     ASSERT_EQ(result.substr(0, result.find('|')), "0") << result;
     ASSERT_TRUE(fs::exists(output));
@@ -187,7 +187,7 @@ TEST(DllE2E, Xfer1StopsAtTheOepTransfer)
     fs::create_directories(dir);
     const auto output = dir / "xfer.dll.unp";
     const auto result =
-        run_and_capture(std::format("unpack \"{}\" -o \"{}\" --stop xfer=1 -b 60M --timeout-ms"
+        run_and_capture(std::format("unpack --host-system-modules \"{}\" -o \"{}\" --stop xfer=1 -b 60M --timeout-ms"
                                     " 300000",
                                     packed_dll().string(), output.string()));
     ASSERT_EQ(result.substr(0, result.find('|')), "0") << result;

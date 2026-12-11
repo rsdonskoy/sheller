@@ -23,9 +23,12 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -360,6 +363,16 @@ void report_esp_stop(const std::string_view command, const sheller::engine::EspS
 
 std::optional<fs::path> locate_synthetic_modules();
 
+// True when the outcome's provenance table names the capture host's own
+// modules - the one-line warning the operator sees at the CLI surface.
+bool artifacts_depend_on_host_modules(const sheller::AnalysisArtifacts& artifacts)
+{
+    return std::any_of(artifacts.module_sources.begin(), artifacts.module_sources.end(),
+                       [](const sheller::AnalysisModuleSource& row) {
+                           return row.source == "host-system";
+                       });
+}
+
 int run_snapshot(const std::string& input, const std::vector<std::string>& reject_specs,
                  const std::string& dump_dir, const EngineBounds& bounds,
                  const std::string& report_path, const sheller::cli::EventLevel event_level,
@@ -480,6 +493,9 @@ int run_snapshot(const std::string& input, const std::vector<std::string>& rejec
     if (!artifacts.note.empty()) {
         std::cout << std::format("sheller run: {}\n", artifacts.note);
     }
+    if (artifacts_depend_on_host_modules(artifacts)) {
+        std::cout << "sheller run: note: this container depends on the capture host's modules\n";
+    }
     return 0;
 }
 
@@ -522,11 +538,88 @@ std::optional<fs::path> locate_synthetic_modules()
     return std::nullopt;
 }
 
+// Sample bitness probe for the pinned-corpus lookup (the internal api helper
+// is not linkable from the CLI): MZ at 0, e_lfanew at 0x3C, "PE\0\0" at the
+// header, the optional-header magic there. Anything unreadable or non-PE
+// (bare shellcode) reads as x64 - the x64 corpus is the wider default.
+bool sample_is_pe32(const fs::path& sample)
+{
+    std::ifstream in(sample, std::ios::binary);
+    if (!in) {
+        return false;
+    }
+    std::array<std::uint8_t, 0x40> head{};
+    in.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()));
+    if (in.gcount() != static_cast<std::streamsize>(head.size()) || head[0] != 'M' ||
+        head[1] != 'Z') {
+        return false;
+    }
+    std::uint32_t pe_offset = 0;
+    std::memcpy(&pe_offset, head.data() + 0x3C, sizeof pe_offset);
+    std::array<std::uint8_t, 6> pe{};
+    in.seekg(static_cast<std::streamoff>(pe_offset));
+    in.read(reinterpret_cast<char*>(pe.data()), static_cast<std::streamsize>(pe.size()));
+    if (in.gcount() != static_cast<std::streamsize>(pe.size()) || pe[0] != 'P' ||
+        pe[1] != 'E' || pe[2] != 0 || pe[3] != 0) {
+        return false;
+    }
+    std::uint16_t magic = 0;
+    std::memcpy(&magic, pe.data() + 4, sizeof magic);
+    return magic == 0x10B;
+}
+
+// The pinned system-module directory for the default unpack route, in
+// precedence order: --system-modules (the caller's, handled before this),
+// SHELLER_REALDLL_DIR (_X86 for PE32 samples), then the conventional
+// <repo>/tests/corpus/real_dll/<arch> checked out next to the build tree.
+// No implicit host fallback lives here - an empty result is the caller's
+// loud failure (or the explicit --host-system-modules opt-in).
+std::optional<fs::path> locate_pinned_system_modules(const fs::path& sample)
+{
+    const bool pe32 = sample_is_pe32(sample);
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996) // getenv is fine in a CLI
+#endif
+    const char* env = std::getenv(pe32 ? "SHELLER_REALDLL_DIR_X86" : "SHELLER_REALDLL_DIR");
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+    std::error_code ec;
+    if (env != nullptr && fs::is_directory(env, ec) && !ec) {
+        return fs::path(env);
+    }
+    // the executable sits under the build tree (single- and multi-config
+    // layouts); the repo root is one step above the build directory.
+#ifdef _WIN32
+    char exe_path[MAX_PATH] = {};
+    if (GetModuleFileNameA(nullptr, exe_path, MAX_PATH) == 0) {
+        return std::nullopt;
+    }
+    const fs::path exe(exe_path);
+#else
+    const fs::path exe = fs::read_symlink("/proc/self/exe", ec);
+    if (ec) {
+        return std::nullopt;
+    }
+#endif
+    const auto& corpus = pe32 ? "tests/corpus/real_dll/x86" : "tests/corpus/real_dll/x64";
+    for (const auto& build_dir :
+         {exe.parent_path().parent_path().parent_path(),
+          exe.parent_path().parent_path().parent_path().parent_path()}) {
+        const fs::path candidate = build_dir.parent_path() / corpus;
+        if (fs::is_directory(candidate, ec) && !ec) {
+            return candidate;
+        }
+    }
+    return std::nullopt;
+}
+
 int run_unpack(std::string_view sample, std::string_view out_override, const bool keep,
                const bool shellcode, const sheller::cli::EventLevel event_level,
                const EngineBounds& bounds, const std::string& report_override,
                const std::string& save_snapshot, const std::string& system_modules_dir,
-               const bool system_modules_fallback)
+               const bool system_modules_fallback, const bool host_system_modules)
 {
     const fs::path out =
         out_override.empty() ? fs::path(std::string(sample) + ".unp") : fs::path(out_override);
@@ -558,9 +651,25 @@ int run_unpack(std::string_view sample, std::string_view out_override, const boo
                      "executable); build with synth_modules enabled\n";
         return 2;
     }
+    // The pinned directory is the default route: --system-modules wins, then
+    // SHELLER_REALDLL_DIR, then the conventional tests/corpus checkout. Only
+    // the explicit --host-system-modules opt-in reaches the capture host.
     if (!system_modules_dir.empty()) {
         options.system_modules_dir = system_modules_dir;
         options.system_modules_fallback = system_modules_fallback;
+    } else if (host_system_modules) {
+        options.host_system_modules = true;
+    } else if (const auto pinned =
+                   locate_pinned_system_modules(fs::path(std::string(sample)));
+               pinned.has_value()) {
+        options.system_modules_dir = *pinned;
+        options.system_modules_fallback = system_modules_fallback;
+    } else {
+        std::cerr << "sheller unpack: no pinned system-module directory resolved "
+                     "(looked at SHELLER_REALDLL_DIR and the tests/corpus checkout); "
+                     "pass --system-modules or opt into host capture with "
+                     "--host-system-modules\n";
+        return 2;
     }
     if (keep) {
         std::error_code ec;
@@ -653,6 +762,10 @@ int run_unpack(std::string_view sample, std::string_view out_override, const boo
                                  outcome.work_dir.string());
     }
     std::cout << std::format("sheller unpack: {}\n", outcome.output.string());
+    if (artifacts_depend_on_host_modules(outcome.artifacts)) {
+        std::cout << "sheller unpack: note: this container depends on the capture host's "
+                     "modules\n";
+    }
     return 0;
 }
 
@@ -845,6 +958,11 @@ int main(int argc, char* argv[])
                              "with --system-modules: a closure member the directory lacks falls "
                              "back to the synthetic directory and is marked in the module source "
                              "table");
+    auto unpack_host_system_modules = false;
+    unpack_command->add_flag(
+        "--host-system-modules", unpack_host_system_modules,
+        "opt into capturing the host's real system modules (host-dependent container); "
+        "the default route is the pinned corpus (SHELLER_REALDLL_DIR / tests/corpus)");
 
     // Offered by each subcommand that reaches the library, because an app-level option
     // would have to precede the subcommand name on the command line.
@@ -896,7 +1014,7 @@ int main(int argc, char* argv[])
                          .esp_stop_goal =
                              stop.has_value() ? stop->esp : sheller::engine::EspStopGoal::kNone},
             unpack_report_path, unpack_save_snapshot, unpack_system_modules_dir,
-            unpack_system_modules_fallback);
+            unpack_system_modules_fallback, unpack_host_system_modules);
     });
     add_log_level_option(capture_command);
     add_log_level_option(run_command);
