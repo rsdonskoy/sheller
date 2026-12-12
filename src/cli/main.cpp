@@ -606,7 +606,8 @@ std::optional<fs::path> locate_pinned_system_modules(const fs::path& sample)
     const auto& corpus = pe32 ? "tests/corpus/real_dll/x86" : "tests/corpus/real_dll/x64";
     for (const auto& build_dir :
          {exe.parent_path().parent_path().parent_path(),
-          exe.parent_path().parent_path().parent_path().parent_path()}) {
+          exe.parent_path().parent_path().parent_path().parent_path(),
+          exe.parent_path().parent_path().parent_path().parent_path().parent_path()}) {
         const fs::path candidate = build_dir.parent_path() / corpus;
         if (fs::is_directory(candidate, ec) && !ec) {
             return candidate;
