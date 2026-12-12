@@ -42,8 +42,12 @@ namespace sheller::engine::boundary_metadata {
 inline constexpr std::uint64_t kMetadataBase = 0x7FF500000000ULL;
 inline constexpr std::uint64_t kMetadataBaseX86 = 0x06000000ULL;
 inline constexpr std::uint64_t kMetadataMaxBytes = 0x100000;
-// the payload's semantic version - a reader that does not know it rejects
-inline constexpr std::uint32_t kSemanticVersion = 1;
+// the payload's semantic version - a reader that does not know it rejects.
+// 2: the boundary export records gained the `real` disposition (kind 7) -
+// an older reader would silently skip those rows and lose every trap stop
+// point they replaced, so pre-real containers must not be read ambiguously
+// (and this reader rejects them by version, not by guessing).
+inline constexpr std::uint32_t kSemanticVersion = 2;
 
 // The mode-selected base. A bool keeps this header free of the engine's
 // GuestMode enum (rebuild_state.h includes this header, not the reverse).

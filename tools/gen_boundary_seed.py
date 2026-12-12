@@ -21,7 +21,10 @@ import sys
 from pathlib import Path
 
 SCHEMA = 1
-KINDS = {"syscallstub": 0, "intercept": 1, "trap": 2, "compat": 3, "data": 4}
+KINDS = {"syscallstub": 0, "intercept": 1, "trap": 2, "compat": 3, "data": 4,
+         # kForwarder/kEmpty (5/6) are disposition-only in the loader enum;
+         # "real" appends at 7 so existing wire values never renumber
+         "real": 7}
 
 
 def fail(message):
@@ -199,6 +202,7 @@ def main():
         "    kSeedTrap = 2,",
         "    kSeedCompat = 3,",
         "    kSeedData = 4,",
+        "    kSeedReal = 7, // appended; 5/6 are the loader's disposition-only kinds",
         "};",
         "",
         "struct SeedExport {",

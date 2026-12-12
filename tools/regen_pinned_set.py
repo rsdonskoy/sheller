@@ -181,7 +181,10 @@ def main() -> int:
         fail("corpus ntdll is arch %r, regeneration asked for %r"
              % (fresh.get("arch"), args.arch))
 
-    HAND_KINDS = {"intercept", "compat"}  # kinds the generator can never emit
+    # kinds the generator can never emit (engine answers / hand-reviewed
+    # real-byte promotions / explicit human trap opt-outs alike) ride a
+    # regeneration by (name, ordinal)
+    HAND_KINDS = {"intercept", "compat", "real", "trap"}
     fresh_by_key = {(row.get("name", ""), row["ordinal"]): row
                     for row in fresh["exports"]}
     carried = 0
