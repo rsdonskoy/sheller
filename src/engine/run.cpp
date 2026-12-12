@@ -388,6 +388,75 @@ std::expected<void, SyscallRunFailure> run_tls_callback_legs(PreparedGuest& gues
     return {};
 }
 
+// Directory route: arm one process-attach leg. The initialiser runs with
+// DLL_PROCESS_ATTACH arguments and a zero return address. The zero is the
+// leg boundary, not a crash: the main loop runs every leg with until=0, and
+// unicorn stops the leg when rip reaches that address - the initialiser's
+// ret pops the sentinel and lands there (the same stop the main loop's
+// crash check keys on, which the boundary handler below must therefore
+// consume first).
+void arm_dll_init_leg(PreparedGuest& guest, const std::uint64_t entry_va,
+                      const std::uint64_t module_base)
+{
+    const auto& layout = layout_for(guest.guest_mode);
+    const bool x64 = guest.guest_mode == GuestMode::kX64;
+    std::uint64_t rsp = layout.stack_base + layout.stack_size - 0x1000;
+    if (!x64) {
+        // stdcall initialiser(base, reason, reserved): the stack at entry
+        // holds [esp] = return, then the three arguments, right to left.
+        rsp = (rsp - 4) & ~std::uint64_t{0x3};
+        const std::uint32_t reserved = 0;
+        rsp -= 4;
+        uc_mem_write(guest.unicorn.get(), rsp, &reserved, sizeof reserved);
+        const std::uint32_t reason = 1; // DLL_PROCESS_ATTACH
+        rsp -= 4;
+        uc_mem_write(guest.unicorn.get(), rsp, &reason, sizeof reason);
+        const auto base32 = static_cast<std::uint32_t>(module_base);
+        rsp -= 4;
+        uc_mem_write(guest.unicorn.get(), rsp, &base32, sizeof base32);
+        rsp -= 4;
+        const std::uint32_t sentinel = 0;
+        uc_mem_write(guest.unicorn.get(), rsp, &sentinel, sizeof sentinel);
+        write_rsp(guest.unicorn.get(), rsp);
+    } else {
+        rsp = (rsp - 8) & ~std::uint64_t{0xF}; // keep 16-byte alignment
+        rsp -= 8;
+        const std::uint64_t sentinel = 0;
+        uc_mem_write(guest.unicorn.get(), rsp, &sentinel, sizeof sentinel);
+        write_rsp(guest.unicorn.get(), rsp);
+        uc_reg_write(guest.unicorn.get(), UC_X86_REG_RCX, &module_base);
+        std::uint64_t reason = 1; // DLL_PROCESS_ATTACH
+        uc_reg_write(guest.unicorn.get(), UC_X86_REG_RDX, &reason);
+        std::uint64_t reserved = 0;
+        uc_reg_write(guest.unicorn.get(), UC_X86_REG_R8, &reserved);
+    }
+    write_rip(guest.unicorn.get(), entry_va);
+}
+
+// The sample's entry face, saved before the first leg and restored when the
+// queue empties: a DllMain is a full function call entitled to leave every
+// register at any ABI-legal value. Restoring only rsp/rax left the packed
+// decompressor with a clobbered rbp and it read below the image (measured).
+void save_entry_face(PreparedGuest& guest, SyscallRunState& state)
+{
+    const std::size_t gpr_count = gpr_count_for(guest.guest_mode);
+    state.dll_init_saved_gpr.assign(gpr_count, 0);
+    for (std::size_t i = 0; i < gpr_count; ++i) {
+        uc_reg_read(guest.unicorn.get(), gpr_register_for(guest.guest_mode, i),
+                    &state.dll_init_saved_gpr[i]);
+    }
+    state.dll_init_saved_rip = read_rip(guest.unicorn.get());
+}
+
+void restore_entry_face(PreparedGuest& guest, SyscallRunState& state)
+{
+    for (std::size_t i = 0; i < state.dll_init_saved_gpr.size(); ++i) {
+        uc_reg_write(guest.unicorn.get(), gpr_register_for(guest.guest_mode, i),
+                     &state.dll_init_saved_gpr[i]);
+    }
+    write_rip(guest.unicorn.get(), state.dll_init_saved_rip);
+}
+
 // Registers the run-scoped unicorn hooks: the diagnostic windows, the
 // syscall/cpuid/rdtsc instruction hooks, the behavior monitored windows,
 // the block/intr/invalid-memory hooks, the per-module intercept spans plus
@@ -675,11 +744,36 @@ run_syscalls(PreparedGuest& guest, const SyscallRunOptions& options, const FactC
     if (const auto tls = run_tls_callback_legs(guest); !tls) {
         return std::unexpected(tls.error());
     }
+    // Directory route: the mapped runtime DLLs' process attach runs as the
+    // first main-loop legs, ahead of the sample's entry. The legs ride the
+    // main loop's own resume machinery (write-prot grants, the AVX shim,
+    // exception dispatch, intercept resume) instead of a private emulation
+    // loop: a ucrtbase DllMain exercises every one of those paths. The
+    // boundary is the initialiser's ret to the zero sentinel - the until
+    // address - handled at the loop's rip-0 check. The esp window is scoped
+    // on the entry face (post legs), so install moves to that boundary for
+    // the leg route.
+    if (!guest.dll_init_entries.empty()) {
+        state.dll_init_queue = guest.dll_init_entries;
+        state.dll_init_index = 0;
+        save_entry_face(guest, state);
+        state.dll_init_legs_active = true;
+        if (log::would_log(log::level::kDebug)) {
+            log::debug(std::format(
+                "engine init leg 1/{}: entry=0x{:x} base=0x{:x}", state.dll_init_queue.size(),
+                state.dll_init_queue.front().entry_va, state.dll_init_queue.front().module_base));
+        }
+        arm_dll_init_leg(guest, state.dll_init_queue.front().entry_va,
+                         state.dll_init_queue.front().module_base);
+    }
     // The esp stop target: the entry face is the world's starting registers
     // (post TLS legs), the window comes from the static save-extent scan,
     // and a run that never asked for an esp goal returns without touching
-    // the guest.
-    esp_target::install(guest.unicorn.get(), guest, state);
+    // the guest. The leg route installs at its queue-exhaustion boundary
+    // instead, where the face is back.
+    if (state.dll_init_queue.empty()) {
+        esp_target::install(guest.unicorn.get(), guest, state);
+    }
     // Multi-leg loop: the first leg runs guest code; an exception stops the
     // leg and the next leg executes the real dispatcher (which itself runs
     // handlers and resumes the guest). Each leg is bounded by the full
@@ -688,6 +782,9 @@ run_syscalls(PreparedGuest& guest, const SyscallRunOptions& options, const FactC
     // deliveries by the dispatch guard.
     const auto entry = guest.metadata.entry_address;
     std::uint64_t begin = entry;
+    if (!state.dll_init_queue.empty()) {
+        begin = state.dll_init_queue.front().entry_va;
+    }
     uc_err run_error = UC_ERR_OK;
     const auto run_started = std::chrono::steady_clock::now();
     // The one host-side diagnostic at the point where every run route
@@ -975,7 +1072,42 @@ run_syscalls(PreparedGuest& guest, const SyscallRunOptions& options, const FactC
         // That is a crash, not a full-count leg - re-entering here would
         // restart at rip 0 and burn the whole budget leg by leg with zero
         // execution (the deterministic budget stop, no dump, no diagnostics).
+        // During the process-attach legs it is the boundary instead: the
+        // initialiser's ret popped the zero sentinel and landed the leg on
+        // the until address.
         if (read_rip(guest.unicorn.get()) == 0) {
+            if (!state.dll_init_queue.empty()) {
+                if (log::would_log(log::level::kDebug)) {
+                    std::uint64_t attach_rax = 0;
+                    uc_reg_read(guest.unicorn.get(), UC_X86_REG_RAX, &attach_rax);
+                    log::debug(std::format("engine init leg {}/{} returned rax=0x{:x}",
+                                           state.dll_init_index + 1, state.dll_init_queue.size(),
+                                           attach_rax));
+                }
+                state.dll_init_index += 1;
+                if (state.dll_init_index < state.dll_init_queue.size()) {
+                    if (log::would_log(log::level::kDebug)) {
+                        log::debug(
+                            std::format("engine init leg {}/{}: entry=0x{:x} base=0x{:x}",
+                                        state.dll_init_index + 1, state.dll_init_queue.size(),
+                                        state.dll_init_queue[state.dll_init_index].entry_va,
+                                        state.dll_init_queue[state.dll_init_index].module_base));
+                    }
+                    arm_dll_init_leg(guest, state.dll_init_queue[state.dll_init_index].entry_va,
+                                     state.dll_init_queue[state.dll_init_index].module_base);
+                    begin = state.dll_init_queue[state.dll_init_index].entry_va;
+                    continue;
+                }
+                // The queue emptied: hand the world back to the sample's entry
+                // face - the legs' registers leave with them - and scope the
+                // esp window on the post-leg face.
+                restore_entry_face(guest, state);
+                state.dll_init_legs_active = false;
+                state.dll_init_queue.clear();
+                esp_target::install(guest.unicorn.get(), guest, state);
+                begin = read_rip(guest.unicorn.get());
+                continue;
+            }
             state.unhandled = true;
             break;
         }
@@ -1180,6 +1312,13 @@ finish_run(SyscallRunState& state, PreparedGuest& guest, const SyscallRunOptions
             uc_reg_read(state.uc, UC_X86_REG_RCX, &rcx);
             uc_reg_read(state.uc, UC_X86_REG_RDX, &rdx);
             uc_reg_read(state.uc, UC_X86_REG_RDI, &rdi);
+            std::uint64_t rbx = 0, rbp = 0, rsi = 0, r8 = 0, r9 = 0, r10 = 0;
+            uc_reg_read(state.uc, UC_X86_REG_RBX, &rbx);
+            uc_reg_read(state.uc, UC_X86_REG_RBP, &rbp);
+            uc_reg_read(state.uc, UC_X86_REG_RSI, &rsi);
+            uc_reg_read(state.uc, UC_X86_REG_R8, &r8);
+            uc_reg_read(state.uc, UC_X86_REG_R9, &r9);
+            uc_reg_read(state.uc, UC_X86_REG_R10, &r10);
             for (std::size_t i = 0; i < state.region_map->module_count(); ++i) {
                 if (std::string_view(state.region_map->module(i).name.data()) == "ntdll.dll") {
                     ntdll_base = state.region_map->module(i).base;
@@ -1208,10 +1347,23 @@ finish_run(SyscallRunState& state, PreparedGuest& guest, const SyscallRunOptions
                     uc_free(regions);
                 }
             }
+            // The caller chain: four words at rsp. A crash inside a real
+            // module body is only diagnosable with who called it, and the
+            // register set above never carries that.
+            std::string stack_probe;
+            for (std::uint64_t word = 0; word < 4; ++word) {
+                std::uint64_t value = 0;
+                if (uc_mem_read(state.uc, rsp + word * 8, &value, sizeof value) != UC_ERR_OK) {
+                    break;
+                }
+                stack_probe += std::format(" {:x}", value);
+            }
             const auto crash = std::format(
                 "sheller run: unhandled crash rip=0x{:x} rsp=0x{:x} rax=0x{:x} rcx=0x{:x} "
-                "rdx=0x{:x} rdi=0x{:x} ntdll=0x{:x}{} bytes={}",
-                rip, rsp, rax, rcx, rdx, rdi, ntdll_base, perm_probe, hex);
+                "rdx=0x{:x} rdi=0x{:x} rbx=0x{:x} rbp=0x{:x} rsi=0x{:x} r8=0x{:x} r9=0x{:x} "
+                "r10=0x{:x} ntdll=0x{:x}{} stack=:{} bytes={}",
+                rip, rsp, rax, rcx, rdx, rdi, rbx, rbp, rsi, r8, r9, r10, ntdll_base, perm_probe,
+                stack_probe, hex);
             sheller::log::write(sheller::log::level::kWarning, crash);
         }
         return std::unexpected(

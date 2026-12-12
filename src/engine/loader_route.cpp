@@ -25,6 +25,52 @@
 namespace sheller::engine {
 namespace {
 
+// D6: the boundary pair's process attach is engine-substituted, not run.
+// The constructed world binds kernel32/kernelbase exports and answers their
+// API families in-engine - that layer IS their init's substitute, the same
+// role the derived ntdll plays for the loader (ntdll therefore carries no
+// attach leg at all: no runnable entry). Their real DllMain bodies need
+// machinery the world deliberately does not provision - measured: kernel32's
+// attach traps on ntdll!CsrIdentifyAlertableThread, and its init closure
+// statically reaches hundreds of unprovisioned ntdll bodies (the CSRSS
+// connect, ETW registration, WNF, the PE lock). The CRT family's attach is
+// the state the sample's runtime actually consumes: the packed payload's
+// zeroed __CxxFrameHandler4 table is filled there, and that was the gap.
+constexpr bool runs_process_attach(const std::string_view folded_name)
+{
+    return folded_name != "kernel32.dll" && folded_name != "kernelbase.dll";
+}
+
+// The attach order is the Ldr init order: dependencies before dependents.
+// The collection itself walks the sample's import table (msvcp140 before
+// ucrtbase there), so the derived queue sorts by this rank after
+// collection - on both routes, so their tables stay exact.
+constexpr std::uint32_t attach_order_rank(const std::string_view folded)
+{
+    if (folded == "ntdll.dll") {
+        return 0;
+    }
+    if (folded == "kernel32.dll") {
+        return 1;
+    }
+    if (folded == "kernelbase.dll") {
+        return 2;
+    }
+    if (folded == "ucrtbase.dll") {
+        return 3;
+    }
+    if (folded == "vcruntime140.dll") {
+        return 4;
+    }
+    if (folded == "vcruntime140_1.dll") {
+        return 5;
+    }
+    if (folded == "msvcp140.dll") {
+        return 6;
+    }
+    return 7;
+}
+
 // The system-module set stage's product: the resident modules, their
 // guest-side map bytes (fixed base -> image), the intercepted
 // (VA, handler id) pairs the import resolution registered, and - directory
@@ -36,6 +82,12 @@ struct LoadedSystemModules {
     std::vector<std::pair<std::uint64_t, std::uint32_t>> intercepts;
     // folded module name -> source class (the module source table)
     std::vector<std::pair<std::string, SystemModuleSource>> sources;
+    // One DllInitEntry per real directory module carrying an entry point:
+    // the process-attach list the run must execute before the sample's
+    // entry. Collected here because the direct route has no
+    // guest.loaded_modules table; the replay route derives the same list
+    // from its images (attach_directory_world).
+    std::vector<DllInitEntry> dll_init_entries;
     // index-parallel to modules: the whole-file hash of the bytes each
     // module came from (0 where unbound: the synthetic/host routes)
     std::vector<std::uint64_t> image_hashes;
@@ -278,6 +330,18 @@ load_real_module(const std::vector<std::uint8_t>& bytes, const std::string_view 
         return reject("export index failed");
     }
     loaded.sources.emplace_back(std::string(folded_name), source);
+    // A real image with an entry point contributes one process-attach leg.
+    // Boundary-derived modules never reach here; data-only images have
+    // entry_rva == 0 and are skipped by the test; the boundary pair is
+    // engine-substituted (see runs_process_attach); and synthetic fallback
+    // modules carry entries but no attach semantics - only directory
+    // real bytes initialise (the spec keeps the synthetic route's list
+    // empty by construction).
+    if (info->entry_rva != 0 && source == SystemModuleSource::kDirectoryRealBytes &&
+        runs_process_attach(folded_name)) {
+        loaded.dll_init_entries.push_back(
+            DllInitEntry{fixed_base + info->entry_rva, fixed_base, attach_order_rank(folded_name)});
+    }
     loaded.image_hashes.push_back(XXH64(bytes.data(), bytes.size(), 0));
     loaded.modules.push_back(std::move(module));
     return {};
@@ -1390,14 +1454,13 @@ prepare_guest_stream(std::istream& in, const bool execution_prep, const Wow64Stu
         guest.module_sources.reserve(loaded->module_sources.size());
         for (const auto& row : loaded->module_sources) {
             if (row.source > static_cast<std::uint8_t>(SystemModuleSource::kFallbackSynthetic)) {
-                return std::unexpected(
-                    failure(RebuildError::kBadSnapshot,
-                            std::string{"sources block: unknown source class "} +
-                                std::to_string(row.source) + std::string{" for module "} +
-                                row.name));
+                return std::unexpected(failure(RebuildError::kBadSnapshot,
+                                               std::string{"sources block: unknown source class "} +
+                                                   std::to_string(row.source) +
+                                                   std::string{" for module "} + row.name));
             }
-            guest.module_sources.emplace_back(
-                row.name, static_cast<SystemModuleSource>(row.source));
+            guest.module_sources.emplace_back(row.name,
+                                              static_cast<SystemModuleSource>(row.source));
         }
     }
     return guest;
@@ -2425,6 +2488,18 @@ prepare_pe_file(const std::filesystem::path& path, bool fidelity_seams,
     // directory-mode world facts: empty in the synthetic/host routes
     guest.directory_mode = !system_modules_dir.empty();
     guest.kuser_host_page = std::move(kuser_page);
+    // Process-attach list (direct route): the entries collected while the
+    // real directory modules loaded. The sample is never an initialiser -
+    // it is this run's entry.
+    guest.dll_init_entries.clear();
+    for (const auto& entry : system_loaded->dll_init_entries) {
+        if (entry.module_base == guest.metadata.image_base) {
+            continue;
+        }
+        guest.dll_init_entries.push_back(entry);
+    }
+    std::stable_sort(guest.dll_init_entries.begin(), guest.dll_init_entries.end(),
+                     [](const DllInitEntry& a, const DllInitEntry& b) { return a.rank < b.rank; });
     guest.module_sources = std::move(system_loaded->sources);
     guest.boundary_rules = std::move(system_loaded->boundary_rules);
     guest.api_set_map = std::move(system_loaded->api_set_map);
@@ -3050,6 +3125,40 @@ std::expected<void, SyscallRunError> attach_directory_world(PreparedGuest& guest
     }
     guest.directory_mode = true;
     guest.loader_route = true;
+    // Process-attach list (replay route): derived from the resident images the
+    // attach just rebuilt. Same exclusions as the direct route - the sample,
+    // and any module whose image declares no entry RVA, and the boundary
+    // pair (engine-substituted attach - see runs_process_attach).
+    guest.dll_init_entries.clear();
+    for (const auto& module : guest.loaded_modules) {
+        if (module.base == guest.metadata.image_base) {
+            continue;
+        }
+        const auto module_info = loader::parse_pe(module.image);
+        if (!module_info.has_value() || module_info->entry_rva == 0) {
+            continue;
+        }
+        if (!runs_process_attach(std::string_view(module.name.data()))) {
+            continue;
+        }
+        // Same source discipline as the direct route: only directory real
+        // bytes initialise - synthetic fallback modules carry entries but
+        // no attach semantics.
+        const auto module_name = std::string_view(module.name.data());
+        const auto source_it =
+            std::find_if(guest.module_sources.begin(), guest.module_sources.end(),
+                         [&module_name](const auto& entry) {
+                             return std::string_view(entry.first) == module_name;
+                         });
+        if (source_it == guest.module_sources.end() ||
+            source_it->second != SystemModuleSource::kDirectoryRealBytes) {
+            continue;
+        }
+        guest.dll_init_entries.push_back(DllInitEntry{module.base + module_info->entry_rva,
+                                                      module.base, attach_order_rank(module_name)});
+    }
+    std::stable_sort(guest.dll_init_entries.begin(), guest.dll_init_entries.end(),
+                     [](const DllInitEntry& a, const DllInitEntry& b) { return a.rank < b.rank; });
     return {};
 }
 

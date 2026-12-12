@@ -511,6 +511,593 @@ void intercept_strlen(SyscallRunState& state)
     intercept_return(state, length, 0);
 }
 
+// ntdll!RtlImageNtHeader(Base) / RtlImageNtHeaderEx(flags, base, headers**):
+// a pure parse of the mapped image - MZ at the base, e_lfanew at +0x3C,
+// "PE\0\0" at base+e_lfanew - answered from guest memory. Directory-mode
+// init legs call the pair (kernel32's process attach walks the image
+// header); the derived ntdll bodies are trap-classified. Ex reports through
+// the out-pointer and answers the NTSTATUS; the wrapper answers the pointer
+// directly (NULL when the base does not parse).
+void intercept_rtl_image_nt_header(SyscallRunState& state, const bool ex)
+{
+    constexpr std::uint16_t kMzMagic = 0x5A4D;
+    constexpr std::uint32_t kPeMagic = 0x00004550;
+    constexpr std::uint64_t kStatusInvalidParameter = 0xC000000D;
+    constexpr std::size_t kELfanewOffset = 0x3C;
+    std::uint64_t flags = 0;
+    std::uint64_t base = 0;
+    std::uint64_t out = 0;
+    if (ex) {
+        flags = intercept_arg(state, 0);
+        base = intercept_arg(state, 1);
+        out = intercept_arg(state, 2);
+    } else {
+        base = intercept_arg(state, 0);
+    }
+    std::uint64_t headers = 0;
+    std::uint16_t mz = 0;
+    if (base != 0 && uc_mem_read(state.uc, base, &mz, sizeof mz) == UC_ERR_OK && mz == kMzMagic) {
+        std::uint32_t e_lfanew = 0;
+        if (uc_mem_read(state.uc, base + kELfanewOffset, &e_lfanew, sizeof e_lfanew) == UC_ERR_OK &&
+            e_lfanew != 0) {
+            std::uint32_t pe = 0;
+            if (uc_mem_read(state.uc, base + e_lfanew, &pe, sizeof pe) == UC_ERR_OK &&
+                pe == kPeMagic) {
+                headers = base + e_lfanew;
+            }
+        }
+    }
+    if (ex) {
+        if (flags != 0) {
+            intercept_return(state, kStatusInvalidParameter, 12);
+            return;
+        }
+        if (state.guest_mode == GuestMode::kX86) {
+            const auto value = static_cast<std::uint32_t>(headers);
+            uc_mem_write(state.uc, out, &value, sizeof value);
+        } else {
+            uc_mem_write(state.uc, out, &headers, sizeof headers);
+        }
+        intercept_return(state, 0, 12); // STATUS_SUCCESS
+        return;
+    }
+    intercept_return(state, headers, 4);
+}
+
+// ntdll!RtlQueryPerformanceCounter(PLARGE_INTEGER) / RtlQueryPerformance
+// Frequency(PLARGE_INTEGER): the export spellings of the QPC face the
+// syscall policy already answers from the virtual clock - the same pure
+// function of the block count, so both spellings agree. Directory-mode init
+// legs call the pair (the CRT's timing init). TRUE on the write; FALSE when
+// the caller's pointer is unwritable.
+void intercept_rtl_query_performance_counter(SyscallRunState& state)
+{
+    const auto counter_ptr = intercept_arg(state, 0);
+    std::uint64_t retval = 1; // TRUE
+    if (counter_ptr != 0) {
+        const std::uint64_t counter =
+            state.clock.base_qpc + state.clock.qpc_per_block * state.blocks;
+        if (uc_mem_write(state.uc, counter_ptr, &counter, sizeof counter) != UC_ERR_OK) {
+            retval = 0;
+        }
+    }
+    intercept_return(state, retval, 4);
+}
+
+void intercept_rtl_query_performance_frequency(SyscallRunState& state)
+{
+    const auto frequency_ptr = intercept_arg(state, 0);
+    std::uint64_t retval = 1; // TRUE
+    if (frequency_ptr != 0) {
+        const std::uint64_t frequency = state.clock.qpc_frequency;
+        if (uc_mem_write(state.uc, frequency_ptr, &frequency, sizeof frequency) != UC_ERR_OK) {
+            retval = 0;
+        }
+    }
+    intercept_return(state, retval, 4);
+}
+
+// The S-list/SRW init family: the CRT attach's free-lists and lock state.
+// The run is single-threaded, so the SRW lock operations are no-ops (the
+// same rationale as the critical-section family) and the two init shapes
+// are their zero fills, sized by the guest bitness (SLIST_HEADER is 16
+// bytes on x64, 8 on x86; SRWLOCK is pointer-sized).
+void intercept_rtl_slist_init(SyscallRunState& state)
+{
+    const auto va = intercept_arg(state, 0);
+    if (va != 0) {
+        const std::array<std::uint64_t, 2> zero{};
+        const std::size_t bytes = state.guest_mode == GuestMode::kX86 ? 8 : 16;
+        static_cast<void>(uc_mem_write(state.uc, va, zero.data(), bytes));
+    }
+    intercept_return(state, 0, 4); // void-shaped
+}
+
+void intercept_rtl_srw_init(SyscallRunState& state)
+{
+    const auto va = intercept_arg(state, 0);
+    if (va != 0) {
+        const std::uint64_t zero = 0;
+        const std::size_t bytes = state.guest_mode == GuestMode::kX86 ? 4 : 8;
+        static_cast<void>(uc_mem_write(state.uc, va, &zero, bytes));
+    }
+    intercept_return(state, 0, 4); // void-shaped
+}
+
+void intercept_rtl_srw_noop(SyscallRunState& state)
+{
+    intercept_return(state, 0, 4); // void-shaped
+}
+
+void intercept_rtl_dll_shutdown_in_progress(SyscallRunState& state)
+{
+    intercept_return(state, 0, 0); // FALSE: the run never shuts down
+}
+
+// ntdll!RtlInitializeCriticalSectionEx(RTL_CRITICAL_SECTION*, ULONG, ULONG):
+// the Ex spelling the CRT attach uses. STATUS_SUCCESS; a no-op lock like
+// the rest of the family, but 3 args cleaned on stdcall.
+void intercept_rtl_initialize_critical_section_ex(SyscallRunState& state)
+{
+    intercept_return(state, 0, 12); // STATUS_SUCCESS
+}
+
+// ntdll!RtlInitUnicodeString(PUNICODE_STRING, PCWSTR) / Ex: the real body
+// walks the source string to compute its length and validates the result
+// against UNICODE_STRING_MAX_CHARS. Semantics (matching ntdll):
+//   destination == NULL -> STATUS_INVALID_PARAMETER;
+//   source == NULL      -> destination zeroed (Length/MaximumLength 0,
+//                          Buffer NULL), STATUS_SUCCESS;
+//   otherwise           -> Length = 2*wcslen(source), MaximumLength =
+//                          Length + 2 (the terminator fits), Buffer =
+//                          source; a source longer than
+//                          UNICODE_STRING_MAX_CHARS fails closed with
+//                          STATUS_INVALID_PARAMETER, destination untouched.
+// The boundary manifest marks the whole Unicode-string family `trap` and
+// the payload's CRT init reaches this one right after its std-handle
+// writes; the derived ntdll body never runs.
+void intercept_rtl_init_unicode_string_ex(SyscallRunState& state)
+{
+    constexpr std::uint64_t kUnicodeStringMaxChars = 0x7FFF;
+    const auto destination = intercept_arg(state, 0);
+    const auto source = intercept_arg(state, 1);
+    const bool x86 = state.guest_mode == GuestMode::kX86;
+    const std::uint64_t buffer_offset = x86 ? 4 : 8;
+    const std::uint64_t buffer_width = x86 ? 4 : 8;
+    if (destination == 0) {
+        intercept_return(state, syscalls::kStatusInvalidParameter, 8);
+        return;
+    }
+    if (source == 0) {
+        std::array<std::uint8_t, 12> zeroed{};
+        static_cast<void>(uc_mem_write(state.uc, destination, zeroed.data(),
+                                       static_cast<std::size_t>(buffer_offset + buffer_width)));
+        intercept_return(state, 0, 8);
+        return;
+    }
+    // Length in characters: scan for the UTF-16 terminator, bounded by the
+    // maximum the real routine accepts. A scan that reaches the bound
+    // without a terminator is the fail-closed case.
+    std::uint64_t chars = 0;
+    std::uint16_t unit = 0;
+    while (chars <= kUnicodeStringMaxChars) {
+        if (uc_mem_read(state.uc, source + chars * 2, &unit, sizeof unit) != UC_ERR_OK) {
+            intercept_return(state, syscalls::kStatusInvalidParameter, 8);
+            return;
+        }
+        if (unit == 0) {
+            break;
+        }
+        ++chars;
+    }
+    if (chars > kUnicodeStringMaxChars) {
+        intercept_return(state, syscalls::kStatusInvalidParameter, 8);
+        return;
+    }
+    const auto length = static_cast<std::uint16_t>(chars * 2);
+    const auto maximum = static_cast<std::uint16_t>(length + 2);
+    static_cast<void>(uc_mem_write(state.uc, destination, &length, sizeof length));
+    static_cast<void>(uc_mem_write(state.uc, destination + 2, &maximum, sizeof maximum));
+    if (x86) {
+        const auto source32 = static_cast<std::uint32_t>(source);
+        static_cast<void>(
+            uc_mem_write(state.uc, destination + buffer_offset, &source32, sizeof source32));
+    } else {
+        static_cast<void>(
+            uc_mem_write(state.uc, destination + buffer_offset, &source, sizeof source));
+    }
+    intercept_return(state, 0, 8); // STATUS_SUCCESS; stdcall: two pointer args
+}
+
+// The status/lock/last-error family the payload's CRT init calls. The
+// status-to-Win32 mapping carries the standard low-table entries plus the
+// WIN32-facility pass-through; everything else falls to
+// ERROR_MR_MID_NOT_FOUND, the real fallback. The PEB lock pair is a no-op
+// (the run is single-threaded, the same rationale as the critical-section
+// family). The last-error writers store into the TEB's LastErrorValue so a
+// later real GetLastError reads what the CRT stored.
+std::uint32_t rtl_ntstatus_to_dos_error(const std::uint64_t status)
+{
+    // WIN32 facility: the low 16 bits are the Win32 error already.
+    if (((status >> 16) & 0xFFF) == 7) {
+        return static_cast<std::uint32_t>(status & 0xFFFF);
+    }
+    switch (status) {
+    case 0x00000000:
+        return 0; // ERROR_SUCCESS
+    case 0xC0000001:
+        return 31; // STATUS_UNSUCCESSFUL -> ERROR_GEN_FAILURE
+    case 0xC0000005:
+        return 998; // STATUS_ACCESS_VIOLATION -> ERROR_NOACCESS
+    case 0xC0000008:
+        return 6; // STATUS_INVALID_HANDLE -> ERROR_INVALID_HANDLE
+    case 0xC000000D:
+        return 87; // STATUS_INVALID_PARAMETER -> ERROR_INVALID_PARAMETER
+    case 0xC0000011:
+        return 38; // STATUS_END_OF_FILE -> ERROR_HANDLE_EOF
+    case 0xC0000017:
+        return 8; // STATUS_NO_MEMORY -> ERROR_NOT_ENOUGH_MEMORY
+    case 0xC0000022:
+        return 5; // STATUS_ACCESS_DENIED -> ERROR_ACCESS_DENIED
+    case 0xC0000034:
+        return 2; // STATUS_OBJECT_NAME_NOT_FOUND -> ERROR_FILE_NOT_FOUND
+    case 0xC000003A:
+        return 3; // STATUS_OBJECT_PATH_NOT_FOUND -> ERROR_PATH_NOT_FOUND
+    case 0xC00000BB:
+        return 50; // STATUS_NOT_SUPPORTED -> ERROR_NOT_SUPPORTED
+    case 0xC000012D:
+        return 1455; // STATUS_INSUFFICIENT_RESOURCES -> ERROR_COMMITMENT_LIMIT
+    default:
+        return 317; // ERROR_MR_MID_NOT_FOUND, the real fallback
+    }
+}
+
+void intercept_rtl_ntstatus_to_dos_error(SyscallRunState& state)
+{
+    const auto status = intercept_arg(state, 0);
+    intercept_return(state, rtl_ntstatus_to_dos_error(status), 4);
+}
+
+void intercept_rtl_peb_lock_noop(SyscallRunState& state)
+{
+    intercept_return(state, 0, 0); // void-shaped
+}
+
+void intercept_rtl_try_acquire_peb_lock(SyscallRunState& state)
+{
+    intercept_return(state, 1, 0); // TRUE: acquired
+}
+
+void intercept_rtl_set_last_win32_error(SyscallRunState& state)
+{
+    const auto error = intercept_arg(state, 0);
+    const std::uint64_t offset = state.guest_mode == GuestMode::kX86 ? 0x34 : 0x68;
+    const auto value = static_cast<std::uint32_t>(error);
+    static_cast<void>(uc_mem_write(state.uc, state.teb_base + offset, &value, sizeof value));
+    intercept_return(state, error, 4);
+}
+
+// The CRT-in-ntdll primitive spellings (memset/memmove/memcpy/wcslen and
+// the RtlCopyMemory alias): pure memory answers from guest memory. The
+// copy family handles overlap like memmove (the CRT spellings share one
+// shape); the fills and scans are bounded so a hostile length cannot spin
+// the hook.
+void intercept_rtl_crt_memset(SyscallRunState& state)
+{
+    constexpr std::uint64_t kMemsetCap = 1ULL << 24;
+    const auto dst = intercept_arg(state, 0);
+    const auto value32 = static_cast<std::uint32_t>(intercept_arg(state, 1));
+    auto count = intercept_arg(state, 2);
+    if (count > kMemsetCap) {
+        count = kMemsetCap;
+    }
+    const auto value = static_cast<std::uint8_t>(value32 & 0xFF);
+    std::array<std::uint8_t, 4096> chunk{};
+    chunk.fill(value);
+    std::uint64_t done = 0;
+    while (done < count) {
+        const auto span = static_cast<std::size_t>((std::min)(chunk.size(), count - done));
+        if (uc_mem_write(state.uc, dst + done, chunk.data(), span) != UC_ERR_OK) {
+            break;
+        }
+        done += span;
+    }
+    intercept_return(state, dst, 24); // stdcall: three args cleaned
+}
+
+void intercept_rtl_crt_memmove(SyscallRunState& state)
+{
+    constexpr std::uint64_t kMemmoveCap = 1ULL << 24;
+    const auto dst = intercept_arg(state, 0);
+    const auto src = intercept_arg(state, 1);
+    auto count = intercept_arg(state, 2);
+    if (count > kMemmoveCap) {
+        count = kMemmoveCap;
+    }
+    std::vector<std::uint8_t> buffer;
+    if (count != 0) {
+        buffer.resize(static_cast<std::size_t>(count));
+        if (uc_mem_read(state.uc, src, buffer.data(), buffer.size()) == UC_ERR_OK) {
+            static_cast<void>(uc_mem_write(state.uc, dst, buffer.data(), buffer.size()));
+        }
+    }
+    intercept_return(state, dst, 24); // stdcall: three args cleaned
+}
+
+void intercept_rtl_wcslen(SyscallRunState& state)
+{
+    constexpr std::uint64_t kWcslenCap = 1ULL << 20;
+    const auto va = intercept_arg(state, 0);
+    std::uint64_t length = 0;
+    if (va != 0) {
+        while (length < kWcslenCap) {
+            std::uint16_t unit = 0;
+            if (uc_mem_read(state.uc, va + length * 2, &unit, sizeof unit) != UC_ERR_OK ||
+                unit == 0) {
+                break;
+            }
+            ++length;
+        }
+    }
+    intercept_return(state, length, 4);
+}
+
+void intercept_rtl_copy_memory(SyscallRunState& state)
+{
+    // RtlCopyMemory(Destination, Source, Length): the memcpy alias
+    // (macro-shaped three-arg copy, no overlap guarantee needed here).
+    const auto dst = intercept_arg(state, 0);
+    const auto src = intercept_arg(state, 1);
+    auto count = intercept_arg(state, 2);
+    constexpr std::uint64_t kCopyCap = 1ULL << 24;
+    if (count > kCopyCap) {
+        count = kCopyCap;
+    }
+    std::vector<std::uint8_t> buffer;
+    if (count != 0) {
+        buffer.resize(static_cast<std::size_t>(count));
+        if (uc_mem_read(state.uc, src, buffer.data(), buffer.size()) == UC_ERR_OK) {
+            static_cast<void>(uc_mem_write(state.uc, dst, buffer.data(), buffer.size()));
+        }
+    }
+    intercept_return(state, dst, 24);
+}
+
+// The conversion trio the CRT's stdio init calls. UTF-8 <-> UTF-16 are
+// pure algorithms (surrogate pairs combine/split per RFC 3629, the shape
+// the real routines implement); the multi-byte direction answers through a
+// fixed direct map because the NLS tables the real routine walks are not
+// provisioned in the constructed world. All three answer *ActualSize with
+// the byte count the full conversion needs and fail with
+// STATUS_BUFFER_TOO_SMALL without writing a partial result, matching the
+// real buffer-too-small shape.
+std::size_t utf8_decode_one(const std::uint8_t* data, std::size_t size, char32_t& out)
+{
+    const std::uint8_t lead = data[0];
+    std::size_t width = 0;
+    char32_t value = 0;
+    if (lead < 0x80) {
+        width = 1;
+        value = lead;
+    } else if ((lead & 0xE0) == 0xC0 && lead >= 0xC2) {
+        width = 2;
+        value = lead & 0x1F;
+    } else if ((lead & 0xF0) == 0xE0) {
+        width = 3;
+        value = lead & 0x0F;
+    } else if ((lead & 0xF8) == 0xF0 && lead <= 0xF4) {
+        width = 4;
+        value = lead & 0x07;
+    } else {
+        return 0;
+    }
+    if (width > size) {
+        return 0;
+    }
+    for (std::size_t i = 1; i < width; ++i) {
+        if ((data[i] & 0xC0) != 0x80) {
+            return 0;
+        }
+        value = (value << 6) | (data[i] & 0x3F);
+    }
+    out = value;
+    return width;
+}
+
+std::size_t utf8_encode_one(char32_t value, std::array<std::uint8_t, 4>& out)
+{
+    if (value < 0x80) {
+        out[0] = static_cast<std::uint8_t>(value);
+        return 1;
+    }
+    if (value < 0x800) {
+        out[0] = static_cast<std::uint8_t>(0xC0 | (value >> 6));
+        out[1] = static_cast<std::uint8_t>(0x80 | (value & 0x3F));
+        return 2;
+    }
+    if (value < 0x10000) {
+        out[0] = static_cast<std::uint8_t>(0xE0 | (value >> 12));
+        out[1] = static_cast<std::uint8_t>(0x80 | ((value >> 6) & 0x3F));
+        out[2] = static_cast<std::uint8_t>(0x80 | (value & 0x3F));
+        return 3;
+    }
+    out[0] = static_cast<std::uint8_t>(0xF0 | (value >> 18));
+    out[1] = static_cast<std::uint8_t>(0x80 | ((value >> 12) & 0x3F));
+    out[2] = static_cast<std::uint8_t>(0x80 | ((value >> 6) & 0x3F));
+    out[3] = static_cast<std::uint8_t>(0x80 | (value & 0x3F));
+    return 4;
+}
+
+// ntdll!RtlUTF8ToUnicodeN(PWSTR, ULONG dest bytes, PULONG actual, PCCH,
+// ULONG source bytes): UTF-8 -> UTF-16.
+void intercept_rtl_utf8_to_unicode(SyscallRunState& state)
+{
+    const auto dest = intercept_arg(state, 0);
+    const auto dest_size = intercept_arg(state, 1);
+    const auto actual_ptr = intercept_arg(state, 2);
+    const auto source = intercept_arg(state, 3);
+    const auto source_size = intercept_arg(state, 4);
+    constexpr std::uint64_t kConvertCap = 1ULL << 22;
+    const std::uint64_t in_bytes = (std::min)(source_size, kConvertCap);
+    std::vector<std::uint8_t> input(static_cast<std::size_t>(in_bytes));
+    if (in_bytes != 0 && uc_mem_read(state.uc, source, input.data(), in_bytes) != UC_ERR_OK) {
+        intercept_return(state, syscalls::kStatusInvalidParameter, 20);
+        return;
+    }
+    std::vector<std::uint16_t> units;
+    std::size_t i = 0;
+    bool valid = true;
+    while (i < input.size()) {
+        char32_t value = 0;
+        const auto width = utf8_decode_one(input.data() + i, input.size() - i, value);
+        if (width == 0) {
+            valid = false;
+            break;
+        }
+        i += width;
+        if (value >= 0x10000) {
+            const char32_t high = 0xD800 + ((value - 0x10000) >> 10);
+            const char32_t low = 0xDC00 + ((value - 0x10000) & 0x3FF);
+            units.push_back(static_cast<std::uint16_t>(high));
+            units.push_back(static_cast<std::uint16_t>(low));
+        } else {
+            units.push_back(static_cast<std::uint16_t>(value));
+        }
+    }
+    if (!valid) {
+        intercept_return(state, syscalls::kStatusInvalidParameter, 20);
+        return;
+    }
+    const std::uint64_t needed = units.size() * 2;
+    if (actual_ptr != 0) {
+        static_cast<void>(uc_mem_write(state.uc, actual_ptr, &needed, sizeof needed));
+    }
+    if (needed > dest_size) {
+        intercept_return(state, syscalls::kStatusBufferTooSmall, 20);
+        return;
+    }
+    std::vector<std::uint8_t> raw(needed);
+    for (std::size_t u = 0; u < units.size(); ++u) {
+        raw[u * 2] = static_cast<std::uint8_t>(units[u] & 0xFF);
+        raw[u * 2 + 1] = static_cast<std::uint8_t>(units[u] >> 8);
+    }
+    if (needed != 0) {
+        static_cast<void>(uc_mem_write(state.uc, dest, raw.data(), raw.size()));
+    }
+    intercept_return(state, 0, 20); // STATUS_SUCCESS; stdcall: five args
+}
+
+// ntdll!RtlUnicodeToUTF8N(PCHAR, ULONG dest bytes, PULONG actual, PCWCH,
+// ULONG source bytes): UTF-16 -> UTF-8, surrogate pairs combined.
+void intercept_rtl_unicode_to_utf8(SyscallRunState& state)
+{
+    const auto dest = intercept_arg(state, 0);
+    const auto dest_size = intercept_arg(state, 1);
+    const auto actual_ptr = intercept_arg(state, 2);
+    const auto source = intercept_arg(state, 3);
+    const auto source_size = intercept_arg(state, 4);
+    constexpr std::uint64_t kConvertCap = 1ULL << 22;
+    const std::uint64_t in_bytes = (std::min)(source_size, kConvertCap);
+    std::vector<std::uint8_t> raw(static_cast<std::size_t>(in_bytes));
+    if (in_bytes != 0 && uc_mem_read(state.uc, source, raw.data(), in_bytes) != UC_ERR_OK) {
+        intercept_return(state, syscalls::kStatusInvalidParameter, 20);
+        return;
+    }
+    std::vector<std::uint8_t> out;
+    std::size_t i = 0;
+    bool valid = true;
+    while (i + 2 <= raw.size()) {
+        const std::uint16_t unit = static_cast<std::uint16_t>(raw[i] | (raw[i + 1] << 8));
+        i += 2;
+        char32_t value = unit;
+        if (unit >= 0xD800 && unit <= 0xDBFF && i + 2 <= raw.size()) {
+            const std::uint16_t low = static_cast<std::uint16_t>(raw[i] | (raw[i + 1] << 8));
+            if (low >= 0xDC00 && low <= 0xDFFF) {
+                value = 0x10000 + ((char32_t(unit) - 0xD800) << 10) + (low - 0xDC00);
+                i += 2;
+            }
+        }
+        std::array<std::uint8_t, 4> encoded{};
+        const auto width = utf8_encode_one(value, encoded);
+        for (std::size_t e = 0; e < width; ++e) {
+            out.push_back(encoded[e]);
+        }
+    }
+    if (!valid) {
+        intercept_return(state, syscalls::kStatusInvalidParameter, 20);
+        return;
+    }
+    const std::uint64_t needed = out.size();
+    if (actual_ptr != 0) {
+        static_cast<void>(uc_mem_write(state.uc, actual_ptr, &needed, sizeof needed));
+    }
+    if (needed > dest_size) {
+        intercept_return(state, syscalls::kStatusBufferTooSmall, 20);
+        return;
+    }
+    if (needed != 0) {
+        static_cast<void>(uc_mem_write(state.uc, dest, out.data(), out.size()));
+    }
+    intercept_return(state, 0, 20); // STATUS_SUCCESS; stdcall: five args
+}
+
+// ntdll!RtlUnicodeToMultiByteN(PCHAR, ULONG, PULONG, PCWCH, ULONG):
+// UTF-16 -> the ANSI code page. The NLS tables the real routine walks are
+// not provisioned in the constructed world, so the answer maps 0x00-0x7F
+// directly and everything else to '?' - a fixed, deterministic
+// approximation documented here rather than a silent guess.
+void intercept_rtl_unicode_to_multi_byte(SyscallRunState& state)
+{
+    const auto dest = intercept_arg(state, 0);
+    const auto dest_size = intercept_arg(state, 1);
+    const auto actual_ptr = intercept_arg(state, 2);
+    const auto source = intercept_arg(state, 3);
+    const auto source_size = intercept_arg(state, 4);
+    constexpr std::uint64_t kConvertCap = 1ULL << 22;
+    const std::uint64_t in_bytes = (std::min)(source_size, kConvertCap);
+    std::vector<std::uint8_t> raw(static_cast<std::size_t>(in_bytes));
+    if (in_bytes != 0 && uc_mem_read(state.uc, source, raw.data(), in_bytes) != UC_ERR_OK) {
+        intercept_return(state, syscalls::kStatusInvalidParameter, 20);
+        return;
+    }
+    const std::uint64_t needed = raw.size() / 2;
+    if (actual_ptr != 0) {
+        static_cast<void>(uc_mem_write(state.uc, actual_ptr, &needed, sizeof needed));
+    }
+    if (needed > dest_size) {
+        intercept_return(state, syscalls::kStatusBufferTooSmall, 20);
+        return;
+    }
+    std::vector<std::uint8_t> out(static_cast<std::size_t>(needed));
+    for (std::size_t u = 0; u < out.size(); ++u) {
+        const std::uint16_t unit = static_cast<std::uint16_t>(raw[u * 2] | (raw[u * 2 + 1] << 8));
+        out[u] = unit < 0x80 ? static_cast<std::uint8_t>(unit) : static_cast<std::uint8_t>('?');
+    }
+    if (needed != 0) {
+        static_cast<void>(uc_mem_write(state.uc, dest, out.data(), out.size()));
+    }
+    intercept_return(state, 0, 20); // STATUS_SUCCESS; stdcall: five args
+}
+
+// ntdll!LdrUnloadDll(HMODULE): the load probe's cleanup half. The engine's
+// module set stays as constructed (the probe's load half is answered
+// in-engine too); STATUS_SUCCESS closes the probe pattern.
+void intercept_ldr_unload_dll(SyscallRunState& state)
+{
+    intercept_return(state, 0, 4); // STATUS_SUCCESS
+}
+
+// The pointer-encoding pairs: XOR with a fixed cookie. The real routine
+// uses a per-process random cookie the world cannot carry; a fixed one
+// keeps every encode/decode pair self-consistent and every run identical.
+constexpr std::uint64_t kPointerCookie = 0x1B1592C3;
+
+void intercept_rtl_pointer_cookie(SyscallRunState& state)
+{
+    const auto pointer = intercept_arg(state, 0);
+    intercept_return(state, pointer ^ kPointerCookie, 4);
+}
+
 // Critical-section family: a no-op lock. Initialize writes nothing (the
 // emulated Enter never reads the structure), Enter/Leave are vacuous, and
 // Delete returns void. The spin-count variant answers TRUE.
@@ -811,6 +1398,51 @@ std::optional<std::uint32_t> intercept_id_for(std::string_view name)
         // Directory mode: real kernelbase bodies (lstrlenA et al) call this
         // CRT-in-ntdll spelling; the trap-classified derived body never runs.
         {"strlen", static_cast<std::uint32_t>(InterceptId::kStrlen)},
+        // Directory-mode init legs: kernel32's process attach walks the image
+        // header through this ntdll pair; the trap-classified derived bodies
+        // never run. The pure header parse answers from guest memory.
+        {"RtlImageNtHeader", static_cast<std::uint32_t>(InterceptId::kRtlImageNtHeader)},
+        {"RtlImageNtHeaderEx", static_cast<std::uint32_t>(InterceptId::kRtlImageNtHeader)},
+        {"RtlQueryPerformanceCounter",
+         static_cast<std::uint32_t>(InterceptId::kRtlQueryPerformanceCounter)},
+        {"RtlQueryPerformanceFrequency",
+         static_cast<std::uint32_t>(InterceptId::kRtlQueryPerformanceFrequency)},
+        {"RtlInitializeSListHead",
+         static_cast<std::uint32_t>(InterceptId::kRtlInitializeSListHead)},
+        {"RtlInitializeSRWLock", static_cast<std::uint32_t>(InterceptId::kRtlInitializeSRWLock)},
+        {"RtlAcquireSRWLockExclusive", static_cast<std::uint32_t>(InterceptId::kRtlSrwLockOp)},
+        {"RtlAcquireSRWLockShared", static_cast<std::uint32_t>(InterceptId::kRtlSrwLockOp)},
+        {"RtlReleaseSRWLockExclusive", static_cast<std::uint32_t>(InterceptId::kRtlSrwLockOp)},
+        {"RtlReleaseSRWLockShared", static_cast<std::uint32_t>(InterceptId::kRtlSrwLockOp)},
+        {"RtlDllShutdownInProgress",
+         static_cast<std::uint32_t>(InterceptId::kRtlDllShutdownInProgress)},
+        {"RtlInitializeCriticalSectionEx",
+         static_cast<std::uint32_t>(InterceptId::kRtlInitializeCriticalSectionEx)},
+        {"RtlInitUnicodeStringEx",
+         static_cast<std::uint32_t>(InterceptId::kRtlInitUnicodeStringEx)},
+        {"RtlInitUnicodeString", static_cast<std::uint32_t>(InterceptId::kRtlInitUnicodeStringEx)},
+        {"RtlNtStatusToDosError", static_cast<std::uint32_t>(InterceptId::kRtlNtStatusToDosError)},
+        {"RtlNtStatusToDosErrorNoTeb",
+         static_cast<std::uint32_t>(InterceptId::kRtlNtStatusToDosError)},
+        {"RtlAcquirePebLock", static_cast<std::uint32_t>(InterceptId::kRtlPebLockOp)},
+        {"RtlReleasePebLock", static_cast<std::uint32_t>(InterceptId::kRtlPebLockOp)},
+        {"RtlTryAcquirePebLock", static_cast<std::uint32_t>(InterceptId::kRtlTryAcquirePebLock)},
+        {"RtlSetLastWin32Error", static_cast<std::uint32_t>(InterceptId::kRtlSetLastWin32Error)},
+        {"RtlRestoreLastWin32Error",
+         static_cast<std::uint32_t>(InterceptId::kRtlSetLastWin32Error)},
+        {"memset", static_cast<std::uint32_t>(InterceptId::kRtlCrtMemset)},
+        {"memmove", static_cast<std::uint32_t>(InterceptId::kRtlCrtMemmove)},
+        {"memcpy", static_cast<std::uint32_t>(InterceptId::kRtlCrtMemmove)},
+        {"wcslen", static_cast<std::uint32_t>(InterceptId::kRtlWcslen)},
+        {"RtlCopyMemory", static_cast<std::uint32_t>(InterceptId::kRtlCopyMemory)},
+        {"LdrUnloadDll", static_cast<std::uint32_t>(InterceptId::kLdrUnloadDll)},
+        {"RtlUTF8ToUnicodeN", static_cast<std::uint32_t>(InterceptId::kRtlUtf8ToUnicode)},
+        {"RtlUnicodeToUTF8N", static_cast<std::uint32_t>(InterceptId::kRtlUnicodeToUtf8)},
+        {"RtlUnicodeToMultiByteN", static_cast<std::uint32_t>(InterceptId::kRtlUnicodeToMultiByte)},
+        {"RtlEncodePointer", static_cast<std::uint32_t>(InterceptId::kRtlPointerCookieOp)},
+        {"RtlDecodePointer", static_cast<std::uint32_t>(InterceptId::kRtlPointerCookieOp)},
+        {"RtlEncodeSystemPointer", static_cast<std::uint32_t>(InterceptId::kRtlPointerCookieOp)},
+        {"RtlDecodeSystemPointer", static_cast<std::uint32_t>(InterceptId::kRtlPointerCookieOp)},
     };
     for (const auto& [key, id] : kTable) {
         if (key == name) {
@@ -832,6 +1464,14 @@ void emit_intercept_event(SyscallRunState& state, const std::uint64_t retval)
     state.pending_intercept = -1;
     if (!state.event_sink || index < 0 ||
         index >= static_cast<std::int32_t>(state.intercept_names.size())) {
+        return;
+    }
+    // Engine-driven process-attach legs stand the event ledger down too: the
+    // leg's resolved imports and header parses are initialisation, not the
+    // sample's API usage - the same stand-down the stub counter applies, so
+    // the direct and replay routes' API-call tables stay exact (their leg
+    // counts differ).
+    if (state.dll_init_legs_active) {
         return;
     }
     const auto slot = static_cast<std::size_t>(index);
@@ -927,6 +1567,14 @@ void emit_intercept_event(SyscallRunState& state, const std::uint64_t retval)
 void intercept_return(SyscallRunState& state, const std::uint64_t rax,
                       const std::uint64_t arg_bytes)
 {
+    if (log::would_log(log::level::kDebug)) {
+        const auto index = state.pending_intercept;
+        const std::string name =
+            index >= 0 && index < static_cast<std::int32_t>(state.intercept_names.size())
+                ? std::string(state.intercept_names[static_cast<std::size_t>(index)])
+                : std::string("?");
+        log::debug(std::format("engine api {} -> 0x{:x}", name, rax));
+    }
     // The event carries the handler's retval and the still-intact argument
     // frame; emit before the pop.
     emit_intercept_event(state, rax);
@@ -956,6 +1604,9 @@ void on_stub_code([[maybe_unused]] uc_engine* uc, const std::uint64_t address, c
                   void* const user_data)
 {
     auto* state = static_cast<SyscallRunState*>(user_data);
+    if (state->dll_init_legs_active) {
+        return; // engine-driven process attach, not the sample's usage
+    }
     if (const auto it = state->stub_slots.find(address); it != state->stub_slots.end()) {
         ++state->stub_entries[it->second].count;
     }
@@ -1025,6 +1676,43 @@ void on_intercept([[maybe_unused]] uc_engine* uc, const std::uint64_t address, c
         const auto row = entry->row;
         state->pending_intercept = static_cast<std::int32_t>(row);
         const auto id = static_cast<InterceptId>(state->intercept_ids[row]);
+        // The directory-only families exist for the derived ntdll of the
+        // directory route: their real bodies run fine on a capture route
+        // (the captured world carries them initialised), and an engine
+        // answer there replaces working real code - measured, DllE2E broke
+        // on the capture route through this set. Everything registered
+        // before this change answers on every route, as before.
+        switch (id) {
+        case InterceptId::kRtlImageNtHeader:
+        case InterceptId::kRtlQueryPerformanceCounter:
+        case InterceptId::kRtlQueryPerformanceFrequency:
+        case InterceptId::kRtlInitializeSListHead:
+        case InterceptId::kRtlInitializeSRWLock:
+        case InterceptId::kRtlSrwLockOp:
+        case InterceptId::kRtlDllShutdownInProgress:
+        case InterceptId::kRtlInitializeCriticalSectionEx:
+        case InterceptId::kRtlInitUnicodeStringEx:
+        case InterceptId::kRtlNtStatusToDosError:
+        case InterceptId::kRtlPebLockOp:
+        case InterceptId::kRtlTryAcquirePebLock:
+        case InterceptId::kRtlSetLastWin32Error:
+        case InterceptId::kRtlCrtMemset:
+        case InterceptId::kRtlCrtMemmove:
+        case InterceptId::kRtlWcslen:
+        case InterceptId::kRtlCopyMemory:
+        case InterceptId::kLdrUnloadDll:
+        case InterceptId::kRtlUtf8ToUnicode:
+        case InterceptId::kRtlUnicodeToUtf8:
+        case InterceptId::kRtlUnicodeToMultiByte:
+        case InterceptId::kRtlPointerCookieOp:
+            if (!state->loader_route) {
+                state->pending_intercept = -1; // not handled: the real body runs
+                return;
+            }
+            break;
+        default:
+            break;
+        }
         switch (id) {
         case InterceptId::kVirtualAlloc:
             intercept_virtual_alloc(*state);
@@ -1109,6 +1797,72 @@ void on_intercept([[maybe_unused]] uc_engine* uc, const std::uint64_t address, c
             break;
         case InterceptId::kStrlen:
             intercept_strlen(*state);
+            break;
+        case InterceptId::kRtlImageNtHeader:
+            intercept_rtl_image_nt_header(*state, state->intercept_names[row].ends_with("Ex"));
+            break;
+        case InterceptId::kRtlQueryPerformanceCounter:
+            intercept_rtl_query_performance_counter(*state);
+            break;
+        case InterceptId::kRtlQueryPerformanceFrequency:
+            intercept_rtl_query_performance_frequency(*state);
+            break;
+        case InterceptId::kRtlInitializeSListHead:
+            intercept_rtl_slist_init(*state);
+            break;
+        case InterceptId::kRtlInitializeSRWLock:
+            intercept_rtl_srw_init(*state);
+            break;
+        case InterceptId::kRtlSrwLockOp:
+            intercept_rtl_srw_noop(*state);
+            break;
+        case InterceptId::kRtlDllShutdownInProgress:
+            intercept_rtl_dll_shutdown_in_progress(*state);
+            break;
+        case InterceptId::kRtlInitializeCriticalSectionEx:
+            intercept_rtl_initialize_critical_section_ex(*state);
+            break;
+        case InterceptId::kRtlInitUnicodeStringEx:
+            intercept_rtl_init_unicode_string_ex(*state);
+            break;
+        case InterceptId::kRtlNtStatusToDosError:
+            intercept_rtl_ntstatus_to_dos_error(*state);
+            break;
+        case InterceptId::kRtlPebLockOp:
+            intercept_rtl_peb_lock_noop(*state);
+            break;
+        case InterceptId::kRtlTryAcquirePebLock:
+            intercept_rtl_try_acquire_peb_lock(*state);
+            break;
+        case InterceptId::kRtlSetLastWin32Error:
+            intercept_rtl_set_last_win32_error(*state);
+            break;
+        case InterceptId::kRtlCrtMemset:
+            intercept_rtl_crt_memset(*state);
+            break;
+        case InterceptId::kRtlCrtMemmove:
+            intercept_rtl_crt_memmove(*state);
+            break;
+        case InterceptId::kRtlWcslen:
+            intercept_rtl_wcslen(*state);
+            break;
+        case InterceptId::kRtlCopyMemory:
+            intercept_rtl_copy_memory(*state);
+            break;
+        case InterceptId::kLdrUnloadDll:
+            intercept_ldr_unload_dll(*state);
+            break;
+        case InterceptId::kRtlUtf8ToUnicode:
+            intercept_rtl_utf8_to_unicode(*state);
+            break;
+        case InterceptId::kRtlUnicodeToUtf8:
+            intercept_rtl_unicode_to_utf8(*state);
+            break;
+        case InterceptId::kRtlUnicodeToMultiByte:
+            intercept_rtl_unicode_to_multi_byte(*state);
+            break;
+        case InterceptId::kRtlPointerCookieOp:
+            intercept_rtl_pointer_cookie(*state);
             break;
         }
     }

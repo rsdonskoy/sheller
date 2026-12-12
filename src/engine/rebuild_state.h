@@ -359,6 +359,18 @@ inline constexpr std::string_view system_module_source_spelling(SystemModuleSour
     return "unknown";
 }
 
+// One directory-route process-attach leg: the initialiser's VA, its module
+// base, and the attach-order rank. The rank encodes the Ldr dependency
+// order (dependencies before dependents) because the collection itself
+// walks the sample's import table - measured: that order armed msvcp140's
+// leg before ucrtbase's, and msvcp140's attach crashed mid-init calling
+// through its unattached CRT dependency's function-pointer table.
+struct DllInitEntry {
+    std::uint64_t entry_va{};
+    std::uint64_t module_base{};
+    std::uint32_t rank{};
+};
+
 struct PreparedGuest {
     UnicornEngine unicorn{nullptr};
     GuestMode guest_mode{GuestMode::kX64};
@@ -438,6 +450,18 @@ struct PreparedGuest {
     // named boundary-trap diagnosis
     std::map<std::uint64_t, std::tuple<std::string, std::string, std::uint32_t>>
         boundary_trap_names{};
+    // Directory route: one entry per mapped runtime module whose process
+    // attach must run before the sample's entry. The real CRT-bearing
+    // modules (ucrtbase, vcruntime140*, msvcp140) fill their per-thread and
+    // SEH tables in DLL_PROCESS_ATTACH; mapping and export-binding alone
+    // leaves those tables zero, which sent the packed payload's
+    // __intrinsic_setjmpex trampoline through a null pointer (measured).
+    // Empty on every other route. Sorted into attach order (the Ldr
+    // dependency order) by the derivation. LAST member on purpose: the
+    // loader route's brace-initialiser names members up to
+    // boundary_trap_vas, and a member inserted anywhere earlier shifts
+    // every argument after it (measured: four C2440s).
+    std::vector<DllInitEntry> dll_init_entries{};
 };
 
 // Section objects: the engine plays the object
@@ -789,6 +813,29 @@ struct SyscallRunState {
     bool avx_resume{};        // shim handled a translated-but-unsupported instruction:
                               // stop and re-enter at the advanced RIP
     bool write_prot_resume{}; // a first-touch store was granted write; retry it
+    // Directory route: runtime-DLL process-attach legs run as the first
+    // main-loop legs, ahead of the sample's entry. The queue holds one
+    // (DllMain VA, module base) pair per initialiser still to run; the
+    // boundary is the initialiser's ret to the zero sentinel, which lands
+    // on the leg's until address. The legs ride the main loop's resume
+    // machinery (write-prot grants, the AVX shim, exception dispatch,
+    // intercept resume) - a ucrtbase DllMain exercises every one of those
+    // paths, and a private emulation loop would have to re-own all of it.
+    bool dll_init_legs_active{}; // also stands the deterministic-stub counter
+                                 // down while a leg runs: the leg's stub calls
+                                 // are engine-driven initialisation, not the
+                                 // sample's API usage - without this, a leg the
+                                 // direct route runs and a replay does not
+                                 // would show up as a sample-behaviour
+                                 // difference.
+    std::vector<DllInitEntry> dll_init_queue{};
+    std::size_t dll_init_index{};
+    // The sample's entry face, saved before the first leg and restored when
+    // the queue empties: a DllMain is a full function call entitled to leave
+    // every register at any ABI-legal value (restoring only rsp/rax left the
+    // packed decompressor with a clobbered rbp - measured).
+    std::vector<std::uint64_t> dll_init_saved_gpr{};
+    std::uint64_t dll_init_saved_rip{};
     std::vector<std::pair<std::uint64_t, std::uint32_t>> pending_write_grants;
     struct ExceptionFacts {
         bool valid{};

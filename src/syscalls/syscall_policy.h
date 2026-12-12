@@ -25,6 +25,7 @@ using NtStatus = std::uint32_t;
 
 inline constexpr NtStatus kStatusSuccess = 0x00000000;
 inline constexpr NtStatus kStatusInvalidParameter = 0xC000000D;
+inline constexpr NtStatus kStatusBufferTooSmall = 0xC0000023;
 inline constexpr NtStatus kStatusAccessDenied = 0xC0000022;
 inline constexpr NtStatus kStatusAccessViolation = 0xC0000005;
 inline constexpr NtStatus kStatusNoMemory = 0xC0000017;

@@ -74,6 +74,60 @@ enum class InterceptId : std::uint32_t {
     // CRT-in-ntdll spellings) call ntdll!strlen; the derived image's trap
     // body never runs - this handler answers the length from guest memory.
     kStrlen,
+    // Directory-mode init legs: kernel32's process attach walks the image
+    // header through ntdll!RtlImageNtHeader(Ex); the derived ntdll bodies
+    // are trap-classified. The pure header parse answers from guest memory.
+    kRtlImageNtHeader,
+    // The QPC pair: the export spelling of the face the syscall policy
+    // already answers from the virtual clock, so both spellings stay one
+    // pure function of the block count. Directory-mode init legs call it
+    // (the CRT's timing init).
+    kRtlQueryPerformanceCounter,
+    kRtlQueryPerformanceFrequency,
+    // The S-list/SRW init family: the CRT attach's free-lists and lock
+    // state. The run is single-threaded, so the lock family is a no-op (the
+    // same rationale as the critical-section family) and the two init
+    // shapes are their zero fills.
+    kRtlInitializeSListHead,
+    kRtlInitializeSRWLock,
+    kRtlSrwLockOp,
+    kRtlDllShutdownInProgress,
+    // The CRT attach's Ex spelling: STATUS_SUCCESS, 3 args cleaned (the
+    // base family's void shape cleans 1).
+    kRtlInitializeCriticalSectionEx,
+    // ntdll!RtlInitUnicodeString(Ex): the real body walks the source and
+    // fills the UNICODE_STRING; the derived ntdll body is trap-classified
+    // and the payload's CRT init reaches it right after its std-handle
+    // writes. Answered in-engine (the Unicode-string family).
+    kRtlInitUnicodeStringEx,
+    // The status/lock/last-error family the payload's CRT init calls: the
+    // status-to-Win32 mapping, the PEB lock pair (no-op lock, single
+    // thread), and the TEB LastErrorValue writers.
+    kRtlNtStatusToDosError,
+    kRtlPebLockOp,
+    kRtlTryAcquirePebLock,
+    kRtlSetLastWin32Error,
+    // The CRT-in-ntdll primitive spellings (memset/wcslen/memmove/memcpy
+    // and the RtlCopyMemory alias): pure memory answers from guest memory.
+    kRtlCrtMemset,
+    kRtlCrtMemmove,
+    kRtlWcslen,
+    kRtlCopyMemory,
+    // ntdll!LdrUnloadDll: the load probe's cleanup half (the engine answered
+    // the load half since the DLL route). SUCCESS closes the probe pattern.
+    kLdrUnloadDll,
+    // The conversion trio the CRT's stdio init calls. UTF-8 <-> UTF-16 is
+    // pure; the multi-byte direction answers through a fixed direct map
+    // (0x00-0x7F direct, everything else '?') because the NLS tables the
+    // real routine walks are not provisioned in the constructed world.
+    kRtlUtf8ToUnicode,
+    kRtlUnicodeToUtf8,
+    kRtlUnicodeToMultiByte,
+    // The pointer-encoding pairs (RtlEncode/DecodePointer and the System
+    // spellings): the real routine XORs with a per-process random cookie;
+    // the world carries no host randomness, so a fixed cookie keeps each
+    // encode/decode pair self-consistent and every run identical.
+    kRtlPointerCookieOp,
 };
 
 // intercept-set membership by resolved final function name
