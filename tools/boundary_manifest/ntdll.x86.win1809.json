@@ -12,497 +12,497 @@
   {
    "name": "RtlDispatchAPC",
    "ordinal": 8,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlActivateActivationContextUnsafeFast",
    "ordinal": 9,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeactivateActivationContextUnsafeFast",
    "ordinal": 10,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInterlockedPushListSList",
    "ordinal": 11,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUlongByteSwap",
    "ordinal": 12,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUlonglongByteSwap",
    "ordinal": 13,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUshortByteSwap",
    "ordinal": 14,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "A_SHAFinal",
    "ordinal": 15,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "A_SHAInit",
    "ordinal": 16,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "A_SHAUpdate",
    "ordinal": 17,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcAdjustCompletionListConcurrencyCount",
    "ordinal": 18,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcFreeCompletionListMessage",
    "ordinal": 19,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcGetCompletionListLastMessageInformation",
    "ordinal": 20,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcGetCompletionListMessageAttributes",
    "ordinal": 21,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcGetHeaderSize",
    "ordinal": 22,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcGetMessageAttribute",
    "ordinal": 23,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcGetMessageFromCompletionList",
    "ordinal": 24,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcGetOutstandingCompletionListMessageCount",
    "ordinal": 25,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcInitializeMessageAttribute",
    "ordinal": 26,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcMaxAllowedMessageLength",
    "ordinal": 27,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcRegisterCompletionList",
    "ordinal": 28,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcRegisterCompletionListWorkerThread",
    "ordinal": 29,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcRundownCompletionList",
    "ordinal": 30,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcUnregisterCompletionList",
    "ordinal": 31,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "AlpcUnregisterCompletionListWorkerThread",
    "ordinal": 32,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "ApiSetQueryApiSetPresence",
    "ordinal": 33,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "ApiSetQueryApiSetPresenceEx",
    "ordinal": 34,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrAllocateCaptureBuffer",
    "ordinal": 35,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrAllocateMessagePointer",
    "ordinal": 36,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrCaptureMessageBuffer",
    "ordinal": 37,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrCaptureMessageMultiUnicodeStringsInPlace",
    "ordinal": 38,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrCaptureMessageString",
    "ordinal": 39,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrCaptureTimeout",
    "ordinal": 40,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrClientCallServer",
    "ordinal": 41,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrClientConnectToServer",
    "ordinal": 42,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrFreeCaptureBuffer",
    "ordinal": 43,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrGetProcessId",
    "ordinal": 44,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrIdentifyAlertableThread",
    "ordinal": 45,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrSetPriorityClass",
    "ordinal": 46,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "CsrVerifyRegion",
    "ordinal": 47,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgBreakPoint",
    "ordinal": 48,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgPrint",
    "ordinal": 49,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgPrintEx",
    "ordinal": 50,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgPrintReturnControlC",
    "ordinal": 51,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgPrompt",
    "ordinal": 52,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgQueryDebugFilterState",
    "ordinal": 53,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgSetDebugFilterState",
    "ordinal": 54,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiConnectToDbg",
    "ordinal": 55,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiContinue",
    "ordinal": 56,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiConvertStateChangeStructure",
    "ordinal": 57,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiConvertStateChangeStructureEx",
    "ordinal": 58,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiDebugActiveProcess",
    "ordinal": 59,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiGetThreadDebugObject",
    "ordinal": 60,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiIssueRemoteBreakin",
    "ordinal": 61,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiRemoteBreakin",
    "ordinal": 62,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiSetThreadDebugObject",
    "ordinal": 63,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiStopDebugging",
    "ordinal": 64,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUiWaitStateChange",
    "ordinal": 65,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "DbgUserBreakPoint",
    "ordinal": 66,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwCheckCoverage",
    "ordinal": 67,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwCreateTraceInstanceId",
    "ordinal": 68,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwDeliverDataBlock",
    "ordinal": 69,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEnumerateProcessRegGuids",
    "ordinal": 70,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventActivityIdControl",
    "ordinal": 71,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventEnabled",
    "ordinal": 72,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventProviderEnabled",
    "ordinal": 73,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventRegister",
    "ordinal": 74,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventSetInformation",
    "ordinal": 75,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventUnregister",
    "ordinal": 76,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventWrite",
    "ordinal": 77,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventWriteEndScenario",
    "ordinal": 78,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventWriteEx",
    "ordinal": 79,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventWriteFull",
    "ordinal": 80,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventWriteNoRegistration",
    "ordinal": 81,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventWriteStartScenario",
    "ordinal": 82,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventWriteString",
    "ordinal": 83,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwEventWriteTransfer",
    "ordinal": 84,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwGetTraceEnableFlags",
    "ordinal": 85,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwGetTraceEnableLevel",
    "ordinal": 86,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwGetTraceLoggerHandle",
    "ordinal": 87,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwLogTraceEvent",
    "ordinal": 88,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwNotificationRegister",
    "ordinal": 89,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwNotificationUnregister",
    "ordinal": 90,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwProcessPrivateLoggerRequest",
    "ordinal": 91,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwRegisterSecurityProvider",
    "ordinal": 92,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwRegisterTraceGuidsA",
    "ordinal": 93,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwRegisterTraceGuidsW",
    "ordinal": 94,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwReplyNotification",
    "ordinal": 95,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwSendNotification",
    "ordinal": 96,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwSetMark",
    "ordinal": 97,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwTraceEventInstance",
    "ordinal": 98,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwTraceMessage",
    "ordinal": 99,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwTraceMessageVa",
    "ordinal": 100,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwUnregisterTraceGuids",
    "ordinal": 101,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwWriteUMSecurityEvent",
    "ordinal": 102,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwpCreateEtwThread",
    "ordinal": 103,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EtwpGetCpuSpeed",
    "ordinal": 104,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EvtIntReportAuthzEventAndSourceAsync",
    "ordinal": 105,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "EvtIntReportEventAndSourceAsync",
    "ordinal": 106,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "KiFastSystemCall",
@@ -512,7 +512,7 @@
   {
    "name": "KiFastSystemCallRet",
    "ordinal": 108,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "KiIntSystemCall",
@@ -522,222 +522,222 @@
   {
    "name": "KiRaiseUserExceptionDispatcher",
    "ordinal": 110,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "KiUserApcDispatcher",
    "ordinal": 111,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "KiUserCallbackDispatcher",
    "ordinal": 112,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "KiUserExceptionDispatcher",
    "ordinal": 113,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrAccessResource",
    "ordinal": 114,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrAddDllDirectory",
    "ordinal": 115,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrAddLoadAsDataTable",
    "ordinal": 116,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrAddRefDll",
    "ordinal": 117,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrAppxHandleIntegrityFailure",
    "ordinal": 118,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrCallEnclave",
    "ordinal": 119,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrControlFlowGuardEnforced",
    "ordinal": 120,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrCreateEnclave",
    "ordinal": 121,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrDeleteEnclave",
    "ordinal": 122,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrDisableThreadCalloutsForDll",
    "ordinal": 123,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrEnumResources",
    "ordinal": 124,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrEnumerateLoadedModules",
    "ordinal": 125,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrFastFailInLoaderCallout",
    "ordinal": 126,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrFindEntryForAddress",
    "ordinal": 127,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrFindResourceDirectory_U",
    "ordinal": 128,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrFindResourceEx_U",
    "ordinal": 129,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrFindResource_U",
    "ordinal": 130,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrFlushAlternateResourceModules",
    "ordinal": 131,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetDllDirectory",
    "ordinal": 132,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetDllFullName",
    "ordinal": 133,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetDllHandle",
    "ordinal": 134,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetDllHandleByMapping",
    "ordinal": 135,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetDllHandleByName",
    "ordinal": 136,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetDllHandleEx",
    "ordinal": 137,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetDllPath",
    "ordinal": 138,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetFailureData",
    "ordinal": 139,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetFileNameFromLoadAsDataTable",
    "ordinal": 140,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetProcedureAddress",
    "ordinal": 141,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetProcedureAddressEx",
    "ordinal": 142,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrGetProcedureAddressForCaller",
    "ordinal": 143,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrInitShimEngineDynamic",
    "ordinal": 144,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrInitializeEnclave",
    "ordinal": 145,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrInitializeThunk",
    "ordinal": 146,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrIsModuleSxsRedirected",
    "ordinal": 147,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrLoadAlternateResourceModule",
    "ordinal": 148,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrLoadAlternateResourceModuleEx",
    "ordinal": 149,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrLoadDll",
    "ordinal": 150,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrLoadEnclaveModule",
    "ordinal": 151,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrLockLoaderLock",
    "ordinal": 152,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrOpenImageFileOptionsKey",
    "ordinal": 153,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrParentInterlockedPopEntrySList",
@@ -782,142 +782,142 @@
   {
    "name": "LdrProcessRelocationBlock",
    "ordinal": 158,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrProcessRelocationBlockEx",
    "ordinal": 159,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrQueryImageFileExecutionOptions",
    "ordinal": 160,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrQueryImageFileExecutionOptionsEx",
    "ordinal": 161,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrQueryImageFileKeyOption",
    "ordinal": 162,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrQueryModuleServiceTags",
    "ordinal": 163,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrQueryOptionalDelayLoadedAPI",
    "ordinal": 164,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrQueryProcessModuleInformation",
    "ordinal": 165,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrRegisterDllNotification",
    "ordinal": 166,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrRemoveDllDirectory",
    "ordinal": 167,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrRemoveLoadAsDataTable",
    "ordinal": 168,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrResFindResource",
    "ordinal": 169,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrResFindResourceDirectory",
    "ordinal": 170,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrResGetRCConfig",
    "ordinal": 171,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrResRelease",
    "ordinal": 172,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrResSearchResource",
    "ordinal": 173,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrResolveDelayLoadedAPI",
    "ordinal": 174,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrResolveDelayLoadsFromDll",
    "ordinal": 175,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrRscIsTypeExist",
    "ordinal": 176,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrSetAppCompatDllRedirectionCallback",
    "ordinal": 177,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrSetDefaultDllDirectories",
    "ordinal": 178,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrSetDllDirectory",
    "ordinal": 179,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrSetDllManifestProber",
    "ordinal": 180,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrSetImplicitPathOptions",
    "ordinal": 181,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrSetMUICacheType",
    "ordinal": 182,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrShutdownProcess",
    "ordinal": 183,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrShutdownThread",
    "ordinal": 184,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrStandardizeSystemPath",
    "ordinal": 185,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrSystemDllInitBlock",
@@ -932,42 +932,42 @@
   {
    "name": "LdrUnloadAlternateResourceModule",
    "ordinal": 187,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrUnloadAlternateResourceModuleEx",
    "ordinal": 188,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrUnloadDll",
    "ordinal": 189,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrUnlockLoaderLock",
    "ordinal": 190,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrUnregisterDllNotification",
    "ordinal": 191,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrUpdatePackageSearchPath",
    "ordinal": 192,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrVerifyImageMatchesChecksum",
    "ordinal": 193,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrVerifyImageMatchesChecksumEx",
    "ordinal": 194,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrpChildNtdll",
@@ -982,42 +982,42 @@
   {
    "name": "LdrpResGetMappingSize",
    "ordinal": 196,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "LdrpResGetResourceDirectory",
    "ordinal": 197,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "MD4Final",
    "ordinal": 198,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "MD4Init",
    "ordinal": 199,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "MD4Update",
    "ordinal": 200,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "MD5Final",
    "ordinal": 201,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "MD5Init",
    "ordinal": 202,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "MD5Update",
    "ordinal": 203,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "NlsAnsiCodePage",
@@ -1662,7 +1662,7 @@
   {
    "name": "NtCurrentTeb",
    "ordinal": 329,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "NtDebugActiveProcess",
@@ -1942,7 +1942,7 @@
   {
    "name": "NtGetTickCount",
    "ordinal": 385,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "NtGetWriteWatch",
@@ -3477,1867 +3477,1867 @@
   {
    "name": "NtdllDefWindowProc_A",
    "ordinal": 692,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "NtdllDefWindowProc_W",
    "ordinal": 693,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "NtdllDialogWndProc_A",
    "ordinal": 694,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "NtdllDialogWndProc_W",
    "ordinal": 695,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PfxFindPrefix",
    "ordinal": 696,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PfxInitialize",
    "ordinal": 697,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PfxInsertPrefix",
    "ordinal": 698,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PfxRemovePrefix",
    "ordinal": 699,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PssNtCaptureSnapshot",
    "ordinal": 700,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PssNtDuplicateSnapshot",
    "ordinal": 701,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PssNtFreeRemoteSnapshot",
    "ordinal": 702,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PssNtFreeSnapshot",
    "ordinal": 703,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PssNtFreeWalkMarker",
    "ordinal": 704,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PssNtQuerySnapshot",
    "ordinal": 705,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PssNtValidateDescriptor",
    "ordinal": 706,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "PssNtWalkSnapshot",
    "ordinal": 707,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAbortRXact",
    "ordinal": 708,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAbsoluteToSelfRelativeSD",
    "ordinal": 709,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAcquirePebLock",
    "ordinal": 710,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAcquirePrivilege",
    "ordinal": 711,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAcquireReleaseSRWLockExclusive",
    "ordinal": 712,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAcquireResourceExclusive",
    "ordinal": 713,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAcquireResourceShared",
    "ordinal": 714,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAcquireSRWLockExclusive",
    "ordinal": 715,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAcquireSRWLockShared",
    "ordinal": 716,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlActivateActivationContext",
    "ordinal": 717,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlActivateActivationContextEx",
    "ordinal": 718,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAccessAllowedAce",
    "ordinal": 719,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAccessAllowedAceEx",
    "ordinal": 720,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAccessAllowedObjectAce",
    "ordinal": 721,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAccessDeniedAce",
    "ordinal": 722,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAccessDeniedAceEx",
    "ordinal": 723,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAccessDeniedObjectAce",
    "ordinal": 724,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAccessFilterAce",
    "ordinal": 725,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAce",
    "ordinal": 726,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddActionToRXact",
    "ordinal": 727,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAtomToAtomTable",
    "ordinal": 728,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAttributeActionToRXact",
    "ordinal": 729,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAuditAccessAce",
    "ordinal": 730,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAuditAccessAceEx",
    "ordinal": 731,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddAuditAccessObjectAce",
    "ordinal": 732,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddCompoundAce",
    "ordinal": 733,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddIntegrityLabelToBoundaryDescriptor",
    "ordinal": 734,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddMandatoryAce",
    "ordinal": 735,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddProcessTrustLabelAce",
    "ordinal": 736,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddRefActivationContext",
    "ordinal": 737,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddRefMemoryStream",
    "ordinal": 738,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddResourceAttributeAce",
    "ordinal": 739,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddSIDToBoundaryDescriptor",
    "ordinal": 740,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddScopedPolicyIDAce",
    "ordinal": 741,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddVectoredContinueHandler",
    "ordinal": 742,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddVectoredExceptionHandler",
    "ordinal": 743,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAddressInSectionTable",
    "ordinal": 744,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAdjustPrivilege",
    "ordinal": 745,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAllocateActivationContextStack",
    "ordinal": 746,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAllocateAndInitializeSid",
    "ordinal": 747,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAllocateAndInitializeSidEx",
    "ordinal": 748,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAllocateHandle",
    "ordinal": 749,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAllocateHeap",
    "ordinal": 750,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAllocateMemoryBlockLookaside",
    "ordinal": 751,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAllocateMemoryZone",
    "ordinal": 752,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAllocateWnfSerializationGroup",
    "ordinal": 753,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAnsiCharToUnicodeChar",
    "ordinal": 754,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAnsiStringToUnicodeSize",
    "ordinal": 755,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAnsiStringToUnicodeString",
    "ordinal": 756,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAppendAsciizToString",
    "ordinal": 757,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAppendPathElement",
    "ordinal": 758,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAppendStringToString",
    "ordinal": 759,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAppendUnicodeStringToString",
    "ordinal": 760,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAppendUnicodeToString",
    "ordinal": 761,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlApplicationVerifierStop",
    "ordinal": 762,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlApplyRXact",
    "ordinal": 763,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlApplyRXactNoFlush",
    "ordinal": 764,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAppxIsFileOwnedByTrustedInstaller",
    "ordinal": 765,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAreAllAccessesGranted",
    "ordinal": 766,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAreAnyAccessesGranted",
    "ordinal": 767,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAreBitsClear",
    "ordinal": 768,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAreBitsSet",
    "ordinal": 769,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAreLongPathsEnabled",
    "ordinal": 770,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAssert",
    "ordinal": 771,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAvlInsertNodeEx",
    "ordinal": 772,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlAvlRemoveNode",
    "ordinal": 773,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlBarrier",
    "ordinal": 774,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlBarrierForDelete",
    "ordinal": 775,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCancelTimer",
    "ordinal": 776,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCanonicalizeDomainName",
    "ordinal": 777,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCapabilityCheck",
    "ordinal": 778,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCapabilityCheckForSingleSessionSku",
    "ordinal": 779,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCaptureContext",
    "ordinal": 780,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCaptureStackBackTrace",
    "ordinal": 781,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCaptureStackContext",
    "ordinal": 782,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCharToInteger",
    "ordinal": 783,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCheckBootStatusIntegrity",
    "ordinal": 784,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCheckForOrphanedCriticalSections",
    "ordinal": 785,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCheckPortableOperatingSystem",
    "ordinal": 786,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCheckRegistryKey",
    "ordinal": 787,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCheckSandboxedToken",
    "ordinal": 788,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCheckSystemBootStatusIntegrity",
    "ordinal": 789,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCheckTokenCapability",
    "ordinal": 790,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCheckTokenMembership",
    "ordinal": 791,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCheckTokenMembershipEx",
    "ordinal": 792,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCleanUpTEBLangLists",
    "ordinal": 793,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlClearAllBits",
    "ordinal": 794,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlClearBit",
    "ordinal": 795,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlClearBits",
    "ordinal": 796,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlClearThreadWorkOnBehalfTicket",
    "ordinal": 797,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCloneMemoryStream",
    "ordinal": 798,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCloneUserProcess",
    "ordinal": 799,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCmDecodeMemIoResource",
    "ordinal": 800,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCmEncodeMemIoResource",
    "ordinal": 801,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCommitDebugInfo",
    "ordinal": 802,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCommitMemoryStream",
    "ordinal": 803,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCompactHeap",
    "ordinal": 804,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCompareAltitudes",
    "ordinal": 805,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCompareMemory",
    "ordinal": 806,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCompareMemoryUlong",
    "ordinal": 807,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCompareString",
    "ordinal": 808,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCompareUnicodeString",
    "ordinal": 809,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCompareUnicodeStrings",
    "ordinal": 810,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCompressBuffer",
    "ordinal": 811,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlComputeCrc32",
    "ordinal": 812,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlComputeImportTableHash",
    "ordinal": 813,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlComputePrivatizedDllName_U",
    "ordinal": 814,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConnectToSm",
    "ordinal": 815,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConsoleMultiByteToUnicodeN",
    "ordinal": 816,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlContractHashTable",
    "ordinal": 817,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConvertDeviceFamilyInfoToString",
    "ordinal": 818,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConvertExclusiveToShared",
    "ordinal": 819,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConvertLCIDToString",
    "ordinal": 820,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConvertLongToLargeInteger",
    "ordinal": 821,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConvertSRWLockExclusiveToShared",
    "ordinal": 822,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConvertSharedToExclusive",
    "ordinal": 823,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConvertSidToUnicodeString",
    "ordinal": 824,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConvertToAutoInheritSecurityObject",
    "ordinal": 825,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlConvertUlongToLargeInteger",
    "ordinal": 826,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopyBitMap",
    "ordinal": 827,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopyContext",
    "ordinal": 828,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopyExtendedContext",
    "ordinal": 829,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopyLuid",
    "ordinal": 830,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopyLuidAndAttributesArray",
    "ordinal": 831,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopyMappedMemory",
    "ordinal": 832,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopyMemoryStreamTo",
    "ordinal": 833,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopyOutOfProcessMemoryStreamTo",
    "ordinal": 834,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopySecurityDescriptor",
    "ordinal": 835,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopySid",
    "ordinal": 836,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopySidAndAttributesArray",
    "ordinal": 837,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopyString",
    "ordinal": 838,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCopyUnicodeString",
    "ordinal": 839,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCrc32",
    "ordinal": 840,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCrc64",
    "ordinal": 841,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateAcl",
    "ordinal": 842,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateActivationContext",
    "ordinal": 843,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateAndSetSD",
    "ordinal": 844,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateAtomTable",
    "ordinal": 845,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateBootStatusDataFile",
    "ordinal": 846,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateBoundaryDescriptor",
    "ordinal": 847,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateEnvironment",
    "ordinal": 848,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateEnvironmentEx",
    "ordinal": 849,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateHashTable",
    "ordinal": 850,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateHashTableEx",
    "ordinal": 851,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateHeap",
    "ordinal": 852,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateMemoryBlockLookaside",
    "ordinal": 853,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateMemoryZone",
    "ordinal": 854,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateProcessParameters",
    "ordinal": 855,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateProcessParametersEx",
    "ordinal": 856,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateProcessParametersWithTemplate",
    "ordinal": 857,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateProcessReflection",
    "ordinal": 858,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateQueryDebugBuffer",
    "ordinal": 859,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateRegistryKey",
    "ordinal": 860,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateSecurityDescriptor",
    "ordinal": 861,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateServiceSid",
    "ordinal": 862,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateSystemVolumeInformationFolder",
    "ordinal": 863,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateTagHeap",
    "ordinal": 864,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateTimer",
    "ordinal": 865,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateTimerQueue",
    "ordinal": 866,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateUnicodeString",
    "ordinal": 867,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateUnicodeStringFromAsciiz",
    "ordinal": 868,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateUserProcess",
    "ordinal": 869,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateUserProcessEx",
    "ordinal": 870,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateUserSecurityObject",
    "ordinal": 871,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateUserStack",
    "ordinal": 872,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateUserThread",
    "ordinal": 873,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCreateVirtualAccountSid",
    "ordinal": 874,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCultureNameToLCID",
    "ordinal": 875,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCustomCPToUnicodeN",
    "ordinal": 876,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlCutoverTimeToSystemTime",
    "ordinal": 877,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeCommitDebugInfo",
    "ordinal": 878,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeNormalizeProcessParams",
    "ordinal": 879,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeactivateActivationContext",
    "ordinal": 880,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDebugPrintTimes",
    "ordinal": 881,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDecodePointer",
    "ordinal": 882,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDecodeRemotePointer",
    "ordinal": 883,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDecodeSystemPointer",
    "ordinal": 884,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDecompressBuffer",
    "ordinal": 885,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDecompressBufferEx",
    "ordinal": 886,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDecompressFragment",
    "ordinal": 887,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDefaultNpAcl",
    "ordinal": 888,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDelete",
    "ordinal": 889,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteAce",
    "ordinal": 890,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteAtomFromAtomTable",
    "ordinal": 891,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteBarrier",
    "ordinal": 892,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteBoundaryDescriptor",
    "ordinal": 893,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteCriticalSection",
    "ordinal": 894,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteElementGenericTable",
    "ordinal": 895,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteElementGenericTableAvl",
    "ordinal": 896,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteElementGenericTableAvlEx",
    "ordinal": 897,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteHashTable",
    "ordinal": 898,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteNoSplay",
    "ordinal": 899,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteRegistryValue",
    "ordinal": 900,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteResource",
    "ordinal": 901,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteSecurityObject",
    "ordinal": 902,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteTimer",
    "ordinal": 903,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteTimerQueue",
    "ordinal": 904,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeleteTimerQueueEx",
    "ordinal": 905,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeregisterSecureMemoryCacheCallback",
    "ordinal": 906,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeregisterWait",
    "ordinal": 907,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeregisterWaitEx",
    "ordinal": 908,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDeriveCapabilitySidsFromName",
    "ordinal": 909,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDestroyAtomTable",
    "ordinal": 910,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDestroyEnvironment",
    "ordinal": 911,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDestroyHandleTable",
    "ordinal": 912,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDestroyHeap",
    "ordinal": 913,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDestroyMemoryBlockLookaside",
    "ordinal": 914,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDestroyMemoryZone",
    "ordinal": 915,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDestroyProcessParameters",
    "ordinal": 916,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDestroyQueryDebugBuffer",
    "ordinal": 917,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDetectHeapLeaks",
    "ordinal": 918,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDetermineDosPathNameType_U",
    "ordinal": 919,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDisableThreadProfiling",
    "ordinal": 920,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDllShutdownInProgress",
    "ordinal": 921,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDnsHostNameToComputerName",
    "ordinal": 922,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDoesFileExists_U",
    "ordinal": 923,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDosApplyFileIsolationRedirection_Ustr",
    "ordinal": 924,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDosLongPathNameToNtPathName_U_WithStatus",
    "ordinal": 925,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDosLongPathNameToRelativeNtPathName_U_WithStatus",
    "ordinal": 926,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDosPathNameToNtPathName_U",
    "ordinal": 927,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDosPathNameToNtPathName_U_WithStatus",
    "ordinal": 928,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDosPathNameToRelativeNtPathName_U",
    "ordinal": 929,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDosPathNameToRelativeNtPathName_U_WithStatus",
    "ordinal": 930,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDosSearchPath_U",
    "ordinal": 931,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDosSearchPath_Ustr",
    "ordinal": 932,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDowncaseUnicodeChar",
    "ordinal": 933,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDowncaseUnicodeString",
    "ordinal": 934,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDumpResource",
    "ordinal": 935,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlDuplicateUnicodeString",
    "ordinal": 936,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEmptyAtomTable",
    "ordinal": 937,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnableEarlyCriticalSectionEventCreation",
    "ordinal": 938,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnableThreadProfiling",
    "ordinal": 939,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEncodePointer",
    "ordinal": 940,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEncodeRemotePointer",
    "ordinal": 941,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEncodeSystemPointer",
    "ordinal": 942,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEndEnumerationHashTable",
    "ordinal": 943,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEndStrongEnumerationHashTable",
    "ordinal": 944,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEndWeakEnumerationHashTable",
    "ordinal": 945,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnlargedIntegerMultiply",
    "ordinal": 946,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnlargedUnsignedMultiply",
    "ordinal": 947,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnterCriticalSection",
    "ordinal": 948,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnumProcessHeaps",
    "ordinal": 949,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnumerateEntryHashTable",
    "ordinal": 950,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnumerateGenericTable",
    "ordinal": 951,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnumerateGenericTableAvl",
    "ordinal": 952,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnumerateGenericTableLikeADirectory",
    "ordinal": 953,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnumerateGenericTableWithoutSplaying",
    "ordinal": 954,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEnumerateGenericTableWithoutSplayingAvl",
    "ordinal": 955,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEqualComputerName",
    "ordinal": 956,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEqualDomainName",
    "ordinal": 957,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEqualLuid",
    "ordinal": 958,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEqualPrefixSid",
    "ordinal": 959,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEqualSid",
    "ordinal": 960,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEqualString",
    "ordinal": 961,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEqualUnicodeString",
    "ordinal": 962,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEqualWnfChangeStamps",
    "ordinal": 963,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEraseUnicodeString",
    "ordinal": 964,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEthernetAddressToStringA",
    "ordinal": 965,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEthernetAddressToStringW",
    "ordinal": 966,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEthernetStringToAddressA",
    "ordinal": 967,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlEthernetStringToAddressW",
    "ordinal": 968,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExitUserProcess",
    "ordinal": 969,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExitUserThread",
    "ordinal": 970,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExpandEnvironmentStrings",
    "ordinal": 971,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExpandEnvironmentStrings_U",
    "ordinal": 972,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExpandHashTable",
    "ordinal": 973,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExtendCorrelationVector",
    "ordinal": 974,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExtendMemoryBlockLookaside",
    "ordinal": 975,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExtendMemoryZone",
    "ordinal": 976,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExtendedIntegerMultiply",
    "ordinal": 977,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExtendedLargeIntegerDivide",
    "ordinal": 978,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExtendedMagicDivide",
    "ordinal": 979,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlExtractBitMap",
    "ordinal": 980,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFillMemory",
    "ordinal": 981,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFillMemoryUlong",
    "ordinal": 982,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFillMemoryUlonglong",
    "ordinal": 983,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFinalReleaseOutOfProcessMemoryStream",
    "ordinal": 984,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindAceByType",
    "ordinal": 985,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindActivationContextSectionGuid",
    "ordinal": 986,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindActivationContextSectionString",
    "ordinal": 987,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindCharInUnicodeString",
    "ordinal": 988,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindClearBits",
    "ordinal": 989,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindClearBitsAndSet",
    "ordinal": 990,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindClearRuns",
    "ordinal": 991,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindClosestEncodableLength",
    "ordinal": 992,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindExportedRoutineByName",
    "ordinal": 993,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindLastBackwardRunClear",
    "ordinal": 994,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindLeastSignificantBit",
    "ordinal": 995,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindLongestRunClear",
    "ordinal": 996,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindMessage",
    "ordinal": 997,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindMostSignificantBit",
    "ordinal": 998,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindNextForwardRunClear",
    "ordinal": 999,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindSetBits",
    "ordinal": 1000,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindSetBitsAndClear",
    "ordinal": 1001,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFindUnicodeSubstring",
    "ordinal": 1002,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFirstEntrySList",
    "ordinal": 1003,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFirstFreeAce",
    "ordinal": 1004,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFlsAlloc",
    "ordinal": 1005,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFlsFree",
    "ordinal": 1006,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFlushHeaps",
    "ordinal": 1007,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFlushSecureMemoryCache",
    "ordinal": 1008,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFormatCurrentUserKeyPath",
    "ordinal": 1009,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFormatMessage",
    "ordinal": 1010,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFormatMessageEx",
    "ordinal": 1011,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFreeActivationContextStack",
    "ordinal": 1012,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFreeAnsiString",
    "ordinal": 1013,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFreeHandle",
    "ordinal": 1014,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFreeHeap",
    "ordinal": 1015,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFreeMemoryBlockLookaside",
    "ordinal": 1016,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFreeOemString",
    "ordinal": 1017,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFreeSid",
    "ordinal": 1018,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFreeThreadActivationContextStack",
    "ordinal": 1019,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFreeUnicodeString",
    "ordinal": 1020,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlFreeUserStack",
    "ordinal": 1021,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGUIDFromString",
    "ordinal": 1022,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGenerate8dot3Name",
    "ordinal": 1023,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetAce",
    "ordinal": 1024,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetActiveActivationContext",
    "ordinal": 1025,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetActiveConsoleId",
    "ordinal": 1026,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetAppContainerNamedObjectPath",
    "ordinal": 1027,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetAppContainerParent",
    "ordinal": 1028,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetAppContainerSidType",
    "ordinal": 1029,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetCallersAddress",
    "ordinal": 1030,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetCompressionWorkSpaceSize",
    "ordinal": 1031,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetConsoleSessionForegroundProcessId",
    "ordinal": 1032,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetControlSecurityDescriptor",
    "ordinal": 1033,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetCriticalSectionRecursionCount",
    "ordinal": 1034,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetCurrentDirectory_U",
    "ordinal": 1035,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetCurrentPeb",
    "ordinal": 1036,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetCurrentProcessorNumber",
    "ordinal": 1037,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetCurrentProcessorNumberEx",
    "ordinal": 1038,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetCurrentServiceSessionId",
    "ordinal": 1039,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetCurrentTransaction",
    "ordinal": 1040,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetDaclSecurityDescriptor",
    "ordinal": 1041,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetDeviceFamilyInfoEnum",
    "ordinal": 1042,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetElementGenericTable",
    "ordinal": 1043,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetElementGenericTableAvl",
    "ordinal": 1044,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetEnabledExtendedFeatures",
    "ordinal": 1045,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetExePath",
    "ordinal": 1046,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetExtendedContextLength2",
    "ordinal": 1047,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetExtendedContextLength",
    "ordinal": 1048,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetExtendedFeaturesMask",
    "ordinal": 1049,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetFileMUIPath",
    "ordinal": 1050,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetFrame",
    "ordinal": 1051,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetFullPathName_U",
    "ordinal": 1052,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetFullPathName_UEx",
    "ordinal": 1053,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetFullPathName_UstrEx",
    "ordinal": 1054,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetGroupSecurityDescriptor",
    "ordinal": 1055,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetIntegerAtom",
    "ordinal": 1056,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetInterruptTimePrecise",
    "ordinal": 1057,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetLastNtStatus",
    "ordinal": 1058,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetLastWin32Error",
    "ordinal": 1059,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetLengthWithoutLastFullDosOrNtPathElement",
    "ordinal": 1060,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetLengthWithoutTrailingPathSeperators",
    "ordinal": 1061,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetLocaleFileMappingAddress",
    "ordinal": 1062,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetLongestNtPathLength",
    "ordinal": 1063,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetMultiTimePrecise",
    "ordinal": 1064,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetNativeSystemInformation",
@@ -5347,2552 +5347,2552 @@
   {
    "name": "RtlGetNextEntryHashTable",
    "ordinal": 1066,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetNtGlobalFlags",
    "ordinal": 1067,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetNtProductType",
    "ordinal": 1068,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetNtSystemRoot",
    "ordinal": 1069,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetNtVersionNumbers",
    "ordinal": 1070,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetOwnerSecurityDescriptor",
    "ordinal": 1071,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetParentLocaleName",
    "ordinal": 1072,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetPersistedStateLocation",
    "ordinal": 1073,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetProcessHeaps",
    "ordinal": 1074,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetProcessPreferredUILanguages",
    "ordinal": 1075,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetProductInfo",
    "ordinal": 1076,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSaclSecurityDescriptor",
    "ordinal": 1077,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSearchPath",
    "ordinal": 1078,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSecurityDescriptorRMControl",
    "ordinal": 1079,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSessionProperties",
    "ordinal": 1080,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSetBootStatusData",
    "ordinal": 1081,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSuiteMask",
    "ordinal": 1082,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSystemBootStatus",
    "ordinal": 1083,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSystemBootStatusEx",
    "ordinal": 1084,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSystemPreferredUILanguages",
    "ordinal": 1085,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSystemTimeAndBias",
    "ordinal": 1086,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetSystemTimePrecise",
    "ordinal": 1087,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetThreadErrorMode",
    "ordinal": 1088,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetThreadLangIdByIndex",
    "ordinal": 1089,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetThreadPreferredUILanguages",
    "ordinal": 1090,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetThreadWorkOnBehalfTicket",
    "ordinal": 1091,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetTokenNamedObjectPath",
    "ordinal": 1092,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetUILanguageInfo",
    "ordinal": 1093,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetUnloadEventTrace",
    "ordinal": 1094,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetUnloadEventTraceEx",
    "ordinal": 1095,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetUserInfoHeap",
    "ordinal": 1096,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetUserPreferredUILanguages",
    "ordinal": 1097,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGetVersion",
    "ordinal": 1098,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlGuardCheckLongJumpTarget",
    "ordinal": 1099,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlHashUnicodeString",
    "ordinal": 1100,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlHeapTrkInitialize",
    "ordinal": 1101,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIdentifierAuthoritySid",
    "ordinal": 1102,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIdnToAscii",
    "ordinal": 1103,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIdnToNameprepUnicode",
    "ordinal": 1104,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIdnToUnicode",
    "ordinal": 1105,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlImageDirectoryEntryToData",
    "ordinal": 1106,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlImageNtHeader",
    "ordinal": 1107,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlImageNtHeaderEx",
    "ordinal": 1108,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlImageRvaToSection",
    "ordinal": 1109,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlImageRvaToVa",
    "ordinal": 1110,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlImpersonateSelf",
    "ordinal": 1111,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlImpersonateSelfEx",
    "ordinal": 1112,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIncrementCorrelationVector",
    "ordinal": 1113,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitAnsiString",
    "ordinal": 1114,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitAnsiStringEx",
    "ordinal": 1115,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitBarrier",
    "ordinal": 1116,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitCodePageTable",
    "ordinal": 1117,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitEnumerationHashTable",
    "ordinal": 1118,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitMemoryStream",
    "ordinal": 1119,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitNlsTables",
    "ordinal": 1120,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitOutOfProcessMemoryStream",
    "ordinal": 1121,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitString",
    "ordinal": 1122,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitStringEx",
    "ordinal": 1123,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitStrongEnumerationHashTable",
    "ordinal": 1124,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitUnicodeString",
    "ordinal": 1125,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitUnicodeStringEx",
    "ordinal": 1126,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitWeakEnumerationHashTable",
    "ordinal": 1127,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeAtomPackage",
    "ordinal": 1128,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeBitMap",
    "ordinal": 1129,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeConditionVariable",
    "ordinal": 1130,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeContext",
    "ordinal": 1131,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeCorrelationVector",
    "ordinal": 1132,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeCriticalSection",
    "ordinal": 1133,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeCriticalSectionAndSpinCount",
    "ordinal": 1134,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeCriticalSectionEx",
    "ordinal": 1135,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeExceptionChain",
    "ordinal": 1136,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeExtendedContext2",
    "ordinal": 1137,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeExtendedContext",
    "ordinal": 1138,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeGenericTable",
    "ordinal": 1139,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeGenericTableAvl",
    "ordinal": 1140,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeHandleTable",
    "ordinal": 1141,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeNtUserPfn",
    "ordinal": 1142,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeRXact",
    "ordinal": 1143,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeResource",
    "ordinal": 1144,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeSListHead",
    "ordinal": 1145,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeSRWLock",
    "ordinal": 1146,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeSid",
    "ordinal": 1147,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInitializeSidEx",
    "ordinal": 1148,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInsertElementGenericTable",
    "ordinal": 1149,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInsertElementGenericTableAvl",
    "ordinal": 1150,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInsertElementGenericTableFull",
    "ordinal": 1151,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInsertElementGenericTableFullAvl",
    "ordinal": 1152,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInsertEntryHashTable",
    "ordinal": 1153,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInt64ToUnicodeString",
    "ordinal": 1154,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIntegerToChar",
    "ordinal": 1155,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIntegerToUnicodeString",
    "ordinal": 1156,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInterlockedClearBitRun",
    "ordinal": 1157,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInterlockedCompareExchange64",
    "ordinal": 1158,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInterlockedFlushSList",
    "ordinal": 1159,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInterlockedPopEntrySList",
    "ordinal": 1160,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInterlockedPushEntrySList",
    "ordinal": 1161,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInterlockedPushListSListEx",
    "ordinal": 1162,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlInterlockedSetBitRun",
    "ordinal": 1163,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIoDecodeMemIoResource",
    "ordinal": 1164,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIoEncodeMemIoResource",
    "ordinal": 1165,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv4AddressToStringA",
    "ordinal": 1166,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv4AddressToStringExA",
    "ordinal": 1167,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv4AddressToStringExW",
    "ordinal": 1168,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv4AddressToStringW",
    "ordinal": 1169,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv4StringToAddressA",
    "ordinal": 1170,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv4StringToAddressExA",
    "ordinal": 1171,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv4StringToAddressExW",
    "ordinal": 1172,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv4StringToAddressW",
    "ordinal": 1173,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv6AddressToStringA",
    "ordinal": 1174,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv6AddressToStringExA",
    "ordinal": 1175,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv6AddressToStringExW",
    "ordinal": 1176,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv6AddressToStringW",
    "ordinal": 1177,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv6StringToAddressA",
    "ordinal": 1178,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv6StringToAddressExA",
    "ordinal": 1179,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv6StringToAddressExW",
    "ordinal": 1180,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIpv6StringToAddressW",
    "ordinal": 1181,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsActivationContextActive",
    "ordinal": 1182,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsCapabilitySid",
    "ordinal": 1183,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsCloudFilesPlaceholder",
    "ordinal": 1184,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsCriticalSectionLocked",
    "ordinal": 1185,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsCriticalSectionLockedByThread",
    "ordinal": 1186,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsCurrentProcess",
    "ordinal": 1187,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsCurrentThread",
    "ordinal": 1188,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsCurrentThreadAttachExempt",
    "ordinal": 1189,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsDosDeviceName_U",
    "ordinal": 1190,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsElevatedRid",
    "ordinal": 1191,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsGenericTableEmpty",
    "ordinal": 1192,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsGenericTableEmptyAvl",
    "ordinal": 1193,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsMultiSessionSku",
    "ordinal": 1194,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsMultiUsersInSessionSku",
    "ordinal": 1195,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsNameInExpression",
    "ordinal": 1196,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsNameInUnUpcasedExpression",
    "ordinal": 1197,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsNameLegalDOS8Dot3",
    "ordinal": 1198,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsNonEmptyDirectoryReparsePointAllowed",
    "ordinal": 1199,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsNormalizedString",
    "ordinal": 1200,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsPackageSid",
    "ordinal": 1201,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsParentOfChildAppContainer",
    "ordinal": 1202,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsPartialPlaceholder",
    "ordinal": 1203,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsPartialPlaceholderFileHandle",
    "ordinal": 1204,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsPartialPlaceholderFileInfo",
    "ordinal": 1205,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsProcessorFeaturePresent",
    "ordinal": 1206,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsStateSeparationEnabled",
    "ordinal": 1207,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsTextUnicode",
    "ordinal": 1208,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsThreadWithinLoaderCallout",
    "ordinal": 1209,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsUntrustedObject",
    "ordinal": 1210,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsValidHandle",
    "ordinal": 1211,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsValidIndexHandle",
    "ordinal": 1212,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsValidLocaleName",
    "ordinal": 1213,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlIsValidProcessTrustLabelSid",
    "ordinal": 1214,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlKnownExceptionFilter",
    "ordinal": 1215,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLCIDToCultureName",
    "ordinal": 1216,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLargeIntegerAdd",
    "ordinal": 1217,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLargeIntegerArithmeticShift",
    "ordinal": 1218,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLargeIntegerDivide",
    "ordinal": 1219,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLargeIntegerNegate",
    "ordinal": 1220,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLargeIntegerShiftLeft",
    "ordinal": 1221,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLargeIntegerShiftRight",
    "ordinal": 1222,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLargeIntegerSubtract",
    "ordinal": 1223,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLargeIntegerToChar",
    "ordinal": 1224,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLcidToLocaleName",
    "ordinal": 1225,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLeaveCriticalSection",
    "ordinal": 1226,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLengthRequiredSid",
    "ordinal": 1227,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLengthSecurityDescriptor",
    "ordinal": 1228,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLengthSid",
    "ordinal": 1229,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLengthSidAsUnicodeString",
    "ordinal": 1230,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLoadString",
    "ordinal": 1231,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLocalTimeToSystemTime",
    "ordinal": 1232,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLocaleNameToLcid",
    "ordinal": 1233,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLocateExtendedFeature2",
    "ordinal": 1234,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLocateExtendedFeature",
    "ordinal": 1235,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLocateLegacyContext",
    "ordinal": 1236,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLockBootStatusData",
    "ordinal": 1237,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLockCurrentThread",
    "ordinal": 1238,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLockHeap",
    "ordinal": 1239,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLockMemoryBlockLookaside",
    "ordinal": 1240,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLockMemoryStreamRegion",
    "ordinal": 1241,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLockMemoryZone",
    "ordinal": 1242,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLockModuleSection",
    "ordinal": 1243,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLogStackBackTrace",
    "ordinal": 1244,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLookupAtomInAtomTable",
    "ordinal": 1245,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLookupElementGenericTable",
    "ordinal": 1246,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLookupElementGenericTableAvl",
    "ordinal": 1247,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLookupElementGenericTableFull",
    "ordinal": 1248,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLookupElementGenericTableFullAvl",
    "ordinal": 1249,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLookupEntryHashTable",
    "ordinal": 1250,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlLookupFirstMatchingElementGenericTableAvl",
    "ordinal": 1251,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlMakeSelfRelativeSD",
    "ordinal": 1252,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlMapGenericMask",
    "ordinal": 1253,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlMapSecurityErrorToNtStatus",
    "ordinal": 1254,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlMoveMemory",
    "ordinal": 1255,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlMultiAppendUnicodeStringBuffer",
    "ordinal": 1256,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlMultiByteToUnicodeN",
    "ordinal": 1257,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlMultiByteToUnicodeSize",
    "ordinal": 1258,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlMultipleAllocateHeap",
    "ordinal": 1259,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlMultipleFreeHeap",
    "ordinal": 1260,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNewInstanceSecurityObject",
    "ordinal": 1261,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNewSecurityGrantedAccess",
    "ordinal": 1262,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNewSecurityObject",
    "ordinal": 1263,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNewSecurityObjectEx",
    "ordinal": 1264,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNewSecurityObjectWithMultipleInheritance",
    "ordinal": 1265,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNormalizeProcessParams",
    "ordinal": 1266,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNormalizeString",
    "ordinal": 1267,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNtPathNameToDosPathName",
    "ordinal": 1268,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNtStatusToDosError",
    "ordinal": 1269,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNtStatusToDosErrorNoTeb",
    "ordinal": 1270,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNumberGenericTableElements",
    "ordinal": 1271,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNumberGenericTableElementsAvl",
    "ordinal": 1272,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNumberOfClearBits",
    "ordinal": 1273,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNumberOfClearBitsInRange",
    "ordinal": 1274,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNumberOfSetBits",
    "ordinal": 1275,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNumberOfSetBitsInRange",
    "ordinal": 1276,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlNumberOfSetBitsUlongPtr",
    "ordinal": 1277,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlOemStringToUnicodeSize",
    "ordinal": 1278,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlOemStringToUnicodeString",
    "ordinal": 1279,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlOemToUnicodeN",
    "ordinal": 1280,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlOpenCurrentUser",
    "ordinal": 1281,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlOsDeploymentState",
    "ordinal": 1282,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlOwnerAcesPresent",
    "ordinal": 1283,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlPcToFileHeader",
    "ordinal": 1284,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlPinAtomInAtomTable",
    "ordinal": 1285,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlPopFrame",
    "ordinal": 1286,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlPrefixString",
    "ordinal": 1287,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlPrefixUnicodeString",
    "ordinal": 1288,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlProcessFlsData",
    "ordinal": 1289,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlProtectHeap",
    "ordinal": 1290,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlPublishWnfStateData",
    "ordinal": 1291,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlPushFrame",
    "ordinal": 1292,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryActivationContextApplicationSettings",
    "ordinal": 1293,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryAtomInAtomTable",
    "ordinal": 1294,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryCriticalSectionOwner",
    "ordinal": 1295,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryDepthSList",
    "ordinal": 1296,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryDynamicTimeZoneInformation",
    "ordinal": 1297,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryElevationFlags",
    "ordinal": 1298,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryEnvironmentVariable",
    "ordinal": 1299,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryEnvironmentVariable_U",
    "ordinal": 1300,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryHeapInformation",
    "ordinal": 1301,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryImageMitigationPolicy",
    "ordinal": 1302,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryInformationAcl",
    "ordinal": 1303,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryInformationActivationContext",
    "ordinal": 1304,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryInformationActiveActivationContext",
    "ordinal": 1305,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryInterfaceMemoryStream",
    "ordinal": 1306,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryModuleInformation",
    "ordinal": 1307,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryPackageClaims",
    "ordinal": 1308,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryPackageIdentity",
    "ordinal": 1309,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryPackageIdentityEx",
    "ordinal": 1310,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryPerformanceCounter",
    "ordinal": 1311,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryPerformanceFrequency",
    "ordinal": 1312,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryProcessBackTraceInformation",
    "ordinal": 1313,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryProcessDebugInformation",
    "ordinal": 1314,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryProcessHeapInformation",
    "ordinal": 1315,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryProcessLockInformation",
    "ordinal": 1316,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryProcessPlaceholderCompatibilityMode",
    "ordinal": 1317,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryProtectedPolicy",
    "ordinal": 1318,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryRegistryValueWithFallback",
    "ordinal": 1319,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryRegistryValues",
    "ordinal": 1320,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryRegistryValuesEx",
    "ordinal": 1321,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryResourcePolicy",
    "ordinal": 1322,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQuerySecurityObject",
    "ordinal": 1323,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryTagHeap",
    "ordinal": 1324,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryThreadPlaceholderCompatibilityMode",
    "ordinal": 1325,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryThreadProfiling",
    "ordinal": 1326,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryTimeZoneInformation",
    "ordinal": 1327,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryTokenHostIdAsUlong64",
    "ordinal": 1328,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryUnbiasedInterruptTime",
    "ordinal": 1329,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryValidationRunlevel",
    "ordinal": 1330,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryWnfMetaNotification",
    "ordinal": 1331,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryWnfStateData",
    "ordinal": 1332,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueryWnfStateDataWithExplicitScope",
    "ordinal": 1333,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueueApcWow64Thread",
    "ordinal": 1334,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlQueueWorkItem",
    "ordinal": 1335,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRaiseCustomSystemEventTrigger",
    "ordinal": 1336,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRaiseException",
    "ordinal": 1337,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRaiseStatus",
    "ordinal": 1338,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRandom",
    "ordinal": 1339,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRandomEx",
    "ordinal": 1340,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRbInsertNodeEx",
    "ordinal": 1341,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRbRemoveNode",
    "ordinal": 1342,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReAllocateHeap",
    "ordinal": 1343,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReadMemoryStream",
    "ordinal": 1344,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReadOutOfProcessMemoryStream",
    "ordinal": 1345,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReadThreadProfilingData",
    "ordinal": 1346,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRealPredecessor",
    "ordinal": 1347,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRealSuccessor",
    "ordinal": 1348,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRegisterForWnfMetaNotification",
    "ordinal": 1349,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRegisterSecureMemoryCacheCallback",
    "ordinal": 1350,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRegisterThreadWithCsrss",
    "ordinal": 1351,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRegisterWait",
    "ordinal": 1352,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReleaseActivationContext",
    "ordinal": 1353,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReleaseMemoryStream",
    "ordinal": 1354,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReleasePath",
    "ordinal": 1355,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReleasePebLock",
    "ordinal": 1356,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReleasePrivilege",
    "ordinal": 1357,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReleaseRelativeName",
    "ordinal": 1358,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReleaseResource",
    "ordinal": 1359,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReleaseSRWLockExclusive",
    "ordinal": 1360,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReleaseSRWLockShared",
    "ordinal": 1361,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRemoteCall",
    "ordinal": 1362,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRemoveEntryHashTable",
    "ordinal": 1363,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRemovePrivileges",
    "ordinal": 1364,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRemoveVectoredContinueHandler",
    "ordinal": 1365,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRemoveVectoredExceptionHandler",
    "ordinal": 1366,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReplaceSidInSd",
    "ordinal": 1367,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReplaceSystemDirectoryInPath",
    "ordinal": 1368,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReportException",
    "ordinal": 1369,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReportExceptionEx",
    "ordinal": 1370,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReportSilentProcessExit",
    "ordinal": 1371,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlReportSqmEscalation",
    "ordinal": 1372,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlResetMemoryBlockLookaside",
    "ordinal": 1373,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlResetMemoryZone",
    "ordinal": 1374,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlResetNtUserPfn",
    "ordinal": 1375,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlResetRtlTranslations",
    "ordinal": 1376,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRestoreBootStatusDefaults",
    "ordinal": 1377,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRestoreLastWin32Error",
    "ordinal": 1378,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRestoreSystemBootStatusDefaults",
    "ordinal": 1379,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRetrieveNtUserPfn",
    "ordinal": 1380,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRevertMemoryStream",
    "ordinal": 1381,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRunDecodeUnicodeString",
    "ordinal": 1382,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRunEncodeUnicodeString",
    "ordinal": 1383,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRunOnceBeginInitialize",
    "ordinal": 1384,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRunOnceComplete",
    "ordinal": 1385,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRunOnceExecuteOnce",
    "ordinal": 1386,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlRunOnceInitialize",
    "ordinal": 1387,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSecondsSince1970ToTime",
    "ordinal": 1388,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSecondsSince1980ToTime",
    "ordinal": 1389,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSeekMemoryStream",
    "ordinal": 1390,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSelfRelativeToAbsoluteSD2",
    "ordinal": 1391,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSelfRelativeToAbsoluteSD",
    "ordinal": 1392,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSendMsgToSm",
    "ordinal": 1393,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetAllBits",
    "ordinal": 1394,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetAttributesSecurityDescriptor",
    "ordinal": 1395,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetBit",
    "ordinal": 1396,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetBits",
    "ordinal": 1397,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetControlSecurityDescriptor",
    "ordinal": 1398,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetCriticalSectionSpinCount",
    "ordinal": 1399,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetCurrentDirectory_U",
    "ordinal": 1400,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetCurrentEnvironment",
    "ordinal": 1401,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetCurrentTransaction",
    "ordinal": 1402,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetDaclSecurityDescriptor",
    "ordinal": 1403,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetDynamicTimeZoneInformation",
    "ordinal": 1404,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetEnvironmentStrings",
    "ordinal": 1405,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetEnvironmentVar",
    "ordinal": 1406,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetEnvironmentVariable",
    "ordinal": 1407,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetExtendedFeaturesMask",
    "ordinal": 1408,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetGroupSecurityDescriptor",
    "ordinal": 1409,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetHeapInformation",
    "ordinal": 1410,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetImageMitigationPolicy",
    "ordinal": 1411,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetInformationAcl",
    "ordinal": 1412,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetIoCompletionCallback",
    "ordinal": 1413,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetLastWin32Error",
    "ordinal": 1414,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetLastWin32ErrorAndNtStatusFromNtStatus",
    "ordinal": 1415,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetMemoryStreamSize",
    "ordinal": 1416,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetOwnerSecurityDescriptor",
    "ordinal": 1417,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetPortableOperatingSystem",
    "ordinal": 1418,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetProcessDebugInformation",
    "ordinal": 1419,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetProcessIsCritical",
    "ordinal": 1420,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetProcessPlaceholderCompatibilityMode",
    "ordinal": 1421,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetProcessPreferredUILanguages",
    "ordinal": 1422,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetProtectedPolicy",
    "ordinal": 1423,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetProxiedProcessId",
    "ordinal": 1424,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetSaclSecurityDescriptor",
    "ordinal": 1425,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetSearchPathMode",
    "ordinal": 1426,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetSecurityDescriptorRMControl",
    "ordinal": 1427,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetSecurityObject",
    "ordinal": 1428,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetSecurityObjectEx",
    "ordinal": 1429,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetSystemBootStatus",
    "ordinal": 1430,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetSystemBootStatusEx",
    "ordinal": 1431,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetThreadErrorMode",
    "ordinal": 1432,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetThreadIsCritical",
    "ordinal": 1433,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetThreadPlaceholderCompatibilityMode",
    "ordinal": 1434,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetThreadPoolStartFunc",
    "ordinal": 1435,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetThreadPreferredUILanguages",
    "ordinal": 1436,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetThreadSubProcessTag",
    "ordinal": 1437,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetThreadWorkOnBehalfTicket",
    "ordinal": 1438,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetTimeZoneInformation",
    "ordinal": 1439,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetTimer",
    "ordinal": 1440,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetUnhandledExceptionFilter",
    "ordinal": 1441,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetUserCallbackExceptionFilter",
    "ordinal": 1442,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetUserFlagsHeap",
    "ordinal": 1443,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSetUserValueHeap",
    "ordinal": 1444,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSidDominates",
    "ordinal": 1445,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSidDominatesForTrust",
    "ordinal": 1446,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSidEqualLevel",
    "ordinal": 1447,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSidHashInitialize",
    "ordinal": 1448,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSidHashLookup",
    "ordinal": 1449,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSidIsHigherLevel",
    "ordinal": 1450,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSizeHeap",
    "ordinal": 1451,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSleepConditionVariableCS",
    "ordinal": 1452,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSleepConditionVariableSRW",
    "ordinal": 1453,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSplay",
    "ordinal": 1454,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlStartRXact",
    "ordinal": 1455,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlStatMemoryStream",
    "ordinal": 1456,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlStringFromGUID",
    "ordinal": 1457,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlStringFromGUIDEx",
    "ordinal": 1458,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlStronglyEnumerateEntryHashTable",
    "ordinal": 1459,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSubAuthorityCountSid",
    "ordinal": 1460,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSubAuthoritySid",
    "ordinal": 1461,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSubscribeWnfStateChangeNotification",
    "ordinal": 1462,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSubtreePredecessor",
    "ordinal": 1463,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSubtreeSuccessor",
    "ordinal": 1464,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSwitchedVVI",
    "ordinal": 1465,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlSystemTimeToLocalTime",
    "ordinal": 1466,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTestAndPublishWnfStateData",
    "ordinal": 1467,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTestBit",
    "ordinal": 1468,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTestProtectedAccess",
    "ordinal": 1469,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTimeFieldsToTime",
    "ordinal": 1470,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTimeToElapsedTimeFields",
    "ordinal": 1471,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTimeToSecondsSince1970",
    "ordinal": 1472,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTimeToSecondsSince1980",
    "ordinal": 1473,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTimeToTimeFields",
    "ordinal": 1474,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTraceDatabaseAdd",
    "ordinal": 1475,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTraceDatabaseCreate",
    "ordinal": 1476,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTraceDatabaseDestroy",
    "ordinal": 1477,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTraceDatabaseEnumerate",
    "ordinal": 1478,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTraceDatabaseFind",
    "ordinal": 1479,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTraceDatabaseLock",
    "ordinal": 1480,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTraceDatabaseUnlock",
    "ordinal": 1481,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTraceDatabaseValidate",
    "ordinal": 1482,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTryAcquirePebLock",
    "ordinal": 1483,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTryAcquireSRWLockExclusive",
    "ordinal": 1484,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTryAcquireSRWLockShared",
    "ordinal": 1485,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTryConvertSRWLockSharedToExclusiveOrRelease",
    "ordinal": 1486,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlTryEnterCriticalSection",
    "ordinal": 1487,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUTF8ToUnicodeN",
    "ordinal": 1488,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnhandledExceptionFilter2",
    "ordinal": 1489,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnhandledExceptionFilter",
    "ordinal": 1490,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeStringToAnsiSize",
    "ordinal": 1491,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeStringToAnsiString",
    "ordinal": 1492,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeStringToCountedOemString",
    "ordinal": 1493,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeStringToInteger",
    "ordinal": 1494,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeStringToOemSize",
    "ordinal": 1495,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeStringToOemString",
    "ordinal": 1496,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeToCustomCPN",
    "ordinal": 1497,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeToMultiByteN",
    "ordinal": 1498,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeToMultiByteSize",
    "ordinal": 1499,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeToOemN",
    "ordinal": 1500,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnicodeToUTF8N",
    "ordinal": 1501,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUniform",
    "ordinal": 1502,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnlockBootStatusData",
    "ordinal": 1503,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnlockCurrentThread",
    "ordinal": 1504,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnlockHeap",
    "ordinal": 1505,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnlockMemoryBlockLookaside",
    "ordinal": 1506,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnlockMemoryStreamRegion",
    "ordinal": 1507,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnlockMemoryZone",
    "ordinal": 1508,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnlockModuleSection",
    "ordinal": 1509,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnsubscribeWnfNotificationWaitForCompletion",
    "ordinal": 1510,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnsubscribeWnfNotificationWithCompletionCallback",
    "ordinal": 1511,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnsubscribeWnfStateChangeNotification",
    "ordinal": 1512,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUnwind",
    "ordinal": 1513,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpcaseUnicodeChar",
    "ordinal": 1514,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpcaseUnicodeString",
    "ordinal": 1515,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpcaseUnicodeStringToAnsiString",
    "ordinal": 1516,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpcaseUnicodeStringToCountedOemString",
    "ordinal": 1517,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpcaseUnicodeStringToOemString",
    "ordinal": 1518,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpcaseUnicodeToCustomCPN",
    "ordinal": 1519,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpcaseUnicodeToMultiByteN",
    "ordinal": 1520,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpcaseUnicodeToOemN",
    "ordinal": 1521,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpdateClonedCriticalSection",
    "ordinal": 1522,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpdateClonedSRWLock",
    "ordinal": 1523,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpdateTimer",
    "ordinal": 1524,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpperChar",
    "ordinal": 1525,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUpperString",
    "ordinal": 1526,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUserFiberStart",
    "ordinal": 1527,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlUserThreadStart",
    "ordinal": 1528,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlValidAcl",
    "ordinal": 1529,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlValidProcessProtection",
    "ordinal": 1530,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlValidRelativeSecurityDescriptor",
    "ordinal": 1531,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlValidSecurityDescriptor",
    "ordinal": 1532,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlValidSid",
    "ordinal": 1533,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlValidateCorrelationVector",
    "ordinal": 1534,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlValidateHeap",
    "ordinal": 1535,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlValidateProcessHeaps",
    "ordinal": 1536,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlValidateUnicodeString",
    "ordinal": 1537,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlVerifyVersionInfo",
    "ordinal": 1538,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWaitForWnfMetaNotification",
    "ordinal": 1539,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWaitOnAddress",
    "ordinal": 1540,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWakeAddressAll",
    "ordinal": 1541,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWakeAddressAllNoFence",
    "ordinal": 1542,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWakeAddressSingle",
    "ordinal": 1543,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWakeAddressSingleNoFence",
    "ordinal": 1544,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWakeAllConditionVariable",
    "ordinal": 1545,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWakeConditionVariable",
    "ordinal": 1546,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWalkFrameChain",
    "ordinal": 1547,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWalkHeap",
    "ordinal": 1548,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWeaklyEnumerateEntryHashTable",
    "ordinal": 1549,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWerpReportException",
    "ordinal": 1550,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWnfCompareChangeStamp",
    "ordinal": 1551,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWnfDllUnloadCallback",
    "ordinal": 1552,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWow64CallFunction64",
    "ordinal": 1553,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWow64EnableFsRedirection",
    "ordinal": 1554,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWow64EnableFsRedirectionEx",
    "ordinal": 1555,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWow64GetCurrentMachine",
    "ordinal": 1556,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWow64GetEquivalentMachineCHPE",
    "ordinal": 1557,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWow64GetProcessMachines",
    "ordinal": 1558,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWow64GetSharedInfoProcess",
    "ordinal": 1559,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWow64IsWowGuestMachineSupported",
    "ordinal": 1560,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWow64LogMessageInEventLogger",
    "ordinal": 1561,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWriteMemoryStream",
    "ordinal": 1562,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlWriteRegistryValue",
    "ordinal": 1563,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlZeroHeap",
    "ordinal": 1564,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlZeroMemory",
    "ordinal": 1565,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlZombifyActivationContext",
    "ordinal": 1566,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpApplyLengthFunction",
    "ordinal": 1567,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpCheckDynamicTimeZoneInformation",
    "ordinal": 1568,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpCleanupRegistryKeys",
    "ordinal": 1569,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpConvertAbsoluteToRelativeSecurityAttribute",
    "ordinal": 1570,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpConvertCultureNamesToLCIDs",
    "ordinal": 1571,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpConvertLCIDsToCultureNames",
    "ordinal": 1572,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpConvertRelativeToAbsoluteSecurityAttribute",
    "ordinal": 1573,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpCreateProcessRegistryInfo",
    "ordinal": 1574,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpEnsureBufferSize",
    "ordinal": 1575,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpFreezeTimeBias",
@@ -7907,687 +7907,687 @@
   {
    "name": "RtlpGetDeviceFamilyInfoEnum",
    "ordinal": 1577,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpGetLCIDFromLangInfoNode",
    "ordinal": 1578,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpGetNameFromLangInfoNode",
    "ordinal": 1579,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpGetSystemDefaultUILanguage",
    "ordinal": 1580,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpGetUserOrMachineUILanguage4NLS",
    "ordinal": 1581,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpInitializeLangRegistryInfo",
    "ordinal": 1582,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpIsQualifiedLanguage",
    "ordinal": 1583,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpLoadMachineUIByPolicy",
    "ordinal": 1584,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpLoadUserUIByPolicy",
    "ordinal": 1585,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpMergeSecurityAttributeInformation",
    "ordinal": 1586,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpMuiFreeLangRegistryInfo",
    "ordinal": 1587,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpMuiRegCreateRegistryInfo",
    "ordinal": 1588,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpMuiRegFreeRegistryInfo",
    "ordinal": 1589,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpMuiRegLoadRegistryInfo",
    "ordinal": 1590,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpNotOwnerCriticalSection",
    "ordinal": 1591,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpNtCreateKey",
    "ordinal": 1592,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpNtEnumerateSubKey",
    "ordinal": 1593,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpNtMakeTemporaryKey",
    "ordinal": 1594,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpNtOpenKey",
    "ordinal": 1595,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpNtQueryValueKey",
    "ordinal": 1596,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpNtSetValueKey",
    "ordinal": 1597,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpQueryDefaultUILanguage",
    "ordinal": 1598,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpQueryProcessDebugInformationRemote",
    "ordinal": 1599,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpRefreshCachedUILanguage",
    "ordinal": 1600,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpSetInstallLanguage",
    "ordinal": 1601,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpSetPreferredUILanguages",
    "ordinal": 1602,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpSetUserPreferredUILanguages",
    "ordinal": 1603,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpTimeFieldsToTime",
    "ordinal": 1604,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpTimeToTimeFields",
    "ordinal": 1605,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpUnWaitCriticalSection",
    "ordinal": 1606,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpVerifyAndCommitUILanguageSettings",
    "ordinal": 1607,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlpWaitForCriticalSection",
    "ordinal": 1608,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlxAnsiStringToUnicodeSize",
    "ordinal": 1609,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlxOemStringToUnicodeSize",
    "ordinal": 1610,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlxUnicodeStringToAnsiSize",
    "ordinal": 1611,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "RtlxUnicodeStringToOemSize",
    "ordinal": 1612,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "SbExecuteProcedure",
    "ordinal": 1613,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "SbSelectProcedure",
    "ordinal": 1614,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "ShipAssert",
    "ordinal": 1615,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "ShipAssertGetBufferInfo",
    "ordinal": 1616,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "ShipAssertMsgA",
    "ordinal": 1617,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "ShipAssertMsgW",
    "ordinal": 1618,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAllocAlpcCompletion",
    "ordinal": 1619,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAllocAlpcCompletionEx",
    "ordinal": 1620,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAllocCleanupGroup",
    "ordinal": 1621,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAllocIoCompletion",
    "ordinal": 1622,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAllocJobNotification",
    "ordinal": 1623,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAllocPool",
    "ordinal": 1624,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAllocTimer",
    "ordinal": 1625,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAllocWait",
    "ordinal": 1626,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAllocWork",
    "ordinal": 1627,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAlpcRegisterCompletionList",
    "ordinal": 1628,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpAlpcUnregisterCompletionList",
    "ordinal": 1629,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCallbackDetectedUnrecoverableError",
    "ordinal": 1630,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCallbackIndependent",
    "ordinal": 1631,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCallbackLeaveCriticalSectionOnCompletion",
    "ordinal": 1632,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCallbackMayRunLong",
    "ordinal": 1633,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCallbackReleaseMutexOnCompletion",
    "ordinal": 1634,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCallbackReleaseSemaphoreOnCompletion",
    "ordinal": 1635,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCallbackSendAlpcMessageOnCompletion",
    "ordinal": 1636,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCallbackSendPendingAlpcMessage",
    "ordinal": 1637,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCallbackSetEventOnCompletion",
    "ordinal": 1638,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCallbackUnloadDllOnCompletion",
    "ordinal": 1639,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCancelAsyncIoOperation",
    "ordinal": 1640,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCaptureCaller",
    "ordinal": 1641,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpCheckTerminateWorker",
    "ordinal": 1642,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpDbgDumpHeapUsage",
    "ordinal": 1643,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpDbgSetLogRoutine",
    "ordinal": 1644,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpDisablePoolCallbackChecks",
    "ordinal": 1645,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpDisassociateCallback",
    "ordinal": 1646,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpIsTimerSet",
    "ordinal": 1647,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpPostWork",
    "ordinal": 1648,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpQueryPoolStackInformation",
    "ordinal": 1649,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpReleaseAlpcCompletion",
    "ordinal": 1650,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpReleaseCleanupGroup",
    "ordinal": 1651,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpReleaseCleanupGroupMembers",
    "ordinal": 1652,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpReleaseIoCompletion",
    "ordinal": 1653,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpReleaseJobNotification",
    "ordinal": 1654,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpReleasePool",
    "ordinal": 1655,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpReleaseTimer",
    "ordinal": 1656,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpReleaseWait",
    "ordinal": 1657,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpReleaseWork",
    "ordinal": 1658,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetDefaultPoolMaxThreads",
    "ordinal": 1659,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetDefaultPoolStackInformation",
    "ordinal": 1660,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetPoolMaxThreads",
    "ordinal": 1661,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetPoolMaxThreadsSoftLimit",
    "ordinal": 1662,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetPoolMinThreads",
    "ordinal": 1663,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetPoolStackInformation",
    "ordinal": 1664,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetPoolThreadBasePriority",
    "ordinal": 1665,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetPoolWorkerThreadIdleTimeout",
    "ordinal": 1666,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetTimer",
    "ordinal": 1667,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetTimerEx",
    "ordinal": 1668,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetWait",
    "ordinal": 1669,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSetWaitEx",
    "ordinal": 1670,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpSimpleTryPost",
    "ordinal": 1671,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpStartAsyncIoOperation",
    "ordinal": 1672,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpTimerOutstandingCallbackCount",
    "ordinal": 1673,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpTrimPools",
    "ordinal": 1674,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpWaitForAlpcCompletion",
    "ordinal": 1675,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpWaitForIoCompletion",
    "ordinal": 1676,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpWaitForJobNotification",
    "ordinal": 1677,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpWaitForTimer",
    "ordinal": 1678,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpWaitForWait",
    "ordinal": 1679,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "TpWaitForWork",
    "ordinal": 1680,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "VerSetConditionMask",
    "ordinal": 1681,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WerReportExceptionWorker",
    "ordinal": 1682,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WerReportSQMEvent",
    "ordinal": 1683,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmAddToAverageDWORD",
    "ordinal": 1684,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmAddToStream",
    "ordinal": 1685,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmAddToStreamEx",
    "ordinal": 1686,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmCheckEscalationAddToStreamEx",
    "ordinal": 1687,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmCheckEscalationSetDWORD64",
    "ordinal": 1688,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmCheckEscalationSetDWORD",
    "ordinal": 1689,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmCheckEscalationSetString",
    "ordinal": 1690,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmCommonDatapointDelete",
    "ordinal": 1691,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmCommonDatapointSetDWORD64",
    "ordinal": 1692,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmCommonDatapointSetDWORD",
    "ordinal": 1693,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmCommonDatapointSetStreamEx",
    "ordinal": 1694,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmCommonDatapointSetString",
    "ordinal": 1695,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmEndSession",
    "ordinal": 1696,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmEventEnabled",
    "ordinal": 1697,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmEventWrite",
    "ordinal": 1698,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmGetEscalationRuleStatus",
    "ordinal": 1699,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmGetInstrumentationProperty",
    "ordinal": 1700,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmIncrementDWORD",
    "ordinal": 1701,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmIsOptedIn",
    "ordinal": 1702,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmIsOptedInEx",
    "ordinal": 1703,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmIsSessionDisabled",
    "ordinal": 1704,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmSetDWORD64",
    "ordinal": 1705,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmSetDWORD",
    "ordinal": 1706,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmSetEscalationInfo",
    "ordinal": 1707,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmSetIfMaxDWORD",
    "ordinal": 1708,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmSetIfMinDWORD",
    "ordinal": 1709,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmSetString",
    "ordinal": 1710,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmStartSession",
    "ordinal": 1711,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmStartSessionForPartner",
    "ordinal": 1712,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "WinSqmStartSqmOptinListener",
    "ordinal": 1713,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "Wow64Transition",
@@ -11017,132 +11017,132 @@
   {
    "name": "_CIcos",
    "ordinal": 2198,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_CIlog",
    "ordinal": 2199,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_CIpow",
    "ordinal": 2200,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_CIsin",
    "ordinal": 2201,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_CIsqrt",
    "ordinal": 2202,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "__isascii",
    "ordinal": 2203,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "__iscsym",
    "ordinal": 2204,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "__iscsymf",
    "ordinal": 2205,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "__toascii",
    "ordinal": 2206,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_alldiv",
    "ordinal": 2207,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_alldvrm",
    "ordinal": 2208,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_allmul",
    "ordinal": 2209,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_alloca_probe",
    "ordinal": 2210,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_alloca_probe_16",
    "ordinal": 2211,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_alloca_probe_8",
    "ordinal": 2212,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_allrem",
    "ordinal": 2213,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_allshl",
    "ordinal": 2214,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_allshr",
    "ordinal": 2215,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_atoi64",
    "ordinal": 2216,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_aulldiv",
    "ordinal": 2217,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_aulldvrm",
    "ordinal": 2218,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_aullrem",
    "ordinal": 2219,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_aullshr",
    "ordinal": 2220,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_chkstk",
    "ordinal": 2221,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_errno",
    "ordinal": 2222,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_except_handler4_common",
    "ordinal": 2223,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_fltused",
@@ -11157,877 +11157,877 @@
   {
    "name": "_ftol",
    "ordinal": 2225,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ftol2",
    "ordinal": 2226,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ftol2_sse",
    "ordinal": 2227,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_i64toa",
    "ordinal": 2228,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_i64toa_s",
    "ordinal": 2229,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_i64tow",
    "ordinal": 2230,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_i64tow_s",
    "ordinal": 2231,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_itoa",
    "ordinal": 2232,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_itoa_s",
    "ordinal": 2233,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_itow",
    "ordinal": 2234,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_itow_s",
    "ordinal": 2235,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_lfind",
    "ordinal": 2236,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_local_unwind4",
    "ordinal": 2237,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ltoa",
    "ordinal": 2238,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ltoa_s",
    "ordinal": 2239,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ltow",
    "ordinal": 2240,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ltow_s",
    "ordinal": 2241,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_makepath_s",
    "ordinal": 2242,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_memccpy",
    "ordinal": 2243,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_memicmp",
    "ordinal": 2244,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_snprintf",
    "ordinal": 2245,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_snprintf_s",
    "ordinal": 2246,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_snscanf_s",
    "ordinal": 2247,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_snwprintf",
    "ordinal": 2248,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_snwprintf_s",
    "ordinal": 2249,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_snwscanf_s",
    "ordinal": 2250,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_splitpath",
    "ordinal": 2251,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_splitpath_s",
    "ordinal": 2252,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_strcmpi",
    "ordinal": 2253,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_stricmp",
    "ordinal": 2254,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_strlwr",
    "ordinal": 2255,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_strlwr_s",
    "ordinal": 2256,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_strnicmp",
    "ordinal": 2257,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_strnset_s",
    "ordinal": 2258,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_strset_s",
    "ordinal": 2259,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_strupr",
    "ordinal": 2260,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_strupr_s",
    "ordinal": 2261,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_swprintf",
    "ordinal": 2262,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ui64toa",
    "ordinal": 2263,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ui64toa_s",
    "ordinal": 2264,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ui64tow",
    "ordinal": 2265,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ui64tow_s",
    "ordinal": 2266,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ultoa",
    "ordinal": 2267,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ultoa_s",
    "ordinal": 2268,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ultow",
    "ordinal": 2269,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_ultow_s",
    "ordinal": 2270,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_vscprintf",
    "ordinal": 2271,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_vscwprintf",
    "ordinal": 2272,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_vsnprintf",
    "ordinal": 2273,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_vsnprintf_s",
    "ordinal": 2274,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_vsnwprintf",
    "ordinal": 2275,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_vsnwprintf_s",
    "ordinal": 2276,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_vswprintf",
    "ordinal": 2277,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wcsicmp",
    "ordinal": 2278,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wcslwr",
    "ordinal": 2279,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wcslwr_s",
    "ordinal": 2280,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wcsnicmp",
    "ordinal": 2281,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wcsnset_s",
    "ordinal": 2282,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wcsset_s",
    "ordinal": 2283,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wcstoi64",
    "ordinal": 2284,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wcstoui64",
    "ordinal": 2285,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wcsupr",
    "ordinal": 2286,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wcsupr_s",
    "ordinal": 2287,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wmakepath_s",
    "ordinal": 2288,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wsplitpath_s",
    "ordinal": 2289,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wtoi",
    "ordinal": 2290,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wtoi64",
    "ordinal": 2291,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "_wtol",
    "ordinal": 2292,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "abs",
    "ordinal": 2293,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "atan",
    "ordinal": 2294,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "atan2",
    "ordinal": 2295,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "atoi",
    "ordinal": 2296,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "atol",
    "ordinal": 2297,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "bsearch",
    "ordinal": 2298,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "bsearch_s",
    "ordinal": 2299,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "ceil",
    "ordinal": 2300,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "cos",
    "ordinal": 2301,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "fabs",
    "ordinal": 2302,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "floor",
    "ordinal": 2303,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "isalnum",
    "ordinal": 2304,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "isalpha",
    "ordinal": 2305,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iscntrl",
    "ordinal": 2306,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "isdigit",
    "ordinal": 2307,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "isgraph",
    "ordinal": 2308,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "islower",
    "ordinal": 2309,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "isprint",
    "ordinal": 2310,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "ispunct",
    "ordinal": 2311,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "isspace",
    "ordinal": 2312,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "isupper",
    "ordinal": 2313,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iswalnum",
    "ordinal": 2314,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iswalpha",
    "ordinal": 2315,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iswascii",
    "ordinal": 2316,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iswctype",
    "ordinal": 2317,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iswdigit",
    "ordinal": 2318,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iswgraph",
    "ordinal": 2319,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iswlower",
    "ordinal": 2320,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iswprint",
    "ordinal": 2321,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iswspace",
    "ordinal": 2322,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "iswxdigit",
    "ordinal": 2323,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "isxdigit",
    "ordinal": 2324,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "labs",
    "ordinal": 2325,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "log",
    "ordinal": 2326,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "mbstowcs",
    "ordinal": 2327,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "memchr",
    "ordinal": 2328,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "memcmp",
    "ordinal": 2329,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "memcpy",
    "ordinal": 2330,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "memcpy_s",
    "ordinal": 2331,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "memmove",
    "ordinal": 2332,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "memmove_s",
    "ordinal": 2333,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "memset",
    "ordinal": 2334,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "pow",
    "ordinal": 2335,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "qsort",
    "ordinal": 2336,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "qsort_s",
    "ordinal": 2337,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "sin",
    "ordinal": 2338,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "sprintf",
    "ordinal": 2339,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "sprintf_s",
    "ordinal": 2340,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "sqrt",
    "ordinal": 2341,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "sscanf",
    "ordinal": 2342,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "sscanf_s",
    "ordinal": 2343,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strcat",
    "ordinal": 2344,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strcat_s",
    "ordinal": 2345,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strchr",
    "ordinal": 2346,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strcmp",
    "ordinal": 2347,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strcpy",
    "ordinal": 2348,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strcpy_s",
    "ordinal": 2349,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strcspn",
    "ordinal": 2350,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strlen",
    "ordinal": 2351,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strncat",
    "ordinal": 2352,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strncat_s",
    "ordinal": 2353,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strncmp",
    "ordinal": 2354,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strncpy",
    "ordinal": 2355,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strncpy_s",
    "ordinal": 2356,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strnlen",
    "ordinal": 2357,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strpbrk",
    "ordinal": 2358,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strrchr",
    "ordinal": 2359,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strspn",
    "ordinal": 2360,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strstr",
    "ordinal": 2361,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strtok_s",
    "ordinal": 2362,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strtol",
    "ordinal": 2363,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "strtoul",
    "ordinal": 2364,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "swprintf",
    "ordinal": 2365,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "swprintf_s",
    "ordinal": 2366,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "swscanf_s",
    "ordinal": 2367,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "tan",
    "ordinal": 2368,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "tolower",
    "ordinal": 2369,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "toupper",
    "ordinal": 2370,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "towlower",
    "ordinal": 2371,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "towupper",
    "ordinal": 2372,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "vDbgPrintEx",
    "ordinal": 2373,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "vDbgPrintExWithPrefix",
    "ordinal": 2374,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "vsprintf",
    "ordinal": 2375,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "vsprintf_s",
    "ordinal": 2376,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "vswprintf_s",
    "ordinal": 2377,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcscat",
    "ordinal": 2378,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcscat_s",
    "ordinal": 2379,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcschr",
    "ordinal": 2380,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcscmp",
    "ordinal": 2381,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcscpy",
    "ordinal": 2382,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcscpy_s",
    "ordinal": 2383,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcscspn",
    "ordinal": 2384,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcslen",
    "ordinal": 2385,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcsncat",
    "ordinal": 2386,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcsncat_s",
    "ordinal": 2387,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcsncmp",
    "ordinal": 2388,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcsncpy",
    "ordinal": 2389,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcsncpy_s",
    "ordinal": 2390,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcsnlen",
    "ordinal": 2391,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcspbrk",
    "ordinal": 2392,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcsrchr",
    "ordinal": 2393,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcsspn",
    "ordinal": 2394,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcsstr",
    "ordinal": 2395,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcstok_s",
    "ordinal": 2396,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcstol",
    "ordinal": 2397,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcstombs",
    "ordinal": 2398,
-   "kind": "trap"
+   "kind": "real"
   },
   {
    "name": "wcstoul",
    "ordinal": 2399,
-   "kind": "trap"
+   "kind": "real"
   }
  ]
 }
