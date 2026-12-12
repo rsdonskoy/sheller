@@ -293,6 +293,11 @@ struct LoadedSnapshot {
     // nullopt when both sides are absent (the legacy route), the decoded
     // record when the container carries the mode.
     std::optional<boundary_metadata::MetadataInput> replay_metadata{};
+    // v3 host-capture provenance: the photographed system modules and their
+    // source class, decoded from the trailing module-source block. Empty
+    // for legacy containers (the block absent) and for directory-mode
+    // containers (their provenance rides the bilateral marks instead).
+    std::vector<snapshot::ModuleSource> module_sources{};
 };
 
 inline RebuildFailure failure(const RebuildError error, const std::uint32_t unicorn_code = 0)

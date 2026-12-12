@@ -78,7 +78,7 @@ TEST(DllCaptureE2E, EspStopMissClosesTheRunNormally)
     fs::create_directories(dir);
     const auto output = dir / "esp.dll.unp";
     const auto result =
-        run_and_capture(std::format("unpack \"{}\" -o \"{}\" --stop esp -b 60M --timeout-ms"
+        run_and_capture(std::format("unpack --host-system-modules \"{}\" -o \"{}\" --stop esp -b 60M --timeout-ms"
                                     " 300000",
                                     packed_dll().string(), output.string()));
     EXPECT_NE(result.find("esp target not reached"), std::string::npos) << result;

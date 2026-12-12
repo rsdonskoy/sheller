@@ -567,6 +567,27 @@ derive_boundary_image(std::span<const std::uint8_t> file, const std::string_view
             }
             item.preserved_bytes = 1;
             break;
+        case BoundaryKind::kReal:
+            // syscall-only north star: the export's own bytes execute as
+            // mapped - no engine answer, no stop point, nothing written
+            // (like a trap the source bytes stay untouched, and the derive
+            // preserves them against unrelated whitelist writes). The body
+            // was reviewed to be safely runnable when the row was promoted
+            // from trap; a `syscall` inside it is answered by the syscall
+            // layer like any other. No generated body, so an
+            // abi.x86_cleanup on it is a manifest defect.
+            if (rule->has_x86_cleanup) {
+                return std::unexpected(
+                    fail(BoundaryDeriveError::kBadRule,
+                         std::format("{}!{}: abi.x86_cleanup on a real rule", module_name, name)));
+            }
+            if (!rva_span_mapped(*info, image->size(), slot.function_rva, 1)) {
+                return std::unexpected(fail(BoundaryDeriveError::kManifestMismatch,
+                                            std::format("{}!{}: real RVA 0x{:x} is not mapped",
+                                                        module_name, name, slot.function_rva)));
+            }
+            item.preserved_bytes = 1;
+            break;
         case BoundaryKind::kCompat:
             // whitelist slot (c): the manifest's per-function answer is
             // written at the export's own address below. x64: 6 bytes (32-bit
@@ -762,16 +783,44 @@ derive_boundary_image(std::span<const std::uint8_t> file, const std::string_view
     };
     // Spans of entries that keep their source bytes even when an unrelated
     // write starts elsewhere: a manifest-declared stub must not clobber the
-    // body of a syscall/trap/data entry that was validated as source bytes.
+    // body of a syscall/trap/real/data entry that was validated as source
+    // bytes (a real entry's span extends to the next classified export).
     // (The header copy block and the export directory are NOT preserved here -
     // a manifest-declared whitelist slot is permitted to live there, see
     // WhitelistCanUseTheFullyCopiedHeaderSpan; the per-entry mapping checks
     // already bound those slots.)
     std::vector<std::pair<std::uint64_t, std::uint64_t>> preserved;
-    for (const auto& item : classified) {
-        if (item.preserved_bytes != 0) {
-            preserved.emplace_back(item.record.body_rva,
-                                   item.record.body_rva + item.preserved_bytes);
+    {
+        // every disposition-claimed address, for the real-body span ends
+        // below: a real entry's bytes execute, so its preserved span runs to
+        // the next classified export's body RVA (or the image end). Writes
+        // only ever start at a classified body RVA (the whitelist pass
+        // iterates manifest rules), so no manifest write can begin strictly
+        // inside this span - the extension guards future write sources and
+        // documents that the bytes run; a disposition whose address ALIASES
+        // the real body's first byte is still refused by invariant (a) above
+        // ("run the bytes" vs "overwrite them" cannot share one address)
+        std::vector<std::uint64_t> classified_rvas;
+        for (const auto& item : classified) {
+            if (item.record.body_rva != 0) {
+                classified_rvas.push_back(item.record.body_rva);
+            }
+        }
+        std::ranges::sort(classified_rvas);
+        const auto last_distinct = std::ranges::unique(classified_rvas).begin();
+        classified_rvas.erase(last_distinct, classified_rvas.end());
+        for (const auto& item : classified) {
+            if (item.preserved_bytes == 0) {
+                continue;
+            }
+            auto end = item.record.body_rva + item.preserved_bytes;
+            if (item.record.kind == BoundaryKind::kReal) {
+                const auto next =
+                    std::ranges::upper_bound(classified_rvas, item.record.body_rva);
+                end = next != classified_rvas.end() ? *next
+                                                    : static_cast<std::uint64_t>(image->size());
+            }
+            preserved.emplace_back(item.record.body_rva, end);
         }
     }
     std::ranges::sort(preserved);
@@ -795,7 +844,7 @@ derive_boundary_image(std::span<const std::uint8_t> file, const std::string_view
         }
         const auto body = emitted_body(item).body;
         if (body.empty()) {
-            continue; // syscall/trap write no bytes
+            continue; // syscall/trap/real write no bytes
         }
         const std::uint64_t start = item.record.body_rva;
         const auto end = start + body.size();

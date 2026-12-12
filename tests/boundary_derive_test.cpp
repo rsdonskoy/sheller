@@ -156,6 +156,84 @@ TEST(BoundaryDerive, NamePrefixDoesNotImplySyscall)
     EXPECT_EQ(body[2], 0xC3);
 }
 
+TEST(BoundaryDerive, RealRuleKeepsSourceBytesAndAnswersNothing)
+{
+    const auto source = make_boundary_source(boundary_fixture_exports(false));
+    // the syscall-only north star disposition: no engine answer, no stop
+    // point, nothing written - the export's own bytes execute as mapped
+    auto rules = boundary_fixture_rules();
+    for (auto& rule : rules) {
+        if (rule.name == "NtWeird") {
+            rule.kind = BoundaryKind::kReal;
+        }
+    }
+    const auto derived = derive_boundary_image(source, "ntdll.dll", rules, kNtdllBase);
+    ASSERT_TRUE(derived.has_value()) << derived.error().detail;
+    const auto* weird = find_export(*derived, "NtWeird");
+    ASSERT_NE(weird, nullptr);
+    EXPECT_EQ(weird->kind, BoundaryKind::kReal);
+    EXPECT_EQ(weird->syscall_number, 0u);
+    EXPECT_EQ(weird->body_rva, kBoundaryNtWeirdRva);
+    const auto body = std::span<const std::uint8_t>(derived->image)
+                          .subspan(static_cast<std::size_t>(weird->body_rva), 3);
+    EXPECT_EQ(body[0], 0x33); // the source bytes, untouched
+    EXPECT_EQ(body[1], 0xC0);
+    EXPECT_EQ(body[2], 0xC3);
+
+    // an abi.x86_cleanup on a real rule is a manifest defect
+    for (auto& rule : rules) {
+        if (rule.name == "NtWeird") {
+            rule.has_x86_cleanup = true;
+            rule.x86_cleanup = 8;
+        }
+    }
+    const auto bad = derive_boundary_image(source, "ntdll.dll", rules, kNtdllBase);
+    ASSERT_FALSE(bad.has_value());
+    EXPECT_EQ(bad.error().code, BoundaryDeriveError::kBadRule);
+}
+
+TEST(BoundaryDerive, RealBodyContradictingWriteDispositionIsRejected)
+{
+    // real bytes execute, so a write disposition sharing the real body's
+    // address is a manifest contradiction: distinct EAT slots may alias one
+    // body, and invariant (a) must refuse "one rule runs the bytes, the
+    // other overwrites them"
+    auto exports = boundary_fixture_exports(false);
+    const auto intruder_ordinal = static_cast<std::uint32_t>(exports.size());
+    exports.push_back({"Intruder", nullptr, kBoundaryNtWeirdRva,
+                       {0x33, 0xC0, 0xC3, 0x90, 0x90, 0x90, 0x90, 0x90}, ""});
+    const auto source = make_boundary_source(exports);
+    auto rules = boundary_fixture_rules();
+    for (auto& rule : rules) {
+        if (rule.name == "NtWeird") {
+            rule.kind = BoundaryKind::kReal;
+        }
+    }
+    rules.push_back({"Intruder", intruder_ordinal, BoundaryKind::kCompat, 0xC0000001ULL, "",
+                     0, 0, {}});
+
+    const auto mismatch = derive_boundary_image(source, "ntdll.dll", rules, kNtdllBase);
+    ASSERT_FALSE(mismatch.has_value());
+    EXPECT_EQ(mismatch.error().code, BoundaryDeriveError::kManifestMismatch);
+
+    // the same aliased slot with a real disposition is consistent: nothing
+    // writes, both rules keep the source bytes
+    auto consistent = boundary_fixture_rules();
+    for (auto& rule : consistent) {
+        if (rule.name == "NtWeird") {
+            rule.kind = BoundaryKind::kReal;
+        }
+    }
+    consistent.push_back(
+        {"Intruder", intruder_ordinal, BoundaryKind::kReal, 0, "", 0, 0, {}});
+    const auto ok = derive_boundary_image(source, "ntdll.dll", consistent, kNtdllBase);
+    ASSERT_TRUE(ok.has_value()) << ok.error().detail;
+    const auto* intruder = find_export(*ok, "Intruder");
+    ASSERT_NE(intruder, nullptr);
+    EXPECT_EQ(intruder->kind, BoundaryKind::kReal);
+    EXPECT_EQ(intruder->body_rva, kBoundaryNtWeirdRva);
+}
+
 TEST(BoundaryDerive, DeterministicDoubleDerive)
 {
     const auto source = make_boundary_source(boundary_fixture_exports(false));

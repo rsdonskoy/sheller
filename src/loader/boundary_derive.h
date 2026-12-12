@@ -42,10 +42,15 @@ namespace sheller::loader {
 // syscall stubs answer through the engine's syscall layer, intercepted
 // entries are replaced wholesale by built-in implementations, traps
 // terminate the run with a named diagnostic, compat stubs return the
-// manifest's per-function answer, data exports expose known-layout slots.
+// manifest's per-function answer, data exports expose known-layout slots,
+// real entries run the module's own bytes (the engine registers no stop
+// point and no answer - under the syscall-only north star the body executes
+// as mapped, and only a `syscall` instruction inside it reaches the engine).
 // kForwarder and kEmpty are disposition-only kinds: a forwarded export has
 // no local body and is classified along its chain at bind time; an empty
 // EAT entry has nothing to classify. Neither can appear in a manifest rule.
+// New kinds append at the end: the kind value rides in container metadata
+// and replay-side records, so existing wire values never renumber.
 enum class BoundaryKind : std::uint8_t {
     kSyscallStub,
     kIntercept,
@@ -54,6 +59,7 @@ enum class BoundaryKind : std::uint8_t {
     kData,
     kForwarder,
     kEmpty,
+    kReal, // manifest-rule kind (like trap: no generated body, bytes kept)
 };
 
 // One manifest rule: the classification for a single export of one boundary

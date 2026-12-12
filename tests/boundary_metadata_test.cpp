@@ -8,6 +8,8 @@
 
 #include <gtest/gtest.h>
 
+#include <xxhash.h>
+
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -98,6 +100,58 @@ TEST(BoundaryMetadata, OrdinalOnlyExportRecordCarriesItsOrdinal)
     EXPECT_EQ(decoded->boundaries[0].exports[0].ordinal, 8u);
     EXPECT_EQ(decoded->boundaries[0].exports[0].kind, 2u); // trap
     EXPECT_EQ(decoded->boundaries[0].exports[0].va, 0x77000000ULL + 0x1200);
+}
+
+// the `real` disposition (kind 7, the syscall-only promotion) rides the
+// record both named and ordinal-only; the reader must also reject a kind
+// past the known range instead of silently skipping the row
+TEST(BoundaryMetadata, RealKindRoundTripsAndUnknownKindIsRejected)
+{
+    MetadataInput input;
+    input.modules.push_back({"ntdll.dll", 0x77000000ULL, 0x42000, 3, 0x919b156f5bb4479bULL});
+    BoundaryRecord boundary;
+    boundary.name = "ntdll.dll";
+    boundary.exports.push_back({"RtlQueryPerformanceCounter", 1391, 7,
+                                0x77000000ULL + 0x8b220, 0});
+    boundary.exports.push_back({"", 1392, 7, 0x77000000ULL + 0xe1590, 0});
+    input.boundaries.push_back(std::move(boundary));
+    input.apiset_bytes = {0x41, 0x50, 0x53, 0x4D};
+
+    const auto payload = encode(input);
+    ASSERT_TRUE(payload.has_value()) << payload.error().detail;
+    const auto decoded = decode(*payload);
+    ASSERT_TRUE(decoded.has_value()) << decoded.error().detail;
+    ASSERT_EQ(decoded->boundaries[0].exports.size(), 2u);
+    EXPECT_EQ(decoded->boundaries[0].exports[0].kind, 7u); // real, named
+    EXPECT_EQ(decoded->boundaries[0].exports[1].kind, 7u); // real, ordinal-only
+    EXPECT_EQ(decoded->boundaries[0].exports[1].ordinal, 1392u);
+
+    // a kind past the known range is a named rejection, never a silent skip.
+    // integrity (version + checksum) is verified before record parsing, so
+    // patch the kind byte and re-seal the checksum the way encode does:
+    // payload length lives at offset 36, the hash at 48, payload at 56
+    auto damaged = *payload;
+    std::size_t kind_at = damaged.size();
+    for (std::size_t i = 56; i + 4 < damaged.size(); ++i) {
+        if (damaged[i] == 0x6F && damaged[i + 1] == 0x05 && damaged[i + 2] == 0x00 &&
+            damaged[i + 3] == 0x00 && damaged[i + 4] == 7u) {
+            kind_at = i + 4; // ordinal 1391 little-endian, then the kind byte
+            break;
+        }
+    }
+    ASSERT_LT(kind_at, damaged.size()) << "the encoded kind byte was not found";
+    damaged[kind_at] = 0x42; // past kReal: a future kind this reader cannot classify
+    std::uint32_t payload_bytes = 0;
+    std::memcpy(&payload_bytes, damaged.data() + 36, 4);
+    const auto resealed =
+        XXH64(damaged.data() + 56, payload_bytes, 0);
+    for (unsigned i = 0; i < 8; ++i) {
+        damaged[48 + i] = static_cast<std::uint8_t>(resealed >> (8 * i));
+    }
+    const auto rejected = decode(damaged);
+    ASSERT_FALSE(rejected.has_value());
+    EXPECT_EQ(rejected.error().code, MetadataError::kOutOfBounds);
+    EXPECT_NE(rejected.error().detail.find("kind"), std::string::npos);
 }
 
 TEST(BoundaryMetadata, EncodeIsDeterministic)

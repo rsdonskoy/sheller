@@ -36,6 +36,8 @@ static_assert(static_cast<std::uint8_t>(loader::BoundaryKind::kCompat) ==
               "seed kind constants must mirror loader::BoundaryKind");
 static_assert(static_cast<std::uint8_t>(loader::BoundaryKind::kData) == boundary_seed::kSeedData,
               "seed kind constants must mirror loader::BoundaryKind");
+static_assert(static_cast<std::uint8_t>(loader::BoundaryKind::kReal) == boundary_seed::kSeedReal,
+              "seed kind constants must mirror loader::BoundaryKind");
 
 enum class BoundaryManifestError {
     kNone = 0,

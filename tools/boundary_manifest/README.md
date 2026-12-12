@@ -23,6 +23,7 @@ the JSON. Editing a JSON without regenerating the seed fails
     {"ordinal": 5, "kind": "syscallstub"},              // unnamed export
     {"name": "Fn", "kind": "intercept"},
     {"name": "Fn", "kind": "trap"},
+    {"name": "Fn", "kind": "real"},
     {"name": "Fn", "kind": "compat", "ret": "0xC0000001",
      "out": ""},                                        // reserved recipes
     {"name": "Data", "kind": "data",
@@ -35,7 +36,7 @@ the JSON. Editing a JSON without regenerating the seed fails
 
 Field rules:
 
-- `kind`: `syscallstub | intercept | trap | compat | data`. The derive
+- `kind`: `syscallstub | intercept | trap | compat | data | real`. The derive
   validates a `syscallstub` against the source body's shape: `4C 8B D1 B8`
   for x64; the two wow64 shapes (`B8 <num32> BA <trans32> FF D2` gate, and
   the base-check form) for x86. The shape is the verdict; names never
@@ -48,8 +49,27 @@ Field rules:
   compat-stub execution work.
 - `layout` (data): `size` bytes, `align` a power of two, `bytes` exactly
   `2*size` hex characters. Required for `data`, forbidden otherwise.
+- `real` is a hand-reviewed promotion (typically from `trap`): the export's
+  own bytes execute as mapped - no engine answer, no stop point, nothing
+  written. Only a `syscall` instruction inside the body reaches the engine.
+  Promote a row only after reading the actual body bytes for the anchored
+  image (e.g. RtlQueryPerformanceCounter: a KUSER-shared-data read plus a
+  call into a `syscallstub` row). `tools/regen_pinned_set.py` carries `real`
+  rows across regenerations by (name, ordinal).
 - Forwarded exports carry no entry: classification follows the chain to
   its target at bind time.
+- Promoting a row to `real` is a body-length-blind classification: the derive
+  cannot know where the function ends, so it cannot detect another
+  disposition's export address landing inside the promoted body (the write
+  at that address is the neighbour rule's own slot, allowed by construction).
+  Same-address sharing IS refused (a `real` and a write disposition cannot
+  alias one body RVA). The promotion review must therefore confirm no
+  neighbouring export slot falls inside the promoted body.
+- Architecture note: the x64 generator defaults non-stub bodies to `real`;
+  the x86 (wow64) generator still defaults them to `trap` until the wow64
+  gate path (the fs:[0xc0] hop into wow64cpu) is verified runnable - flip
+  that default only after the same body-review discipline on the wow64
+  image.
 - `abi.x86_cleanup`: the stdcall cleanup byte count the generated stub's
   `ret n` carries. Required for every x86 `compat` / `intercept` rule,
   forbidden on every other kind and on every x64 manifest. The derive uses

@@ -13,7 +13,13 @@ disposition or must be one the derive preserves ruleless):
   - a body matching the x64 syscall stub shape (4C 8B D1 B8 imm32,
     syscall; ret) -> syscallstub (Nt* and Zw* aliases alike; the shape
     decides, never the prefix; the derive re-reads the number from the body)
-  - any other .text function -> trap (an unsupported stop with a named
+  - x64: any other .text function -> real (run the module's own bytes under
+    the syscall-only north star; the engine answers only `syscall`
+    instructions, and unsupported ones fail loudly). `trap` stays an
+    explicit human opt-out for a body reviewed as unsafe to run
+  - x86 (wow64): any other .text function -> trap, pending verification of
+    the wow64 gate path (fs:[0xc0] into wow64cpu); flip only after the same
+    body-review discipline on the wow64 image
     diagnosis; the manifest later upgrades individual functions to
     intercept/compat/data as engine support lands)
   - a pointer outside .text is a data object: generation FAILS and names
@@ -216,7 +222,7 @@ def parse_exports(data):
             kind = "syscallstub" if (is_x86_gate(body) or is_x86_base_check(body)) else "trap"
         else:
             body = data[foff:foff + STUB_LEN]
-            kind = "syscallstub" if (len(body) >= 8 and body[:4] == X64_STUB_PREFIX) else "trap"
+            kind = "syscallstub" if (len(body) >= 8 and body[:4] == X64_STUB_PREFIX) else "real"
         for name in slot_names:
             rows.append({"name": name, "ordinal": export_base + index, "kind": kind})
     return rows, pe32

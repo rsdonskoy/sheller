@@ -1191,3 +1191,141 @@ TEST(SnapshotCraft, ContainerFitsTheDerivedSizeBound)
     const auto enlarged = serialize_container(parsed);
     EXPECT_GT(enlarged.size(), sheller::test::kContainerSizeBound);
 }
+
+// ---- 3.2b: baked-pointer self-check ---------------------------------------
+//
+// Task 3.2's construction-time assertion: every pointer-shaped value the
+// builders bake into the constructed world's own pages (the env block with
+// the TEB/PEB/params/Ldr tables, the stack, the heap) must land inside a
+// range the container itself maps. A host-derived value (a real heap
+// address, the building process's stack) would stand out exactly this way -
+// this turns "did we bake a host pointer?" from a code-review question into
+// a suite assertion. The KUSER page is audited by inspection instead (all
+// four fields are fixed constants, see fill_kuser_shared_data) and is
+// excluded here because its decorative file-time counter is pointer-shaped
+// by design.
+
+struct BakedPointerViolation {
+    std::uint64_t region_base;
+    std::size_t offset;
+    std::uint64_t value;
+};
+
+std::vector<BakedPointerViolation> scan_baked_pointers(const ParsedContainer& parsed)
+{
+    // A value is a SUSPECT pointer only if it could be a user-mode address
+    // at all: the constructed world's lowest legal mapping is the sample
+    // image (kLoaderSampleBase, 1<<22). Below that live the builder's own
+    // non-pointer data that this scan would otherwise drown in: UTF-16
+    // string fragments, packed length/index pairs, image-size dwords.
+    constexpr std::uint64_t kPointerFloor = 0x400000;
+    const bool x64 = parsed.header.bitness != snapshot::kBitness32;
+    const std::size_t width = x64 ? 8 : 4;
+    std::vector<std::pair<std::uint64_t, std::uint64_t>> mapped;
+    for (const auto& region : parsed.regions) {
+        mapped.emplace_back(region.header.base_address, region.header.size);
+    }
+    const auto inside_mapped = [&mapped](const std::uint64_t value) {
+        for (const auto& [base, size] : mapped) {
+            // the end edge is legal: the TEB's NtTib.StackBase carries the
+            // stack top, one past the mapped range - real loader semantics
+            if (value >= base && value <= base + size) {
+                return true;
+            }
+        }
+        return false;
+    };
+    // UTF-16LE ASCII text read as a qword has a zero in every odd byte -
+    // pointers essentially never do (and the env block carries module
+    // names and the environment text).
+    const auto looks_like_utf16 = [](const std::uint64_t value) {
+        constexpr std::uint64_t kOddBytesMask = 0xFF00FF00FF00FF00ULL;
+        return (value & kOddBytesMask) == 0;
+    };
+    // Fixed decorative values that are pointer-shaped but not pointers.
+    // x64 TEB.ClientId packs two small constants into one qword
+    // (builder: store64(env, 0x38, 0x0000012400005678)); x86 keeps the two
+    // halves in separate dwords, both below the floor.
+    const auto allowlisted = [x64](const std::uint64_t region_base, const std::size_t offset) {
+        return x64 && region_base == engine::kLoaderEnvBase && offset == 0x38;
+    };
+    const auto& layout = engine::layout_for(engine::GuestMode::kX64);
+    const auto is_builder_page = [&layout](const std::uint64_t base) {
+        return base == layout.env_base || base == layout.stack_base || base == layout.heap_base;
+    };
+    std::vector<BakedPointerViolation> violations;
+    for (const auto& region : parsed.regions) {
+        if (!is_builder_page(region.header.base_address)) {
+            continue;
+        }
+        for (std::size_t at = 0; at + width <= region.content.size(); at += width) {
+            std::uint64_t value = 0;
+            std::memcpy(&value, region.content.data() + at, width);
+            if (value < kPointerFloor || looks_like_utf16(value) ||
+                allowlisted(region.header.base_address, at)) {
+                continue;
+            }
+            if (!inside_mapped(value)) {
+                violations.push_back(
+                    BakedPointerViolation{region.header.base_address, at, value});
+            }
+        }
+    }
+    return violations;
+}
+
+TEST(SnapshotCraft, ConstructedWorldBakesNoUnmappedPointers)
+{
+    const auto container = craft_packed();
+    ASSERT_FALSE(container.empty());
+    const auto parsed = parse_container(container);
+    ASSERT_EQ(parsed.header.bitness, snapshot::kBitness64);
+    const auto violations = scan_baked_pointers(parsed);
+    for (const auto& v : violations) {
+        ADD_FAILURE() << std::format("baked pointer-shaped value 0x{:x} at region 0x{:x}+0x{:x} "
+                                     "lands outside every mapped range",
+                                     v.value, v.region_base, v.offset);
+    }
+    // the scan is only meaningful if it actually covered the env block
+    const auto& layout = engine::layout_for(engine::GuestMode::kX64);
+    ASSERT_TRUE(std::any_of(parsed.regions.begin(), parsed.regions.end(),
+                            [&layout](const snapshot::Region& region) {
+                                return region.header.base_address == layout.env_base;
+                            }))
+        << "fixture must carry the constructed env block";
+}
+
+TEST(SnapshotCraft, BakedPointerSelfCheckIsNotVacuous)
+{
+    // Ruler case for the 3.2b scanner: bake a host-space pointer into the
+    // constructed env block and require the scan to flag exactly it. A
+    // self-check that cannot go red guards nothing.
+    const auto container = craft_packed();
+    ASSERT_FALSE(container.empty());
+    auto parsed = parse_container(container);
+    const auto& layout = engine::layout_for(engine::GuestMode::kX64);
+    auto env = std::find_if(parsed.regions.begin(), parsed.regions.end(),
+                            [&layout](const snapshot::Region& region) {
+                                return region.header.base_address == layout.env_base;
+                            });
+    ASSERT_NE(env, parsed.regions.end());
+    // TEB+0x58 is the unaffiliated field pair's tail room in this layout;
+    // any zero qword in the env block works - pick the first one above the
+    // floor so the scanner cannot skip it on value grounds.
+    constexpr std::uint64_t kHostLookingPointer = 0x000021F03A2B0000ULL; // a plausible host heap VA
+    bool planted = false;
+    for (std::size_t at = 0x100; at + 8 <= env->content.size(); at += 8) {
+        std::uint64_t current = 0;
+        std::memcpy(&current, env->content.data() + at, 8);
+        if (current == 0) {
+            std::memcpy(env->content.data() + at, &kHostLookingPointer, 8);
+            planted = true;
+            break;
+        }
+    }
+    ASSERT_TRUE(planted) << "fixture env block must have a zero qword to plant into";
+    const auto violations = scan_baked_pointers(parsed);
+    ASSERT_EQ(violations.size(), 1u) << "the scanner must flag exactly the planted value";
+    EXPECT_EQ(violations.front().value, kHostLookingPointer);
+    EXPECT_EQ(violations.front().region_base, layout.env_base);
+}

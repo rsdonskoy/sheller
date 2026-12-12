@@ -233,6 +233,10 @@ TEST(FacadeConcurrency, UnpackFromFourThreadsGetsDistinctWorkDirs)
             sheller::UnpackOptions options;
             options.output = dir / "packed.unp";
             options.synthetic_module_dir = SYNTH_MODULE_DIR;
+            // Windows: the pinned corpus is the default route and this host
+            // has none - the case exercises the live pipeline, so it opts
+            // into the host explicitly (inert on non-Windows hosts).
+            options.host_system_modules = true;
             const auto outcome = facade::unpack_sample_impl(SHELLER_SAMPLE_PACKED_PATH, options);
             if (outcome.failure.has_value()) {
                 errors[i] = outcome.failure->message;

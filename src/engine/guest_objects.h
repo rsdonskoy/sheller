@@ -36,6 +36,14 @@ struct ResolvedGuestPath {
 std::optional<ResolvedGuestPath> resolve_guest_file_path(SyscallRunState& state, uc_engine* uc,
                                                          const std::uint64_t objattr,
                                                          syscalls::SyscallOutcome& outcome);
+
+// Directory mode's replay-time file contract (design 3.3): true when an
+// absolute host path sits inside the replay host's own system directories
+// (System32 / SysWOW64, either spelling and any case). Windows-host-only by
+// construction - on other hosts there is no such path to classify.
+#ifdef _WIN32
+bool under_replay_host_system_directory(const std::filesystem::path& host_path);
+#endif
 void apply_create_file(SyscallRunState& state, uc_engine* uc, const syscalls::SyscallFrame& frame,
                        syscalls::SyscallOutcome& outcome);
 void apply_read_file(SyscallRunState& state, uc_engine* uc, const syscalls::SyscallFrame& frame,

@@ -366,6 +366,9 @@ TEST(SharedApi, UnpackSampleProducesAnUnpackedImage)
     fs::create_directories(dir);
     sheller::UnpackOptions options;
     options.output = dir / "packed.unp";
+    // The default route is the pinned corpus; this case exercises the live
+    // capture pipeline, so it opts into the host explicitly.
+    options.host_system_modules = true;
     const auto outcome = sheller::unpack_sample(sample, options);
     ASSERT_FALSE(outcome.failure.has_value()) << outcome.failure->message;
     ASSERT_TRUE(fs::exists(options.output));
@@ -424,6 +427,9 @@ TEST(SharedApi, ConcurrentUnpacksUnderAChurningSink)
             sheller::UnpackOptions options;
             options.output = dir / "packed.unp";
             options.synthetic_module_dir = SYNTH_MODULE_DIR;
+            // Windows: the pinned corpus is the default route and this host
+            // has none - opt into the live capture route (inert off Windows).
+            options.host_system_modules = true;
             const auto outcome = unpack_entry(sample, options);
             if (outcome.failure.has_value()) {
                 std::lock_guard<std::mutex> lock(error_mutex);
