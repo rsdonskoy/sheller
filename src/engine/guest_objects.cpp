@@ -815,9 +815,9 @@ void apply_create_file(SyscallRunState& state, uc_engine* uc,
 // base + index*stride, so erasing would renumber every later handle and break
 // the deterministic identities a capture holds; a closed slot answers
 // INVALID_HANDLE on the next use, which is the NT contract.
-void apply_close(SyscallRunState& state, uc_engine* uc,
+void apply_close(SyscallRunState& state, [[maybe_unused]] uc_engine* uc,
                  [[maybe_unused]] const syscalls::SyscallFrame& frame,
-                 syscalls::SyscallOutcome& outcome)
+                 [[maybe_unused]] syscalls::SyscallOutcome& outcome)
 {
     const auto handle = frame.rcx;
     if (handle < kFileHandleBase || (handle - kFileHandleBase) % kFileHandleStride != 0) {
