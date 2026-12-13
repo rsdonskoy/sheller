@@ -52,7 +52,7 @@ void on_block_callback(uc_engine*, const std::uint64_t address, const std::uint3
 // six contract APIs are deliberately absent: their semantics come from
 // kSyntheticSyscalls, matched by name, so an API cannot answer with one
 // builtin on the synthetic side and another here.
-constexpr std::array<std::pair<std::string_view, syscalls::BuiltinHandler>, 22> kSeedBuiltins{
+constexpr std::array<std::pair<std::string_view, syscalls::BuiltinHandler>, 23> kSeedBuiltins{
     std::pair<std::string_view, syscalls::BuiltinHandler>{
         "NtAllocateVirtualMemory", syscalls::BuiltinHandler::kAllocateMemory},
     {"NtCreateSection", syscalls::BuiltinHandler::kCreateSection},
@@ -88,6 +88,14 @@ constexpr std::array<std::pair<std::string_view, syscalls::BuiltinHandler>, 22> 
     // after the file-backed map; the desktop answers it, a
     // rejection there ends the load
     {"NtQueryPerformanceCounter", syscalls::BuiltinHandler::kQueryPerformanceCounter},
+    // The loader-lock/alert wait the Ldr init path spins on after an
+    // exception-driven continuation (x64_hello pinned: 230k rejections of
+    // 0x1c9 in the retry loop). The pinned world is single-threaded by
+    // construction: no other thread can post an alert, so the uncontended
+    // wait completes immediately with STATUS_SUCCESS - the deterministic
+    // desktop answer. A denial (the old default ACCESS_DENIED) makes the
+    // caller retry forever.
+    {"NtWaitForAlertByThreadId", syscalls::BuiltinHandler::kAccept},
     // Loader-initiated event/handle objects (the shell corpus's init chain).
     // Committed after every existing seed (see kDeferredSeedNames): a name
     // that resolves onto an occupied number must leave that policy alone.

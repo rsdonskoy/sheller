@@ -31,6 +31,7 @@ struct Frame {
     std::uint32_t code{};                // exception code dispatched to this frame
     std::uint64_t module_base{};         // owning module (0 = none found)
     std::uint64_t function_begin{};      // function VA base (scope offsets are RVAs)
+    std::uint64_t function_end{};        // function VA end (scope-table shape bound)
     std::uint64_t runtime_function{};    // guest VA of the RUNTIME_FUNCTION entry
     std::uint64_t info_va{};             // UNWIND_INFO guest VA (the frame's own - funclet
                                          // faults keep their prolog accounting here)
@@ -148,12 +149,17 @@ bool prolog_total(uc_engine* uc, std::uint64_t info_va, std::uint32_t count_of_c
 // or exported __CxxFrameHandler{,2,3,4} means the C++ protocol (the real
 // handler runs; the engine never interprets handler_data); a shape-validated
 // {count, entries} table keeps the __C_specific_handler scope-table
-// semantics; anything else (private wrapper handlers whose HandlerData is
-// metadata, not a count) also runs as a guest handler - the real function
-// reads DispatcherContext.HandlerData and dispatches itself.
+// semantics - shape means the entry count is plausible AND every record's
+// Begin/End lies inside the owning function's [begin, end); anything else -
+// wrapper handlers whose HandlerData is metadata, not a table (the /MT CRT's
+// private wrappers, the /GS __GSHandlerCheck frames whose HandlerData is a
+// cookie offset) - runs as a guest handler; the real function reads
+// DispatcherContext.HandlerData and dispatches itself.
 enum class HandlerKind { ScopeTable, Cxx };
 HandlerKind classify_language_handler(uc_engine* uc, const mem_region::MemRegionMap& map,
-                                      std::uint64_t handler_va, std::uint64_t handler_data);
+                                      std::uint64_t handler_va, std::uint64_t handler_data,
+                                      std::uint64_t function_begin_rva,
+                                      std::uint64_t function_end_rva);
 
 // Recovered nonvolatile state of one frame - the unwind parity piece of
 // RtlUnwindEx: callee-saved GPRs (and XMMs) the executed prolog codes saved

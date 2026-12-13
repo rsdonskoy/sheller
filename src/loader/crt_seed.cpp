@@ -157,6 +157,31 @@ std::size_t seed_crt_globals(LoadedModule& module, const std::uint64_t determini
     //    cookie&63) and call it. The slot RVAs are version-pinned and every
     //    write is "currently zero"-guarded, so a corpus refresh that moved
     //    the table turns into a skip instead of a corruption.
+    // 2b) ntdll's LDR module-name hash table (PE32+ only): 32 LIST_ENTRY
+    //    buckets the loader's name lookups walk (the corpus build's table
+    //    sits at the pinned RVA below). LdrpInitialize re-homes every bucket
+    //    to its own address on a real boot - the file ships zero-fill, and a
+    //    zero Flink reads as a bogus entry pointer whose [entry-0x70+0x108]
+    //    fields the hash walk dereferences (the pinned x64_hello fault at
+    //    the RtlEqualUnicodeString-neighboring hash walk, 2026-12-13). Seed
+    //    each zero bucket to its own address - the canonical empty list -
+    //    with the same zero guard: a corpus refresh that moved or
+    //    initialized the table turns into a skip.
+    if (module_name == "ntdll.dll" && is_pe32_plus) {
+        constexpr std::uint64_t kNtdllHashTableRva = 0x165020;
+        constexpr std::size_t kNtdllHashTableBuckets = 32;
+        for (std::size_t bucket = 0; bucket < kNtdllHashTableBuckets; ++bucket) {
+            const std::uint64_t entry_rva =
+                kNtdllHashTableRva + static_cast<std::uint64_t>(bucket) * 16;
+            std::uint64_t flink = 0;
+            if (!image.u64(entry_rva, flink) || flink != 0) {
+                continue;
+            }
+            const std::uint64_t self_va = module.base + entry_rva;
+            writes += image.write64(entry_rva, self_va) ? 1 : 0;
+            writes += image.write64(entry_rva + 8, self_va) ? 1 : 0;
+        }
+    }
     if (module_name != "ucrtbase.dll" || !is_pe32_plus) {
         return writes;
     }

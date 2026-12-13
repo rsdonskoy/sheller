@@ -597,7 +597,9 @@ bool export_name_for(uc_engine* uc, const mem_region::MemRegionMap& map, std::ui
 // handler and steered the walk into garbage.
 HandlerKind classify_language_handler(uc_engine* uc, const mem_region::MemRegionMap& map,
                                       const std::uint64_t handler_va,
-                                      const std::uint64_t handler_data)
+                                      const std::uint64_t handler_data,
+                                      const std::uint64_t function_begin_rva,
+                                      const std::uint64_t function_end_rva)
 {
     std::uint32_t magic = 0;
     if (read_guest(uc, handler_data, magic)) {
@@ -612,14 +614,34 @@ HandlerKind classify_language_handler(uc_engine* uc, const mem_region::MemRegion
         std::string_view(name).starts_with(kCxxHandlerPrefix)) {
         return HandlerKind::Cxx;
     }
-    // Scope-table shape check: count sane, table extent readable. The bound
-    // is generous (real tables carry single-digit counts); anything larger
-    // is not a count.
+    // Scope-table shape check: count sane, table extent readable, and every
+    // record's Begin/End inside the owning function's range. The count bound
+    // alone is not enough: the /GS frames' HandlerData is a cookie offset -
+    // small values pass any plausible bound, and reading the bytes behind it
+    // as records steers the walk into neighboring unwind bytes (the pinned
+    // x64_hello misstage: count=0x180 read from cookie metadata, a bogus
+    // filter staged mid-LdrGetDllHandleEx, then garbage execution).
     constexpr std::uint32_t kMaxScopeEntries = 4096;
     std::uint32_t count = 0;
     if (read_guest(uc, handler_data, count) && count >= 1 && count <= kMaxScopeEntries) {
-        std::array<std::uint32_t, 4> last_scope{};
-        if (read_guest(uc, handler_data + 4 + 16ull * (count - 1), last_scope)) {
+        bool shaped = true;
+        for (std::uint32_t i = 0; i < count; ++i) {
+            std::array<std::uint32_t, 4> scope{};
+            if (!read_guest(uc, handler_data + 4 + 16ull * i, scope)) {
+                shaped = false;
+                break;
+            }
+            const std::uint64_t begin_rva = static_cast<std::uint64_t>(scope[0]);
+            const std::uint64_t end_rva = static_cast<std::uint64_t>(scope[1]);
+            // the record RVAs and the bounds are module-relative: both sides
+            // come from the same RUNTIME_FUNCTION the walk opened
+            if (begin_rva < function_begin_rva || end_rva > function_end_rva ||
+                begin_rva >= end_rva) {
+                shaped = false;
+                break;
+            }
+        }
+        if (shaped) {
             return HandlerKind::ScopeTable; // shape confirmed: interpret inline
         }
     }
@@ -661,6 +683,7 @@ bool open_frame(uc_engine* uc, const mem_region::MemRegionMap& map, bool x86,
     }
     frame.runtime_function = entry_va;
     frame.function_begin = module.base + rf.begin;
+    frame.function_end = module.base + rf.end;
 
     auto info_va = module.base + rf.unwind_rva;
     UnwindInfo info{};
@@ -691,6 +714,7 @@ bool open_frame(uc_engine* uc, const mem_region::MemRegionMap& map, bool x86,
             return false;
         }
         frame.function_begin = module.base + parent.begin;
+        frame.function_end = module.base + parent.end;
         info_va = module.base + parent.unwind_rva;
         if (!parse_unwind_info(uc, info_va, info)) {
             return false;
@@ -717,7 +741,8 @@ bool open_frame(uc_engine* uc, const mem_region::MemRegionMap& map, bool x86,
     frame.search_handler = (info.flags & 0x1) != 0; // UNW_FLAG_EHANDLER
     frame.cxx_handler = frame.language_handler != 0 &&
                         classify_language_handler(uc, map, frame.language_handler,
-                                                  frame.handler_data) == HandlerKind::Cxx;
+                                                  frame.handler_data, frame.function_begin,
+                                                  frame.function_end) == HandlerKind::Cxx;
     frame.opened = true;
     return true;
 }
@@ -1331,16 +1356,34 @@ StepResult step(uc_engine* uc, SehDispatchState& seh, bool x86, std::uint64_t te
                         // stagings.
                         std::uint64_t target_ip = 0;
                         std::uint32_t scope_index = 0;
-                        if (!read_guest(uc, frame.dispatcher_va + kDcTargetIpOffset, target_ip) ||
-                            !read_guest(uc, frame.dispatcher_va + kDcScopeIndexOffset,
-                                        scope_index) ||
-                            target_ip == 0) {
-                            return finish_unhandled(seh);
+                        const bool read_ok =
+                            read_guest(uc, frame.dispatcher_va + kDcTargetIpOffset, target_ip) &&
+                            read_guest(uc, frame.dispatcher_va + kDcScopeIndexOffset, scope_index);
+                        if (read_ok && target_ip != 0) {
+                            frame.target_state = scope_index;
+                            top.accept_jump_target = target_ip;
+                            top.accept_establisher = frame.establisher;
+                            top.accept_frame = frames.size() - 1;
+                        } else {
+                            // A wrapper accept with no named target: the /GS
+                            // frames' language handler validates the cookie and
+                            // returns EXCEPTION_EXECUTE_HANDLER without ever
+                            // touching DispatcherContext. OS parity (RtlUnwindEx
+                            // to this frame, TargetIp=NULL) unwinds the frame's
+                            // boundary and resumes at its return site - the
+                            // caller's instruction after the call - with the
+                            // frame's recovered callee-saved registers, the
+                            // "this call ended with the exception" shape the
+                            // Ldr guarded helpers are built around.
+                            const std::uint64_t ret_va = frame.establisher + frame.total;
+                            std::uint64_t ret = 0;
+                            if (!read_guest(uc, ret_va, ret) || ret == 0) {
+                                return finish_unhandled(seh);
+                            }
+                            top.accept_jump_target = ret;
+                            top.accept_establisher = ret_va + 8;
+                            top.accept_frame = frames.size() - 1;
                         }
-                        frame.target_state = scope_index;
-                        top.accept_jump_target = target_ip;
-                        top.accept_establisher = frame.establisher;
-                        top.accept_frame = frames.size() - 1;
                     }
                     top.unwind_cursor = 0;
                     top.phase = Layer::Phase::Unwind;

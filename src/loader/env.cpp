@@ -143,6 +143,23 @@ build_environment(const std::uint64_t env_base, const std::uint64_t image_base,
     store64(env, 0x30, teb_va);                // NtTib.Self (gs:[30h])
     store64(env, 0x38, 0x0000012400005678ULL); // ClientId
     store64(env, 0x60, peb_va);                // ProcessEnvironmentBlock
+    // TEB+0x2c8 ActivationContextStackPointer -> the empty
+    // ACTIVATION_CONTEXT_STACK embedded at TEB+0x290 (the fresh-thread
+    // shape the real host shows: struct inside the TEB page, ActiveFrame
+    // null, FrameListCache a self-loop). With both PEB activation-context
+    // fields zero, the pinned ntdll's RtlFindActivationContextSectionString
+    // dereferences this pointer (ntdll+0xbb52 mov rax,[teb+0x2c8]; +0xbb59
+    // cmp [rax],0) and faulted on the zero it used to hold; with the empty
+    // stack the same path returns STATUS_SXS_SECTION_NOT_FOUND at
+    // ntdll+0xbb62 (0xc0150001) - the honest "no activation context"
+    // answer, no interception needed.
+    store64(env, 0x290, 0);               // ActiveFrame (empty stack)
+    store64(env, 0x298, teb_va + 0x298);  // FrameListCache.Flink self-loop
+    store64(env, 0x2a0, teb_va + 0x298);  // FrameListCache.Blink -> &Flink
+    store32(env, 0x2a8, 2);               // Flags (fresh-thread value)
+    store32(env, 0x2ac, 1);               // NextCookieSequenceNumber
+    store32(env, 0x2b0, 0);               // StackId (host value is random; 0 keeps runs deterministic)
+    store64(env, 0x2c8, teb_va + 0x290);  // ActivationContextStackPointer
 
     // -- PEB page (env[0x1000..0x2000]) --
     store64(env, kEnvPebOffset + 0x10, image_base);               // ImageBaseAddress
