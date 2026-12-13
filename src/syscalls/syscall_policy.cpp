@@ -547,8 +547,11 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         outcome.attributes_out = frame.rdx;
         break;
     case BuiltinHandler::kClose:
-        // NtClose(Handle): always succeeds; the engine drops the entry.
+        // NtClose(Handle): always succeeds; the engine applier releases the
+        // file object's retained bytes when the handle names one (the table
+        // slot stays, so later uses answer INVALID_HANDLE).
         outcome.status = kStatusSuccess;
+        outcome.close_handle = true;
         break;
     case BuiltinHandler::kOpenEvent: {
         // NtOpenEvent(*Handle=rcx, ...): deterministic constant handle in a

@@ -471,6 +471,14 @@ inline constexpr std::uint64_t kSectionHandleBase = 0x5EC70001;
 inline constexpr std::uint64_t kSectionHandleStride = 8;
 inline constexpr std::uint64_t kMaxSectionBytes = 0x2000000; // 32 MiB sanity bound
 
+// The most file bytes one run retains across all open file objects. The table
+// only grows and every open keeps its own copy, so a per-file cap alone lets a
+// guest exhaust the host heap by opening in a loop; this is the per-run bound
+// that NtClose releases back. 64 MiB stays above the loader's real working set
+// (the captured corpus opens one image at a time) while keeping the sum
+// bounded.
+inline constexpr std::uint64_t kMaxRetainedFileBytes = 0x4000000; // 64 MiB
+
 // file-object handles (deterministic, base + index *
 // stride); shared with the section family's file-backed creates.
 inline constexpr std::uint64_t kFileHandleBase = 0x5EC90001;
@@ -633,8 +641,18 @@ struct SyscallRunState {
         // reads) - reads answer EOF and the standard-info query reports
         // Directory=TRUE.
         bool directory{};
+        // NtClose released this slot: the bytes are gone and later uses answer
+        // STATUS_INVALID_HANDLE. The slot itself stays (the handle is
+        // base + index*stride, so erasing would renumber every handle after it
+        // and break the deterministic identities a capture holds).
+        bool closed{};
     };
     std::vector<FileObject> files;
+    // Bytes currently retained across all live file objects. Bounded per run so
+    // a guest cannot fill the host heap by opening files repeatedly (the table
+    // only grows, and each open keeps its own copy). NtClose returns the bytes
+    // to this budget.
+    std::uint64_t retained_file_bytes{};
     // FLS/TLS interception storage: deterministic indices, values keyed by
     // index (one table serves both families - they never mix indices in
     // practice, and the CRT only stores opaque pointers).

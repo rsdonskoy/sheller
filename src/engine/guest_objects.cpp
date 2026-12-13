@@ -288,6 +288,10 @@ void apply_create_section(SyscallRunState& state, uc_engine* uc,
             outcome.status = syscalls::kStatusInvalidHandle;
             return;
         }
+        if (state.files[file_index].closed) {
+            outcome.status = syscalls::kStatusInvalidHandle;
+            return;
+        }
         const auto& file_bytes = state.files[file_index].content;
         // header-span pre-validation before the parse: parse_pe reads at
         // fixed optional-header offsets and lets SizeOfOptionalHeader pick
@@ -763,6 +767,17 @@ void apply_create_file(SyscallRunState& state, uc_engine* uc,
             outcome.status = syscalls::kStatusNoMemory;
             return;
         }
+        // Per-run retention budget: the file table only grows and each open
+        // keeps its own copy, so the per-file cap alone lets a guest exhaust
+        // the host heap by opening repeatedly. Refuse BEFORE allocating when
+        // this open would push the retained total past the budget; NtClose
+        // returns the bytes, so a well-behaved loader that closes as it goes
+        // never trips it.
+        if (state.retained_file_bytes + static_cast<std::uint64_t>(opened_size) >
+            kMaxRetainedFileBytes) {
+            outcome.status = syscalls::kStatusNoMemory;
+            return;
+        }
         in.seekg(0, std::ios::beg);
         file.content.resize(static_cast<std::size_t>(opened_size));
         if (!file.content.empty()) {
@@ -779,6 +794,7 @@ void apply_create_file(SyscallRunState& state, uc_engine* uc,
             file.content.resize(got);
         }
     }
+    state.retained_file_bytes += file.content.size();
     state.files.push_back(std::move(file));
     const auto handle = kFileHandleBase + (state.files.size() - 1) * kFileHandleStride;
     const bool x86 = state.guest_mode == GuestMode::kX86;
@@ -792,6 +808,35 @@ void apply_create_file(SyscallRunState& state, uc_engine* uc,
     const std::uint64_t information = 1; // FILE_OPENED
     uc_mem_write(uc, outcome.file_io_status, &outcome.status, sizeof outcome.status);
     uc_mem_write(uc, outcome.file_io_status + 8, &information, sizeof information);
+}
+
+// NtClose of a file object: drop the retained copy and return its bytes to the
+// run budget. The slot is marked closed rather than erased - the handle is
+// base + index*stride, so erasing would renumber every later handle and break
+// the deterministic identities a capture holds; a closed slot answers
+// INVALID_HANDLE on the next use, which is the NT contract.
+void apply_close(SyscallRunState& state, uc_engine* uc,
+                 [[maybe_unused]] const syscalls::SyscallFrame& frame,
+                 syscalls::SyscallOutcome& outcome)
+{
+    const auto handle = frame.rcx;
+    if (handle < kFileHandleBase || (handle - kFileHandleBase) % kFileHandleStride != 0) {
+        return; // not a file handle: section/event handles are no-state constants
+    }
+    const auto index = static_cast<std::size_t>((handle - kFileHandleBase) / kFileHandleStride);
+    if (index >= state.files.size()) {
+        return;
+    }
+    auto& file = state.files[index];
+    if (file.closed) {
+        return; // double close: idempotent, already released
+    }
+    const auto released = static_cast<std::uint64_t>(file.content.size());
+    state.retained_file_bytes =
+        state.retained_file_bytes > released ? state.retained_file_bytes - released : 0;
+    file.content = {}; // free the retained bytes now, not at end of run
+    file.content.shrink_to_fit();
+    file.closed = true;
 }
 
 void apply_read_file(SyscallRunState& state, uc_engine* uc, const syscalls::SyscallFrame& frame,
@@ -809,6 +854,10 @@ void apply_read_file(SyscallRunState& state, uc_engine* uc, const syscalls::Sysc
         return;
     }
     auto& file = state.files[index];
+    if (file.closed) {
+        outcome.status = syscalls::kStatusInvalidHandle;
+        return;
+    }
     const auto remaining =
         file.content.size() > file.offset ? file.content.size() - file.offset : 0;
     const auto serve = (std::min)(static_cast<std::uint64_t>(remaining), outcome.read_length);
@@ -854,6 +903,10 @@ void apply_query_file(SyscallRunState& state, uc_engine* uc,
         return;
     }
     const auto& file = state.files[index];
+    if (file.closed) {
+        outcome.status = syscalls::kStatusInvalidHandle;
+        return;
+    }
     // FILE_STANDARD_INFORMATION: {LARGE_INTEGER AllocationSize, EndOfFile;
     // ULONG NumberOfLinks; BOOLEAN DeletePending, Directory; padding}
     if (outcome.query_file_len < 24) {

@@ -223,6 +223,9 @@ syscalls::SyscallOutcome dispatch_one_syscall(SyscallRunState* state, uc_engine*
         if (outcome.query_attributes) {
             apply_query_attributes(*state, uc, frame, outcome);
         }
+        if (outcome.close_handle) {
+            apply_close(*state, uc, frame, outcome);
+        }
         if (outcome.query_virtual) {
             apply_query_virtual_memory(state, uc, frame, outcome);
         }

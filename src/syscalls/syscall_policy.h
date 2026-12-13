@@ -295,6 +295,9 @@ struct SyscallOutcome {
     std::uint64_t query_file_out{};    // guest FileInformation buffer
     std::uint64_t query_file_len{};    // Length
     std::uint64_t query_file_iosb{};   // guest IO_STATUS_BLOCK*
+    // kClose: the handler answers success unconditionally; the engine applier
+    // releases the file object's retained bytes when the handle names one.
+    bool close_handle{};
     // kQueryAttributesFile: the engine resolves OBJECT_ATTRIBUTES against
     // the host filesystem and fills FILE_NETWORK_OPEN_INFORMATION.
     bool query_attributes{};

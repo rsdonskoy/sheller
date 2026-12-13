@@ -250,7 +250,11 @@ answers `STATUS_ACCESS_VIOLATION`. `NtAllocateVirtualMemory` refuses a request
 above 256 MiB with `STATUS_INVALID_PARAMETER` on the x64 path, which has no
 address-space ceiling of its own. `NtCreateFile` sizes the host file before
 reading it, refuses one past the 32 MiB section cap with `STATUS_NO_MEMORY`, and
-distinguishes a short read from a concurrent truncate. As a second gate, a
+distinguishes a short read from a concurrent truncate. The run also caps the
+*sum* of retained file bytes at 64 MiB, because the file table only grows:
+`NtClose` releases a file's bytes back to that budget and the slot then answers
+`STATUS_INVALID_HANDLE` (the handle number is not reused), so a guest cannot
+exhaust the host heap by opening in a loop. As a second gate, a
 handler or applier that throws (for example `std::bad_alloc`) is contained at the
 dispatch boundary - over the parse and its side effects - and answers
 `STATUS_INVALID_PARAMETER` with one diagnostic record, so a guest cannot kill the
