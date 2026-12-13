@@ -17,11 +17,13 @@ disposition or must be one the derive preserves ruleless):
     the syscall-only north star; the engine answers only `syscall`
     instructions, and unsupported ones fail loudly). `trap` stays an
     explicit human opt-out for a body reviewed as unsafe to run
-  - x86 (wow64): any other .text function -> trap, pending verification of
-    the wow64 gate path (fs:[0xc0] into wow64cpu); flip only after the same
-    body-review discipline on the wow64 image
-    diagnosis; the manifest later upgrades individual functions to
-    intercept/compat/data as engine support lands)
+  - x86 (wow64): any other .text function -> real, same discipline. Verified
+    on the win1809 wow64 image (findings 2026-12-13): all 967 syscall-class
+    bodies transfer via the engine-seeded Wow64Transition pointer (call edx)
+    or the fs:[0xc0] base-check variant - no sysenter/int 2e anywhere in the
+    syscall class; the legacy KiFastSystemCall/KiIntSystemCall stubs (the
+    only sysenter/int 2e bodies in the image) stay explicit human trap
+    opt-outs. `trap` remains available for bodies reviewed as unsafe
   - a pointer outside .text is a data object: generation FAILS and names
     it — classification stays manual, never guessed.
 
@@ -219,7 +221,7 @@ def parse_exports(data):
             fail("export %s body not file-backed" % label)
         if pe32:
             body = data[foff:foff + X86_SHAPE_BYTES]
-            kind = "syscallstub" if (is_x86_gate(body) or is_x86_base_check(body)) else "trap"
+            kind = "syscallstub" if (is_x86_gate(body) or is_x86_base_check(body)) else "real"
         else:
             body = data[foff:foff + STUB_LEN]
             kind = "syscallstub" if (len(body) >= 8 and body[:4] == X64_STUB_PREFIX) else "real"
