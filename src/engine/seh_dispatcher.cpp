@@ -748,10 +748,10 @@ bool open_frame(uc_engine* uc, const mem_region::MemRegionMap& map, bool x86,
     // the chain hop re-homed `info` on the parent for funclet frames: its
     // flags govern the handler protocol of the frame the walk dispatches to
     frame.search_handler = (info.flags & 0x1) != 0; // UNW_FLAG_EHANDLER
-    frame.cxx_handler = frame.language_handler != 0 &&
-                        classify_language_handler(uc, map, frame.language_handler,
-                                                  frame.handler_data, function_lo_rva,
-                                                  function_hi_rva) == HandlerKind::Cxx;
+    frame.cxx_handler =
+        frame.language_handler != 0 &&
+        classify_language_handler(uc, map, frame.language_handler, frame.handler_data,
+                                  function_lo_rva, function_hi_rva) == HandlerKind::Cxx;
     frame.opened = true;
     return true;
 }

@@ -1414,14 +1414,13 @@ prepare_guest_stream(std::istream& in, const bool execution_prep, const Wow64Stu
         guest.module_sources.reserve(loaded->module_sources.size());
         for (const auto& row : loaded->module_sources) {
             if (row.source > static_cast<std::uint8_t>(SystemModuleSource::kFallbackSynthetic)) {
-                return std::unexpected(
-                    failure(RebuildError::kBadSnapshot,
-                            std::string{"sources block: unknown source class "} +
-                                std::to_string(row.source) + std::string{" for module "} +
-                                row.name));
+                return std::unexpected(failure(RebuildError::kBadSnapshot,
+                                               std::string{"sources block: unknown source class "} +
+                                                   std::to_string(row.source) +
+                                                   std::string{" for module "} + row.name));
             }
-            guest.module_sources.emplace_back(
-                row.name, static_cast<SystemModuleSource>(row.source));
+            guest.module_sources.emplace_back(row.name,
+                                              static_cast<SystemModuleSource>(row.source));
         }
     }
     return guest;

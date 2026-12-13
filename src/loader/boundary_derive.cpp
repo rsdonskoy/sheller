@@ -815,8 +815,7 @@ derive_boundary_image(std::span<const std::uint8_t> file, const std::string_view
             }
             auto end = item.record.body_rva + item.preserved_bytes;
             if (item.record.kind == BoundaryKind::kReal) {
-                const auto next =
-                    std::ranges::upper_bound(classified_rvas, item.record.body_rva);
+                const auto next = std::ranges::upper_bound(classified_rvas, item.record.body_rva);
                 end = next != classified_rvas.end() ? *next
                                                     : static_cast<std::uint64_t>(image->size());
             }

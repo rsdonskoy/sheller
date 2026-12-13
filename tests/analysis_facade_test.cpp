@@ -1395,9 +1395,9 @@ TEST(AnalysisFacade, UnpackWorkDirsUniqueUnderConcurrency)
     fs::path second_dir;
     auto run_unpack = [&](fs::path* sink) {
         sheller::UnpackOptions options;
-    // The pinned corpus is the default route and this host has none -
-    // opt into the live capture route explicitly.
-    options.host_system_modules = true;
+        // The pinned corpus is the default route and this host has none -
+        // opt into the live capture route explicitly.
+        options.host_system_modules = true;
         options.output =
             dir / ("hello_" + std::to_string(reinterpret_cast<std::uintptr_t>(sink)) + ".unp");
         const auto outcome = facade::unpack_sample_impl(sample, options);

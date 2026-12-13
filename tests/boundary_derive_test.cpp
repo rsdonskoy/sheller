@@ -200,8 +200,11 @@ TEST(BoundaryDerive, RealBodyContradictingWriteDispositionIsRejected)
     // other overwrites them"
     auto exports = boundary_fixture_exports(false);
     const auto intruder_ordinal = static_cast<std::uint32_t>(exports.size());
-    exports.push_back({"Intruder", nullptr, kBoundaryNtWeirdRva,
-                       {0x33, 0xC0, 0xC3, 0x90, 0x90, 0x90, 0x90, 0x90}, ""});
+    exports.push_back({"Intruder",
+                       nullptr,
+                       kBoundaryNtWeirdRva,
+                       {0x33, 0xC0, 0xC3, 0x90, 0x90, 0x90, 0x90, 0x90},
+                       ""});
     const auto source = make_boundary_source(exports);
     auto rules = boundary_fixture_rules();
     for (auto& rule : rules) {
@@ -209,8 +212,8 @@ TEST(BoundaryDerive, RealBodyContradictingWriteDispositionIsRejected)
             rule.kind = BoundaryKind::kReal;
         }
     }
-    rules.push_back({"Intruder", intruder_ordinal, BoundaryKind::kCompat, 0xC0000001ULL, "",
-                     0, 0, {}});
+    rules.push_back(
+        {"Intruder", intruder_ordinal, BoundaryKind::kCompat, 0xC0000001ULL, "", 0, 0, {}});
 
     const auto mismatch = derive_boundary_image(source, "ntdll.dll", rules, kNtdllBase);
     ASSERT_FALSE(mismatch.has_value());
@@ -224,8 +227,7 @@ TEST(BoundaryDerive, RealBodyContradictingWriteDispositionIsRejected)
             rule.kind = BoundaryKind::kReal;
         }
     }
-    consistent.push_back(
-        {"Intruder", intruder_ordinal, BoundaryKind::kReal, 0, "", 0, 0, {}});
+    consistent.push_back({"Intruder", intruder_ordinal, BoundaryKind::kReal, 0, "", 0, 0, {}});
     const auto ok = derive_boundary_image(source, "ntdll.dll", consistent, kNtdllBase);
     ASSERT_TRUE(ok.has_value()) << ok.error().detail;
     const auto* intruder = find_export(*ok, "Intruder");

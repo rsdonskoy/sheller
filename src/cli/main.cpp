@@ -394,10 +394,9 @@ std::optional<fs::path> locate_synthetic_modules();
 // modules - the one-line warning the operator sees at the CLI surface.
 bool artifacts_depend_on_host_modules(const sheller::AnalysisArtifacts& artifacts)
 {
-    return std::any_of(artifacts.module_sources.begin(), artifacts.module_sources.end(),
-                       [](const sheller::AnalysisModuleSource& row) {
-                           return row.source == "host-system";
-                       });
+    return std::any_of(
+        artifacts.module_sources.begin(), artifacts.module_sources.end(),
+        [](const sheller::AnalysisModuleSource& row) { return row.source == "host-system"; });
 }
 
 int run_snapshot(const std::string& input, const std::vector<std::string>& reject_specs,
@@ -609,8 +608,8 @@ bool sample_is_pe32(const fs::path& sample)
     std::array<std::uint8_t, 6> pe{};
     in.seekg(static_cast<std::streamoff>(pe_offset));
     in.read(reinterpret_cast<char*>(pe.data()), static_cast<std::streamsize>(pe.size()));
-    if (in.gcount() != static_cast<std::streamsize>(pe.size()) || pe[0] != 'P' ||
-        pe[1] != 'E' || pe[2] != 0 || pe[3] != 0) {
+    if (in.gcount() != static_cast<std::streamsize>(pe.size()) || pe[0] != 'P' || pe[1] != 'E' ||
+        pe[2] != 0 || pe[3] != 0) {
         return false;
     }
     std::uint16_t magic = 0;
@@ -710,8 +709,7 @@ int run_unpack(std::string_view sample, std::string_view out_override, const boo
         options.system_modules_fallback = system_modules_fallback;
     } else if (host_system_modules) {
         options.host_system_modules = true;
-    } else if (const auto pinned =
-                   locate_pinned_system_modules(fs::path(std::string(sample)));
+    } else if (const auto pinned = locate_pinned_system_modules(fs::path(std::string(sample)));
                pinned.has_value()) {
         options.system_modules_dir = *pinned;
         options.system_modules_fallback = system_modules_fallback;

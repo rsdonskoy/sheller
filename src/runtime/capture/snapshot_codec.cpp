@@ -199,8 +199,7 @@ std::expected<void, Error> Writer::write_clock(const ClockPolicy& clock)
 
 std::expected<void, Error> Writer::write_sources(const std::vector<ModuleSource>& sources)
 {
-    if (header_version_ != kVersionV3 || sources_written_ ||
-        sources.size() > kMaxSourcesCount) {
+    if (header_version_ != kVersionV3 || sources_written_ || sources.size() > kMaxSourcesCount) {
         return std::unexpected(Error::kBadSources);
     }
     return write_bytes(kSourcesMarker, sizeof kSourcesMarker)
@@ -222,8 +221,7 @@ std::expected<void, Error> Writer::write_sources(const std::vector<ModuleSource>
                 if (const auto written = write_bytes(row.data(), row.size()); !written) {
                     return std::unexpected(written.error());
                 }
-                if (const auto written =
-                        write_bytes(source.name.data(), source.name.size());
+                if (const auto written = write_bytes(source.name.data(), source.name.size());
                     !written) {
                     return std::unexpected(written.error());
                 }

@@ -294,10 +294,10 @@ std::expected<MetadataInput, Failure> decode(const std::span<const std::uint8_t>
             entry.ordinal = body.u32();
             entry.kind = body.bytes[body.cursor++];
             if (entry.kind > static_cast<std::uint8_t>(loader::BoundaryKind::kReal)) {
-                return std::unexpected(fail(
-                    MetadataError::kOutOfBounds,
-                    std::format("boundary record {} export {} kind {} out of range", i, e,
-                                entry.kind)));
+                return std::unexpected(
+                    fail(MetadataError::kOutOfBounds,
+                         std::format("boundary record {} export {} kind {} out of range", i, e,
+                                     entry.kind)));
             }
             entry.va = body.u64();
             entry.syscall_number = body.u32();

@@ -111,8 +111,7 @@ TEST(BoundaryMetadata, RealKindRoundTripsAndUnknownKindIsRejected)
     input.modules.push_back({"ntdll.dll", 0x77000000ULL, 0x42000, 3, 0x919b156f5bb4479bULL});
     BoundaryRecord boundary;
     boundary.name = "ntdll.dll";
-    boundary.exports.push_back({"RtlQueryPerformanceCounter", 1391, 7,
-                                0x77000000ULL + 0x8b220, 0});
+    boundary.exports.push_back({"RtlQueryPerformanceCounter", 1391, 7, 0x77000000ULL + 0x8b220, 0});
     boundary.exports.push_back({"", 1392, 7, 0x77000000ULL + 0xe1590, 0});
     input.boundaries.push_back(std::move(boundary));
     input.apiset_bytes = {0x41, 0x50, 0x53, 0x4D};
@@ -143,8 +142,7 @@ TEST(BoundaryMetadata, RealKindRoundTripsAndUnknownKindIsRejected)
     damaged[kind_at] = 0x42; // past kReal: a future kind this reader cannot classify
     std::uint32_t payload_bytes = 0;
     std::memcpy(&payload_bytes, damaged.data() + 36, 4);
-    const auto resealed =
-        XXH64(damaged.data() + 56, payload_bytes, 0);
+    const auto resealed = XXH64(damaged.data() + 56, payload_bytes, 0);
     for (unsigned i = 0; i < 8; ++i) {
         damaged[48 + i] = static_cast<std::uint8_t>(resealed >> (8 * i));
     }

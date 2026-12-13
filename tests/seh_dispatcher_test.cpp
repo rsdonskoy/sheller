@@ -286,9 +286,8 @@ TEST_F(SehDispatcherTest, ClassifyRoutesByFuncInfoSignature)
         };
         const std::uint64_t data = kInfoBase + 0x240;
         uc_mem_write(uc_, data, scopes, sizeof scopes);
-        EXPECT_EQ(sheller::engine::seh::classify_language_handler(uc_, empty_map,
-                                                                  kInfoBase + 0x100, data,
-                                                                  kFnBegin, kFnEnd),
+        EXPECT_EQ(sheller::engine::seh::classify_language_handler(uc_, empty_map, kInfoBase + 0x100,
+                                                                  data, kFnBegin, kFnEnd),
                   sheller::engine::seh::HandlerKind::ScopeTable);
     }
     // the /GS frames' HandlerData is a cookie offset, not a table: a
@@ -299,9 +298,8 @@ TEST_F(SehDispatcherTest, ClassifyRoutesByFuncInfoSignature)
         const std::uint32_t cookie_offset = 0x180;
         const std::uint64_t data = kInfoBase + 0x2c0;
         uc_mem_write(uc_, data, &cookie_offset, sizeof cookie_offset);
-        EXPECT_EQ(sheller::engine::seh::classify_language_handler(uc_, empty_map,
-                                                                  kInfoBase + 0x100, data,
-                                                                  kFnBegin, kFnEnd),
+        EXPECT_EQ(sheller::engine::seh::classify_language_handler(uc_, empty_map, kInfoBase + 0x100,
+                                                                  data, kFnBegin, kFnEnd),
                   sheller::engine::seh::HandlerKind::Cxx);
     }
 }

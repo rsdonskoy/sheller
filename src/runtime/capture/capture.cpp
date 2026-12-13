@@ -1095,11 +1095,11 @@ enumerate_system_module_sources(const SpawnedSample& sample)
                               snapshot::kModuleSourceHostSystem);
     }
     if (prefixes.empty()) {
-        return std::unexpected(fail(Status::kCaptureFailed, "cannot resolve the system directories"));
+        return std::unexpected(
+            fail(Status::kCaptureFailed, "cannot resolve the system directories"));
     }
-    UniqueObjectHandle module_snapshot{
-        CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32,
-                                 GetProcessId(sample.proc_handle.get()))};
+    UniqueObjectHandle module_snapshot{CreateToolhelp32Snapshot(
+        TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, GetProcessId(sample.proc_handle.get()))};
     if (module_snapshot.get() == nullptr || module_snapshot.get() == INVALID_HANDLE_VALUE) {
         return std::unexpected(
             fail(Status::kCaptureFailed, "cannot enumerate the sample's modules"));

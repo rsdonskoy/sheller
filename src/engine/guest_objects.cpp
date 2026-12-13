@@ -560,9 +560,8 @@ bool is_dos_drive_name(const std::u16string& wide)
 bool under_replay_host_system_directory(const std::filesystem::path& host_path)
 {
     const auto folded = [](std::string s) {
-        std::transform(s.begin(), s.end(), s.begin(), [](const unsigned char c) {
-            return static_cast<char>(std::tolower(c));
-        });
+        std::transform(s.begin(), s.end(), s.begin(),
+                       [](const unsigned char c) { return static_cast<char>(std::tolower(c)); });
         return s;
     };
     const auto under = [&folded](const char* const root, const std::size_t length,

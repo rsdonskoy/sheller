@@ -153,13 +153,13 @@ build_environment(const std::uint64_t env_base, const std::uint64_t image_base,
     // stack the same path returns STATUS_SXS_SECTION_NOT_FOUND at
     // ntdll+0xbb62 (0xc0150001) - the honest "no activation context"
     // answer, no interception needed.
-    store64(env, 0x290, 0);               // ActiveFrame (empty stack)
-    store64(env, 0x298, teb_va + 0x298);  // FrameListCache.Flink self-loop
-    store64(env, 0x2a0, teb_va + 0x298);  // FrameListCache.Blink -> &Flink
-    store32(env, 0x2a8, 2);               // Flags (fresh-thread value)
-    store32(env, 0x2ac, 1);               // NextCookieSequenceNumber
-    store32(env, 0x2b0, 0);               // StackId (host value is random; 0 keeps runs deterministic)
-    store64(env, 0x2c8, teb_va + 0x290);  // ActivationContextStackPointer
+    store64(env, 0x290, 0);              // ActiveFrame (empty stack)
+    store64(env, 0x298, teb_va + 0x298); // FrameListCache.Flink self-loop
+    store64(env, 0x2a0, teb_va + 0x298); // FrameListCache.Blink -> &Flink
+    store32(env, 0x2a8, 2);              // Flags (fresh-thread value)
+    store32(env, 0x2ac, 1);              // NextCookieSequenceNumber
+    store32(env, 0x2b0, 0); // StackId (host value is random; 0 keeps runs deterministic)
+    store64(env, 0x2c8, teb_va + 0x290); // ActivationContextStackPointer
 
     // -- PEB page (env[0x1000..0x2000]) --
     store64(env, kEnvPebOffset + 0x10, image_base);               // ImageBaseAddress

@@ -43,8 +43,7 @@ namespace sheller::loader {
 // MSVC's file-default __security_cookie sentinel (64-bit CRT) and its
 // complement, as shipped in every un-initialized CRT module's .data.
 inline constexpr std::uint64_t kDefaultSecurityCookie = 0x00002B992DDFA232ULL;
-inline constexpr std::uint64_t kDefaultSecurityCookieComplement =
-    0xFFFFD466D2205DCDULL;
+inline constexpr std::uint64_t kDefaultSecurityCookieComplement = 0xFFFFD466D2205DCDULL;
 
 // One entry of the corpus ucrtbase's encoded function-pointer table
 // (zero-fill .data). `internal_rva` nonzero: F = module.base + internal_rva;

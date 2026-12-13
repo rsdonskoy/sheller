@@ -729,14 +729,13 @@ TEST(SnapshotFormat, V3SourcesRoundTrip)
     const std::vector<snapshot::ModuleSource> rows{
         snapshot::ModuleSource{"kernel32.dll", 0x7FF600000000ULL,
                                snapshot::kModuleSourceHostSystem},
-        snapshot::ModuleSource{"ntdll.dll", 0x7FF700000000ULL,
-                               snapshot::kModuleSourceHostSystem},
+        snapshot::ModuleSource{"ntdll.dll", 0x7FF700000000ULL, snapshot::kModuleSourceHostSystem},
     };
     std::ostringstream out;
     {
         snapshot::Writer writer{out};
-        ASSERT_TRUE(writer.write_header(snapshot::Header{
-            .version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
+        ASSERT_TRUE(writer.write_header(
+            snapshot::Header{.version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
         ASSERT_TRUE(writer.write_registers(test_registers()));
         ASSERT_TRUE(writer.write_metadata(test_metadata()));
         ASSERT_TRUE(writer.write_region(region_with_content(), region_content().data()));
@@ -774,8 +773,8 @@ TEST(SnapshotFormat, V3SourcesEmptyTableRoundTrips)
     std::ostringstream out;
     {
         snapshot::Writer writer{out};
-        ASSERT_TRUE(writer.write_header(snapshot::Header{
-            .version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
+        ASSERT_TRUE(writer.write_header(
+            snapshot::Header{.version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
         ASSERT_TRUE(writer.write_registers(test_registers()));
         ASSERT_TRUE(writer.write_metadata(test_metadata()));
         ASSERT_TRUE(writer.write_region(region_with_content(), region_content().data()));
@@ -823,8 +822,8 @@ TEST(SnapshotFormat, ReadSourcesOnV1AndV2IsRejected)
     for (const auto version : {snapshot::kVersion, snapshot::kVersionV2}) {
         std::ostringstream out;
         snapshot::Writer writer{out};
-        ASSERT_TRUE(writer.write_header(snapshot::Header{.version = version,
-                                                         .bitness = snapshot::kBitness64}));
+        ASSERT_TRUE(writer.write_header(
+            snapshot::Header{.version = version, .bitness = snapshot::kBitness64}));
         ASSERT_TRUE(writer.write_registers(test_registers()));
         ASSERT_TRUE(writer.write_metadata(test_metadata()));
         ASSERT_TRUE(writer.write_region(region_with_content(), region_content().data()));
@@ -844,15 +843,15 @@ TEST(SnapshotFormat, V3SourcesTruncatedPayloadIsRejected)
     std::ostringstream out;
     {
         snapshot::Writer writer{out};
-        ASSERT_TRUE(writer.write_header(snapshot::Header{
-            .version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
+        ASSERT_TRUE(writer.write_header(
+            snapshot::Header{.version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
         ASSERT_TRUE(writer.write_registers(test_registers()));
         ASSERT_TRUE(writer.write_metadata(test_metadata()));
         ASSERT_TRUE(writer.write_region(region_with_content(), region_content().data()));
         ASSERT_TRUE(writer.finalize_region_count());
         ASSERT_TRUE(writer.write_clock(test_clock()));
-        ASSERT_TRUE(writer.write_sources({snapshot::ModuleSource{"ntdll.dll", 0x1000,
-                                                                  snapshot::kModuleSourceHostSystem}}));
+        ASSERT_TRUE(writer.write_sources(
+            {snapshot::ModuleSource{"ntdll.dll", 0x1000, snapshot::kModuleSourceHostSystem}}));
     }
     std::string bytes = out.str();
     bytes.resize(bytes.size() - 4); // cut the row's name bytes mid-payload
@@ -873,8 +872,8 @@ TEST(SnapshotFormat, V3SourcesOversizedRowIsRejected)
     std::ostringstream out;
     {
         snapshot::Writer writer{out};
-        ASSERT_TRUE(writer.write_header(snapshot::Header{
-            .version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
+        ASSERT_TRUE(writer.write_header(
+            snapshot::Header{.version = snapshot::kVersionV3, .bitness = snapshot::kBitness64}));
         ASSERT_TRUE(writer.write_registers(test_registers()));
         ASSERT_TRUE(writer.write_metadata(test_metadata()));
         ASSERT_TRUE(writer.write_region(region_with_content(), region_content().data()));
@@ -882,8 +881,9 @@ TEST(SnapshotFormat, V3SourcesOversizedRowIsRejected)
         ASSERT_TRUE(writer.write_clock(test_clock()));
         // a name past the row cap must be refused by the writer itself
         const std::string huge(snapshot::kMaxSourceNameBytes + 1, 'x');
-        EXPECT_EQ(writer.write_sources({snapshot::ModuleSource{huge, 0x1000,
-                                                               snapshot::kModuleSourceHostSystem}})
+        EXPECT_EQ(writer
+                      .write_sources(
+                          {snapshot::ModuleSource{huge, 0x1000, snapshot::kModuleSourceHostSystem}})
                       .error(),
                   snapshot::Error::kBadSources);
     }
@@ -895,8 +895,9 @@ TEST(SnapshotFormat, WriteSourcesRequiresV3Header)
     snapshot::Writer writer{out};
     ASSERT_TRUE(writer.write_header(
         snapshot::Header{.version = snapshot::kVersionV2, .bitness = snapshot::kBitness64}));
-    EXPECT_EQ(writer.write_sources({snapshot::ModuleSource{"ntdll.dll", 0x1000,
-                                                           snapshot::kModuleSourceHostSystem}})
+    EXPECT_EQ(writer
+                  .write_sources({snapshot::ModuleSource{"ntdll.dll", 0x1000,
+                                                         snapshot::kModuleSourceHostSystem}})
                   .error(),
               snapshot::Error::kBadSources);
 }

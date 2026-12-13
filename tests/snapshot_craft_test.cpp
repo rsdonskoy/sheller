@@ -1266,8 +1266,7 @@ std::vector<BakedPointerViolation> scan_baked_pointers(const ParsedContainer& pa
                 continue;
             }
             if (!inside_mapped(value)) {
-                violations.push_back(
-                    BakedPointerViolation{region.header.base_address, at, value});
+                violations.push_back(BakedPointerViolation{region.header.base_address, at, value});
             }
         }
     }

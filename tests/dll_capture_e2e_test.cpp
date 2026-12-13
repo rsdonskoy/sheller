@@ -77,10 +77,10 @@ TEST(DllCaptureE2E, EspStopMissClosesTheRunNormally)
     const auto dir = sheller_test::temp_path("sheller_dll_capture_esp");
     fs::create_directories(dir);
     const auto output = dir / "esp.dll.unp";
-    const auto result =
-        run_and_capture(std::format("unpack --host-system-modules \"{}\" -o \"{}\" --stop esp -b 60M --timeout-ms"
-                                    " 300000",
-                                    packed_dll().string(), output.string()));
+    const auto result = run_and_capture(
+        std::format("unpack --host-system-modules \"{}\" -o \"{}\" --stop esp -b 60M --timeout-ms"
+                    " 300000",
+                    packed_dll().string(), output.string()));
     EXPECT_NE(result.find("esp target not reached"), std::string::npos) << result;
     EXPECT_NE(result.find("terminated=1 exit=0x5a"), std::string::npos) << result;
     EXPECT_TRUE(fs::exists(output)); // the miss closes the run on its own terms

@@ -39,8 +39,8 @@ TEST(SystemDirRefusal, RefusesFilesInsideTheSystemDirectory)
 {
     const auto sys = system_dir_wow64_aware();
     ASSERT_FALSE(sys.empty());
-    EXPECT_TRUE(sheller::engine::under_replay_host_system_directory(
-        std::filesystem::path(sys) / L"ntdll.dll"));
+    EXPECT_TRUE(sheller::engine::under_replay_host_system_directory(std::filesystem::path(sys) /
+                                                                    L"ntdll.dll"));
     // nested components still inside the tree
     EXPECT_TRUE(sheller::engine::under_replay_host_system_directory(
         std::filesystem::path(sys) / L"drivers" / L"etc" / L"hosts"));
@@ -56,8 +56,7 @@ TEST(SystemDirRefusal, ComponentBoundaryIsNotAPrefixMatch)
     // a SIBLING directory sharing the system dir's name prefix must not match
     const auto sibling = base.parent_path() / (base.filename().wstring() + L"x");
     EXPECT_FALSE(sheller::engine::under_replay_host_system_directory(sibling));
-    EXPECT_FALSE(
-        sheller::engine::under_replay_host_system_directory(sibling / L"ntdll.dll"));
+    EXPECT_FALSE(sheller::engine::under_replay_host_system_directory(sibling / L"ntdll.dll"));
 }
 
 TEST(SystemDirRefusal, CaseAndSeparatorVariationsStillClassify)
@@ -66,8 +65,7 @@ TEST(SystemDirRefusal, CaseAndSeparatorVariationsStillClassify)
     ASSERT_FALSE(sys.empty());
     std::wstring flipped = sys;
     for (auto& c : flipped) {
-        c = static_cast<wchar_t>(c >= L'a' && c <= L'z' ? c - L'a' + L'A'
-                                                        : c);
+        c = static_cast<wchar_t>(c >= L'a' && c <= L'z' ? c - L'a' + L'A' : c);
     }
     EXPECT_TRUE(
         sheller::engine::under_replay_host_system_directory(std::filesystem::path(flipped)));
@@ -79,8 +77,8 @@ TEST(SystemDirRefusal, CaseAndSeparatorVariationsStillClassify)
             break;
         }
     }
-    EXPECT_TRUE(sheller::engine::under_replay_host_system_directory(
-        std::filesystem::path(mixed) / L"ntdll.dll"));
+    EXPECT_TRUE(sheller::engine::under_replay_host_system_directory(std::filesystem::path(mixed) /
+                                                                    L"ntdll.dll"));
 }
 
 TEST(SystemDirRefusal, WindowsRootAndNonSystemPathsAreNotRefused)
@@ -95,8 +93,7 @@ TEST(SystemDirRefusal, WindowsRootAndNonSystemPathsAreNotRefused)
     EXPECT_FALSE(
         sheller::engine::under_replay_host_system_directory(windows_dir / L"explorer.exe"));
     // the drive root
-    EXPECT_FALSE(sheller::engine::under_replay_host_system_directory(
-        windows_dir.root_path()));
+    EXPECT_FALSE(sheller::engine::under_replay_host_system_directory(windows_dir.root_path()));
     // the sample's own tree
     EXPECT_FALSE(sheller::engine::under_replay_host_system_directory(
         std::filesystem::path(L"C:\\") / L"samples" / L"packed.dll"));
@@ -108,8 +105,8 @@ TEST(SystemDirRefusal, SysWow64TreeIsRefusedWhenPresent)
     if (wow64.empty()) {
         GTEST_SKIP() << "no SysWOW64 on a 32-bit host";
     }
-    EXPECT_TRUE(sheller::engine::under_replay_host_system_directory(
-        std::filesystem::path(wow64) / L"ntdll.dll"));
+    EXPECT_TRUE(sheller::engine::under_replay_host_system_directory(std::filesystem::path(wow64) /
+                                                                    L"ntdll.dll"));
 }
 
 } // namespace

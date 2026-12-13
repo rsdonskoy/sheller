@@ -93,8 +93,7 @@ std::size_t decode_block(uc_engine* const uc, const std::uint64_t va, const std:
                 d.writes_target_reg = true;
             }
             if (i == 0 &&
-                (d.insn.mnemonic == ZYDIS_MNEMONIC_CALL ||
-                 d.insn.mnemonic == ZYDIS_MNEMONIC_JMP)) {
+                (d.insn.mnemonic == ZYDIS_MNEMONIC_CALL || d.insn.mnemonic == ZYDIS_MNEMONIC_JMP)) {
                 d.xfer_to_target_reg = true;
             }
         }
@@ -116,7 +115,8 @@ std::string module_at(const SyscallRunState& state, const std::uint64_t address)
     for (std::size_t i = 0; i < state.region_map->module_count(); ++i) {
         const auto& module = state.region_map->module(i);
         if (address >= module.base && address < module.base + module.size) {
-            return std::format("{}+0x{:x}", std::string_view(module.name.data()), address - module.base);
+            return std::format("{}+0x{:x}", std::string_view(module.name.data()),
+                               address - module.base);
         }
     }
     return {};
@@ -225,8 +225,8 @@ void log_crash_xfer_context(const SyscallRunState& state, const std::uint64_t fa
     }
 
     DecodedBlock decoded{};
-    const std::size_t decoded_count = decode_block(uc, sequence[0].va, sequence[0].extent, x64,
-                                                   decoded, formatter);
+    const std::size_t decoded_count =
+        decode_block(uc, sequence[0].va, sequence[0].extent, x64, decoded, formatter);
 
     std::int64_t xfer_index = -1;
     bool xfer_matched = false;
@@ -248,8 +248,8 @@ void log_crash_xfer_context(const SyscallRunState& state, const std::uint64_t fa
                         decoded_count));
     } else {
         const auto& xfer = decoded[static_cast<std::size_t>(xfer_index)];
-        out(std::format("xfer: \"{}\" @0x{:x}{} in block 0x{:x} -> fault rip 0x{:x}{}",
-                        xfer.text, xfer.va, module_at(state, xfer.va), block, fault_rip,
+        out(std::format("xfer: \"{}\" @0x{:x}{} in block 0x{:x} -> fault rip 0x{:x}{}", xfer.text,
+                        xfer.va, module_at(state, xfer.va), block, fault_rip,
                         xfer_matched ? " (ret-addr match)" : ""));
     }
 
@@ -274,9 +274,9 @@ void log_crash_xfer_context(const SyscallRunState& state, const std::uint64_t fa
         std::uint64_t decoded_va = ~std::uint64_t{0};
         const auto decode_at = [&](const std::size_t index) {
             if (decoded_va != sequence[index].va) {
-                buffer_counts[current] = decode_block(uc, sequence[index].va,
-                                                      sequence[index].extent, x64,
-                                                      *buffers[current], formatter);
+                buffer_counts[current] =
+                    decode_block(uc, sequence[index].va, sequence[index].extent, x64,
+                                 *buffers[current], formatter);
                 decoded_va = sequence[index].va;
             }
         };
@@ -395,19 +395,18 @@ void log_crash_xfer_context(const SyscallRunState& state, const std::uint64_t fa
                         have_src = true;
                         detail = std::format(" src=[0x{:x}]", src_addr);
                     } else {
-                        detail = std::format(" src=[{}+{}0x{:x}] (base not recomputed at crash)",
-                                             ZydisRegisterGetString(origin->mem.base),
-                                             origin->mem.index == ZYDIS_REGISTER_NONE
-                                                 ? ""
-                                                 : std::format(
-                                                       "{}*{}+",
-                                                       ZydisRegisterGetString(origin->mem.index),
-                                                       origin->mem.scale),
-                                             origin->mem.disp.value);
+                        detail = std::format(
+                            " src=[{}+{}0x{:x}] (base not recomputed at crash)",
+                            ZydisRegisterGetString(origin->mem.base),
+                            origin->mem.index == ZYDIS_REGISTER_NONE
+                                ? ""
+                                : std::format("{}*{}+", ZydisRegisterGetString(origin->mem.index),
+                                              origin->mem.scale),
+                            origin->mem.disp.value);
                     }
                 } else {
-                    detail = std::format(" imm=0x{:x}",
-                                         static_cast<std::uint64_t>(origin->imm.value.u));
+                    detail =
+                        std::format(" imm=0x{:x}", static_cast<std::uint64_t>(origin->imm.value.u));
                 }
                 out(std::format("src{}: {}", reg_name, detail));
                 if (have_src && state.write_ledger != nullptr) {
@@ -446,7 +445,8 @@ void log_crash_xfer_context(const SyscallRunState& state, const std::uint64_t fa
     // The ring itself, newest first, so the surrounding control flow is
     // visible next to the decoded transfer.
     {
-        std::string line = std::format("ring: {} blocks, newest first:", state.crash_block_ring_count);
+        std::string line =
+            std::format("ring: {} blocks, newest first:", state.crash_block_ring_count);
         const auto shown = state.crash_block_ring_count < 16 ? state.crash_block_ring_count : 16;
         for (std::size_t i = 0; i < shown; ++i) {
             const auto ring_pos =
@@ -461,8 +461,8 @@ void log_crash_xfer_context(const SyscallRunState& state, const std::uint64_t fa
     // Stack words around rsp: the transfer's frame is still there.
     constexpr std::size_t kStackBytes = 16 * 8;
     std::array<std::uint8_t, kStackBytes> stack_bytes{};
-    const std::size_t stack_avail = read_bytes_at(uc, fault_rsp, stack_bytes.data(),
-                                                  stack_bytes.size());
+    const std::size_t stack_avail =
+        read_bytes_at(uc, fault_rsp, stack_bytes.data(), stack_bytes.size());
     if (stack_avail >= (x64 ? 8 : 4)) {
         std::string line = std::format("stack: @rsp=0x{:x} qwords:", fault_rsp);
         for (std::size_t i = 0; i + 8 <= stack_avail; i += 8) {

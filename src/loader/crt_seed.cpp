@@ -11,7 +11,9 @@ namespace {
 // writes only through write64's range check).
 class ImageView {
   public:
-    explicit ImageView(std::vector<std::uint8_t>& bytes) : bytes_(bytes) {}
+    explicit ImageView(std::vector<std::uint8_t>& bytes) : bytes_(bytes)
+    {
+    }
 
     bool u16(std::uint64_t rva, std::uint16_t& out) const
     {
@@ -54,9 +56,9 @@ struct SectionWindow {
 };
 
 // Walks the section table directly from the image's own headers.
-bool collect_sections(const ImageView& image, std::uint64_t image_size,
-                      std::uint32_t section_count, std::uint64_t section_table_rva,
-                      SectionWindow* out, std::size_t capacity, std::size_t& out_count)
+bool collect_sections(const ImageView& image, std::uint64_t image_size, std::uint32_t section_count,
+                      std::uint64_t section_table_rva, SectionWindow* out, std::size_t capacity,
+                      std::size_t& out_count)
 {
     out_count = 0;
     constexpr std::uint32_t kImageScnMemWrite = 0x80000000U;
@@ -64,8 +66,7 @@ bool collect_sections(const ImageView& image, std::uint64_t image_size,
         const auto header_rva = section_table_rva + 40ULL * i;
         std::uint32_t virtual_size, virtual_address, raw_size, characteristics;
         if (!image.u32(header_rva + 8, virtual_size) ||
-            !image.u32(header_rva + 12, virtual_address) ||
-            !image.u32(header_rva + 16, raw_size) ||
+            !image.u32(header_rva + 12, virtual_address) || !image.u32(header_rva + 16, raw_size) ||
             !image.u32(header_rva + 36, characteristics)) {
             return false;
         }
@@ -75,9 +76,9 @@ bool collect_sections(const ImageView& image, std::uint64_t image_size,
         auto& window = out[out_count++];
         window.rva = virtual_address;
         const auto span = (virtual_size > raw_size ? virtual_size : raw_size);
-        window.span =
-            window.rva >= image_size ? 0 : (span > image_size - window.rva ? image_size - window.rva
-                                                                           : span);
+        window.span = window.rva >= image_size
+                          ? 0
+                          : (span > image_size - window.rva ? image_size - window.rva : span);
         window.writable = (characteristics & kImageScnMemWrite) != 0;
     }
     return true;
@@ -234,9 +235,8 @@ std::size_t seed_crt_globals(LoadedModule& module, const std::uint64_t determini
         if (!image.u64(seed.slot_rva, current) || current != 0) {
             continue;
         }
-        const std::uint64_t value = seed.value_kind == 0
-                                        ? process_heap
-                                        : (seed.value_kind == 1 ? deterministic_cookie : 0);
+        const std::uint64_t value =
+            seed.value_kind == 0 ? process_heap : (seed.value_kind == 1 ? deterministic_cookie : 0);
         if (value == 0) {
             continue;
         }

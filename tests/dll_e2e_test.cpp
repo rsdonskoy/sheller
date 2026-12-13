@@ -99,9 +99,9 @@ TEST(DllE2E, UnpackReproducesReferenceEntryPoint)
     const auto dir = sheller_test::temp_path("sheller_dll_e2e");
     fs::create_directories(dir);
     const auto output = dir / "packed.dll.unp";
-    const auto result =
-        run_and_capture(std::format("unpack --host-system-modules \"{}\" -o \"{}\" -b 60M --timeout-ms 300000",
-                                    packed_dll().string(), output.string()));
+    const auto result = run_and_capture(
+        std::format("unpack --host-system-modules \"{}\" -o \"{}\" -b 60M --timeout-ms 300000",
+                    packed_dll().string(), output.string()));
     ASSERT_EQ(result.substr(0, result.find('|')), "0") << result;
     ASSERT_TRUE(fs::exists(output));
     const auto bytes = read_bytes(output);
@@ -186,10 +186,10 @@ TEST(DllE2E, Xfer1StopsAtTheOepTransfer)
     const auto dir = sheller_test::temp_path("sheller_dll_e2e_xfer");
     fs::create_directories(dir);
     const auto output = dir / "xfer.dll.unp";
-    const auto result =
-        run_and_capture(std::format("unpack --host-system-modules \"{}\" -o \"{}\" --stop xfer=1 -b 60M --timeout-ms"
-                                    " 300000",
-                                    packed_dll().string(), output.string()));
+    const auto result = run_and_capture(std::format(
+        "unpack --host-system-modules \"{}\" -o \"{}\" --stop xfer=1 -b 60M --timeout-ms"
+        " 300000",
+        packed_dll().string(), output.string()));
     ASSERT_EQ(result.substr(0, result.find('|')), "0") << result;
     EXPECT_NE(result.find("xfer target reached (xfers=1)"), std::string::npos) << result;
     EXPECT_NE(result.find("terminated=0"), std::string::npos) << result;

@@ -118,8 +118,10 @@ inline constexpr std::uint32_t kClockPayloadSize =
 inline constexpr std::uint8_t kSourcesMarker[7] = {'M', 'O', 'D', 'S', 'R', 'C', '1'};
 inline constexpr std::size_t kSourcesCountOffset = sizeof kSourcesMarker;
 inline constexpr std::size_t kSourcesRowNameLenOffset = 0;
-inline constexpr std::size_t kSourcesRowBaseOffset = kSourcesRowNameLenOffset + sizeof(std::uint32_t);
-inline constexpr std::size_t kSourcesRowSourceOffset = kSourcesRowBaseOffset + sizeof(std::uint64_t);
+inline constexpr std::size_t kSourcesRowBaseOffset =
+    kSourcesRowNameLenOffset + sizeof(std::uint32_t);
+inline constexpr std::size_t kSourcesRowSourceOffset =
+    kSourcesRowBaseOffset + sizeof(std::uint64_t);
 inline constexpr std::size_t kSourcesRowFixedSize = kSourcesRowSourceOffset + sizeof(std::uint8_t);
 // Bounds keep a corrupt file from driving huge allocations; a photographed
 // world's system-module set sits far below them.
@@ -128,8 +130,8 @@ inline constexpr std::uint32_t kMaxSourceNameBytes = 260;
 
 // One photographed-world module's provenance row.
 struct ModuleSource {
-    std::string name{};   // folded, with extension ("ntdll.dll")
-    std::uint64_t base{}; // the module's load base in the captured world
+    std::string name{};    // folded, with extension ("ntdll.dll")
+    std::uint64_t base{};  // the module's load base in the captured world
     std::uint8_t source{}; // producer class index (1 = host-system today)
 };
 
