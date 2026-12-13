@@ -83,7 +83,10 @@ void map_peb_page(uc_engine* const uc)
     const std::uint64_t params = kParamsVa;
     ASSERT_EQ(uc_mem_write(uc, kPebVa + 0x20, &params, sizeof params), UC_ERR_OK);
     const std::uint64_t buffer = kBufferVa;
-    ASSERT_EQ(uc_mem_write(uc, kParamsVa + 0x48, &buffer, sizeof buffer), UC_ERR_OK);
+    // x64 CURDIR: UNICODE_STRING at params+0x38 (Length@+0x38), buffer
+    // pointer at +0x40 (+0x48 is the handle) - the corrected layout
+    // derived_cwd reads (run_facts.cpp).
+    ASSERT_EQ(uc_mem_write(uc, kParamsVa + 0x40, &buffer, sizeof buffer), UC_ERR_OK);
 }
 
 void write_cwd_text(uc_engine* const uc, const std::u16string& text)
@@ -93,12 +96,12 @@ void write_cwd_text(uc_engine* const uc, const std::u16string& text)
     ASSERT_EQ(uc_mem_write(uc, kBufferVa, chars.data(), chars.size() * sizeof(char16_t)),
               UC_ERR_OK);
     const auto len = static_cast<std::uint16_t>(chars.size() * sizeof(char16_t));
-    ASSERT_EQ(uc_mem_write(uc, kParamsVa + 0x40, &len, sizeof len), UC_ERR_OK);
+    ASSERT_EQ(uc_mem_write(uc, kParamsVa + 0x38, &len, sizeof len), UC_ERR_OK);
 }
 
 void write_cwd_length(uc_engine* const uc, const std::uint16_t len)
 {
-    ASSERT_EQ(uc_mem_write(uc, kParamsVa + 0x40, &len, sizeof len), UC_ERR_OK);
+    ASSERT_EQ(uc_mem_write(uc, kParamsVa + 0x38, &len, sizeof len), UC_ERR_OK);
 }
 
 // The guest's own base: what every degradation must preserve.
@@ -162,8 +165,8 @@ TEST(RunFacts, CwdDegradationOnUnreadablePathBufferKeepsTheGuestBase)
     guest.relative_base = guest_base();
     map_peb_page(guest.unicorn.get());
     const auto len = static_cast<std::uint16_t>(8); // even, >= 2
-    ASSERT_EQ(uc_mem_write(guest.unicorn.get(), kParamsVa + 0x40, &len, sizeof len), UC_ERR_OK);
-    ASSERT_EQ(uc_mem_write(guest.unicorn.get(), kParamsVa + 0x48, &kUnmappedBuffer,
+    ASSERT_EQ(uc_mem_write(guest.unicorn.get(), kParamsVa + 0x38, &len, sizeof len), UC_ERR_OK);
+    ASSERT_EQ(uc_mem_write(guest.unicorn.get(), kParamsVa + 0x40, &kUnmappedBuffer,
                            sizeof kUnmappedBuffer),
               UC_ERR_OK);
 
