@@ -238,7 +238,32 @@ and copy options are accepted but ignored). Both write at the guest pointer widt
 checks that every byte of its output span is mapped; `NtDuplicateObject` checks
 the span byte-by-byte against the write ledger and, when a WoW64 stub page is
 live, refuses any intersection with that reserved page. A null out-span or one
-past the guest address width is refused by both. Guest
+past the guest address width is refused by both.
+
+Guest-supplied byte counts are bounded before any host buffer exists. `NtWriteFile`
+reads `Length` at its declared width (a `ULONG`, four bytes in the low half of the
+stack slot - an eight-byte read would fold the adjacent `ByteOffset` pointer into
+the count) and refuses anything above 64 MiB with `STATUS_INVALID_PARAMETER`; a
+`Buffer` span is proven mapped and readable before the host allocates anything
+for it (`uc_mem_read` alone is not a permission test), and an unreadable span
+answers `STATUS_ACCESS_VIOLATION`. `NtAllocateVirtualMemory` refuses a request
+above 256 MiB with `STATUS_INVALID_PARAMETER` on the x64 path, which has no
+address-space ceiling of its own. `NtCreateFile` sizes the host file before
+reading it, refuses one past the 32 MiB section cap with `STATUS_NO_MEMORY`, and
+distinguishes a short read from a concurrent truncate. The run also caps the
+*sum* of retained file bytes at 64 MiB, because the file table only grows:
+`NtClose` releases a file's bytes back to that budget and the slot then answers
+`STATUS_INVALID_HANDLE` (the handle number is not reused), so a guest cannot
+exhaust the host heap by opening in a loop. As a second gate, a
+handler or applier that throws (for example `std::bad_alloc`) is contained at the
+dispatch boundary - over the parse and its side effects - and answers
+`STATUS_INVALID_PARAMETER` with one diagnostic record, so a guest cannot kill the
+host process with an unbounded size. `SHELLER_SYSARG_TRACE=1`
+with `--log-level debug` prints the parsed `NtWriteFile` argument words (the
+width-corrected length and the raw slot it was read from) - the channel that made a
+wide-slot read visible.
+
+Guest
 time never reads the wall clock: every clock face (KUSER_SHARED_DATA ticks, RDTSC/RDTSCP,
 `NtQueryPerformanceCounter`, the CPUID 0x15/0x16 time leaves) is a pure function of
 the executed block count under a fixed clock policy, so delay loops and spin

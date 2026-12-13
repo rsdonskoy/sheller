@@ -46,6 +46,12 @@ bool under_replay_host_system_directory(const std::filesystem::path& host_path);
 #endif
 void apply_create_file(SyscallRunState& state, uc_engine* uc, const syscalls::SyscallFrame& frame,
                        syscalls::SyscallOutcome& outcome);
+// NtClose(Handle): releases a file object's retained bytes back to the run
+// budget and marks the slot closed (the handle identity stays, so a later use
+// answers STATUS_INVALID_HANDLE rather than reading a renumbered slot). Section
+// and event handles are already no-state constants and need nothing here.
+void apply_close(SyscallRunState& state, uc_engine* uc, const syscalls::SyscallFrame& frame,
+                 syscalls::SyscallOutcome& outcome);
 void apply_read_file(SyscallRunState& state, uc_engine* uc, const syscalls::SyscallFrame& frame,
                      syscalls::SyscallOutcome& outcome);
 void apply_query_file(SyscallRunState& state, uc_engine* uc, const syscalls::SyscallFrame& frame,

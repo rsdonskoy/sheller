@@ -25,15 +25,33 @@
 #
 # Both of them drop what they were handing over, count nothing, echo nothing to a
 # standard stream and emit no log record; see the comments at each site for the
-# three reasons. Same rule, two delivery points - which is why a third file here
-# would not be a third exemption but a new host-callback entry point, and would
-# have to be argued for as one.
+# three reasons.
 #
-# try is listed for both because a catch clause cannot be spelled without it.
-# throw is deliberately absent from both: neither file raises anything of its own
-# beyond the handler, and the gate fails either on a throw like any other engine
-# TU.
+#   src/engine/syscall_dispatch.cpp - dispatch_one_syscall. The call site is the
+#     unicorn syscall-insn callback (on_syscall_callback), which unicorn invokes
+#     from its own C helper_syscall_x86_64 frame with no unwind info, so the same
+#     std::terminate shape applies. The syscall handlers AND their side-effect
+#     appliers consume untrusted guest input: anything that allocates from a
+#     guest-supplied size can throw std::bad_alloc out of the hook (the `-h`
+#     snapshot replay did, with a ~2.9 TiB NtWriteFile Length). The handlers and
+#     appliers bound their own inputs (kWriteFile reads Length at ULONG width and
+#     applies kMaxWriteBytes; kAllocateMemory applies kMaxAllocationBytes;
+#     create-file sizes the file before reading it); this frame is the second gate
+#     for the one that misses a check - bad_alloc and any other throw answer
+#     STATUS_INVALID_PARAMETER with one fixed record so the replay continues
+#     instead of the process dying. The catch block itself allocates nothing: the
+#     status is a constant and the record is a string literal handed to
+#     log::write, whose only allocation (rendering the sink's formatted line) is
+#     already contained by log_state.cpp's own catch. A heap still exhausted at
+#     that point loses the record, not the process.
+#
+# try is listed for each frame because a catch clause cannot be spelled without it.
+# throw is deliberately absent from all of them: none of these files raises
+# anything of its own beyond the handled operation, and the gate fails any of them
+# on a throw like any other engine TU.
 src/engine/log_state.cpp:try
 src/engine/log_state.cpp:catch
 src/engine/rebuild_state.cpp:try
 src/engine/rebuild_state.cpp:catch
+src/engine/syscall_dispatch.cpp:try
+src/engine/syscall_dispatch.cpp:catch

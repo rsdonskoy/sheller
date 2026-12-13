@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 
@@ -284,6 +285,10 @@ void apply_create_section(SyscallRunState& state, uc_engine* uc,
         const auto file_index = static_cast<std::size_t>(
             (outcome.section_file_handle - kFileHandleBase) / kFileHandleStride);
         if (file_index >= state.files.size()) {
+            outcome.status = syscalls::kStatusInvalidHandle;
+            return;
+        }
+        if (state.files[file_index].closed) {
             outcome.status = syscalls::kStatusInvalidHandle;
             return;
         }
@@ -721,17 +726,75 @@ void apply_create_file(SyscallRunState& state, uc_engine* uc,
         // query reports Directory=TRUE
         file.directory = true;
     } else {
+        // Size first, allocate second: the bound is only worth anything before
+        // the read, and a stream copy would allocate the whole host file (a
+        // guest names this path) before any cap could answer. A file past
+        // kMaxSectionBytes is refused with the same sanity bound the section
+        // path uses, and nothing is allocated for it.
+        //
+        // The read is bounded and its result classified rather than trusted:
+        // the file can grow between file_size and the open, so a short read of
+        // the declared size is an I/O failure, not a silently truncated file,
+        // and an EOF short of the size (a concurrent truncate) keeps only the
+        // bytes that were actually read. badbit is a failed open, not a
+        // not-found; only a complete, error-free read publishes the handle.
+        std::error_code size_ec;
+        const auto file_size = std::filesystem::file_size(resolved->host, size_ec);
+        if (size_ec) {
+            outcome.status = syscalls::kStatusObjectNameNotFound;
+            return;
+        }
+        if (file_size > kMaxSectionBytes) {
+            outcome.status = syscalls::kStatusNoMemory; // sanity bound, same cap as sections
+            return;
+        }
         std::ifstream in(resolved->host, std::ios::binary);
         if (!in) {
             outcome.status = syscalls::kStatusObjectNameNotFound;
             return;
         }
-        file.content.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-        if (file.content.size() > kMaxSectionBytes) {
-            outcome.status = syscalls::kStatusNoMemory; // sanity bound, same cap as sections
+        // Re-measure on the OPEN handle: the path can be swapped between
+        // file_size and the open, so the pre-open size is only a hint. A file
+        // that grew past the cap is refused here, and the allocation is sized
+        // from the opened stream (seek to end), never the stale path size.
+        in.seekg(0, std::ios::end);
+        const auto opened_size = in.tellg();
+        if (opened_size < 0) {
+            outcome.status = syscalls::kStatusObjectNameNotFound;
             return;
         }
+        if (static_cast<std::uint64_t>(opened_size) > kMaxSectionBytes) {
+            outcome.status = syscalls::kStatusNoMemory;
+            return;
+        }
+        // Per-run retention budget: the file table only grows and each open
+        // keeps its own copy, so the per-file cap alone lets a guest exhaust
+        // the host heap by opening repeatedly. Refuse BEFORE allocating when
+        // this open would push the retained total past the budget; NtClose
+        // returns the bytes, so a well-behaved loader that closes as it goes
+        // never trips it.
+        if (state.retained_file_bytes + static_cast<std::uint64_t>(opened_size) >
+            kMaxRetainedFileBytes) {
+            outcome.status = syscalls::kStatusNoMemory;
+            return;
+        }
+        in.seekg(0, std::ios::beg);
+        file.content.resize(static_cast<std::size_t>(opened_size));
+        if (!file.content.empty()) {
+            in.read(reinterpret_cast<char*>(file.content.data()),
+                    static_cast<std::streamsize>(file.content.size()));
+            const auto got = static_cast<std::size_t>(in.gcount());
+            // A short read is served only for a genuine EOF (a concurrent
+            // truncate between seek and read); any other short read is an I/O
+            // failure and is refused rather than published as a partial file.
+            if (got < file.content.size() && !in.eof()) {
+                outcome.status = syscalls::kStatusObjectNameNotFound;
+                return;
+            }
+            file.content.resize(got);
+        }
     }
+    state.retained_file_bytes += file.content.size();
     state.files.push_back(std::move(file));
     const auto handle = kFileHandleBase + (state.files.size() - 1) * kFileHandleStride;
     const bool x86 = state.guest_mode == GuestMode::kX86;
@@ -745,6 +808,35 @@ void apply_create_file(SyscallRunState& state, uc_engine* uc,
     const std::uint64_t information = 1; // FILE_OPENED
     uc_mem_write(uc, outcome.file_io_status, &outcome.status, sizeof outcome.status);
     uc_mem_write(uc, outcome.file_io_status + 8, &information, sizeof information);
+}
+
+// NtClose of a file object: drop the retained copy and return its bytes to the
+// run budget. The slot is marked closed rather than erased - the handle is
+// base + index*stride, so erasing would renumber every later handle and break
+// the deterministic identities a capture holds; a closed slot answers
+// INVALID_HANDLE on the next use, which is the NT contract.
+void apply_close(SyscallRunState& state, [[maybe_unused]] uc_engine* uc,
+                 [[maybe_unused]] const syscalls::SyscallFrame& frame,
+                 [[maybe_unused]] syscalls::SyscallOutcome& outcome)
+{
+    const auto handle = frame.rcx;
+    if (handle < kFileHandleBase || (handle - kFileHandleBase) % kFileHandleStride != 0) {
+        return; // not a file handle: section/event handles are no-state constants
+    }
+    const auto index = static_cast<std::size_t>((handle - kFileHandleBase) / kFileHandleStride);
+    if (index >= state.files.size()) {
+        return;
+    }
+    auto& file = state.files[index];
+    if (file.closed) {
+        return; // double close: idempotent, already released
+    }
+    const auto released = static_cast<std::uint64_t>(file.content.size());
+    state.retained_file_bytes =
+        state.retained_file_bytes > released ? state.retained_file_bytes - released : 0;
+    file.content = {}; // free the retained bytes now, not at end of run
+    file.content.shrink_to_fit();
+    file.closed = true;
 }
 
 void apply_read_file(SyscallRunState& state, uc_engine* uc, const syscalls::SyscallFrame& frame,
@@ -762,6 +854,10 @@ void apply_read_file(SyscallRunState& state, uc_engine* uc, const syscalls::Sysc
         return;
     }
     auto& file = state.files[index];
+    if (file.closed) {
+        outcome.status = syscalls::kStatusInvalidHandle;
+        return;
+    }
     const auto remaining =
         file.content.size() > file.offset ? file.content.size() - file.offset : 0;
     const auto serve = (std::min)(static_cast<std::uint64_t>(remaining), outcome.read_length);
@@ -807,6 +903,10 @@ void apply_query_file(SyscallRunState& state, uc_engine* uc,
         return;
     }
     const auto& file = state.files[index];
+    if (file.closed) {
+        outcome.status = syscalls::kStatusInvalidHandle;
+        return;
+    }
     // FILE_STANDARD_INFORMATION: {LARGE_INTEGER AllocationSize, EndOfFile;
     // ULONG NumberOfLinks; BOOLEAN DeletePending, Directory; padding}
     if (outcome.query_file_len < 24) {

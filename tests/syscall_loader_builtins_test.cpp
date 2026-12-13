@@ -24,6 +24,8 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <initializer_list>
 #include <memory>
 #include <string>
@@ -616,6 +618,117 @@ TEST_F(LoaderBuiltinsTest, X64StackArgumentsKeepTheirOriginalSlotAndWidth)
     std::array<std::uint64_t, 3> after{};
     ASSERT_EQ(uc_mem_read(uc_, slots, after.data(), sizeof after), UC_ERR_OK);
     EXPECT_EQ(after, expected);
+}
+
+// ---- file retention budget and release on close ---------------------------
+
+// NtClose releases a file object's retained bytes: the budget drops back, the
+// content is gone, and a later read of the closed handle answers
+// INVALID_HANDLE instead of the old bytes. The slot is not erased, so the
+// handle identity (base + index*stride) is stable - a capture's handle numbers
+// do not shift under a close/open sequence.
+TEST_F(LoaderBuiltinsTest, CloseReleasesRetainedBytesAndInvalidatesTheHandle)
+{
+    open_engine(UC_MODE_64);
+    const std::vector<std::uint8_t> content(0x400, 0x5A);
+    state_.files.push_back({.content = content});
+    state_.retained_file_bytes = content.size();
+    const std::uint64_t handle = engine::kFileHandleBase;
+
+    auto close = frame_for(0x1235, syscalls::BuiltinHandler::kClose);
+    close.rcx = handle;
+    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, close).status, syscalls::kStatusSuccess);
+    EXPECT_EQ(state_.retained_file_bytes, 0U);
+    EXPECT_TRUE(state_.files.front().closed);
+    EXPECT_TRUE(state_.files.front().content.empty());
+
+    // A read of the closed handle is refused, and the sink slot is untouched.
+    constexpr std::uint64_t kPageEnd = kWritePage + 0x1000;
+    const auto slots = kPageEnd - 24;
+    auto read = frame_for(0x1236, syscalls::BuiltinHandler::kReadFile);
+    read.rcx = handle;
+    read.rsp = slots - 0x28;
+    const std::uint64_t caller_iosb = kWritePage + 0x200;
+    const std::uint64_t buffer = kWritePage + 0x300;
+    const std::array<std::uint64_t, 3> arguments{caller_iosb, buffer, 16};
+    ASSERT_EQ(uc_mem_write(uc_, slots, arguments.data(), sizeof arguments), UC_ERR_OK);
+    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, read).status,
+              syscalls::kStatusInvalidHandle);
+}
+
+// Double close is idempotent: the second close does not drive the budget
+// negative or re-release anything.
+TEST_F(LoaderBuiltinsTest, CloseIsIdempotent)
+{
+    open_engine(UC_MODE_64);
+    const std::vector<std::uint8_t> content(0x100, 0x11);
+    state_.files.push_back({.content = content});
+    state_.retained_file_bytes = content.size();
+
+    auto close = frame_for(0x1235, syscalls::BuiltinHandler::kClose);
+    close.rcx = engine::kFileHandleBase;
+    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, close).status, syscalls::kStatusSuccess);
+    EXPECT_EQ(state_.retained_file_bytes, 0U);
+    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, close).status, syscalls::kStatusSuccess);
+    EXPECT_EQ(state_.retained_file_bytes, 0U);
+}
+
+// The per-run retention budget bounds the SUM across opens, not just one file:
+// with a small budget forced, an open whose bytes would exceed it is refused
+// with NO_MEMORY before anything is retained, while an open that fits is
+// served. This is the property a per-file cap cannot give (open in a loop).
+TEST_F(LoaderBuiltinsTest, OpenPastTheRetentionBudgetIsRefusedBeforeRetaining)
+{
+    open_engine(UC_MODE_64);
+    // A real host file the resolver can serve: an absolute path, no directory
+    // mode, so no system-directory refusal.
+    const auto dir = std::filesystem::temp_directory_path() / "sheller_retention_budget_test";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    const auto file_path = dir / "payload.bin";
+    {
+        std::ofstream out(file_path, std::ios::binary | std::ios::trunc);
+        ASSERT_TRUE(out);
+        const std::vector<char> fill(0x2000, 'B');
+        out.write(fill.data(), static_cast<std::streamsize>(fill.size()));
+    }
+    // Simulate an already-retained total one page under the budget so this
+    // 8 KiB open cannot fit.
+    state_.retained_file_bytes = engine::kMaxRetainedFileBytes - 0x1000;
+
+    // Build the UTF-16 form from the native string byte by byte rather than
+    // path::u16string(): libstdc++'s u16string() converts through the locale
+    // and can throw, which a test targeting a build with exceptions disabled
+    // must not rely on. A temp path is ASCII, so widening each byte is exact.
+    const std::string native = file_path.string();
+    std::u16string wide;
+    wide.reserve(native.size());
+    for (const char c : native) {
+        wide.push_back(static_cast<char16_t>(static_cast<unsigned char>(c)));
+    }
+    const std::uint64_t path_len_bytes = static_cast<std::uint64_t>(wide.size() * 2);
+    const std::uint64_t name_page = kWritePage + 0x400;
+    const std::uint64_t objattr = kWritePage + 0x300;
+    const std::uint64_t name_struct = kWritePage + 0x320;
+    ASSERT_EQ(uc_mem_write(uc_, name_page, wide.data(), wide.size() * sizeof(char16_t)), UC_ERR_OK);
+    std::array<std::uint8_t, 24> obj{};
+    std::memcpy(obj.data() + 0x10, &name_struct, sizeof name_struct);
+    ASSERT_EQ(uc_mem_write(uc_, objattr, obj.data(), obj.size()), UC_ERR_OK);
+    std::array<std::uint8_t, 16> us{};
+    const auto len16 = static_cast<std::uint16_t>(path_len_bytes);
+    std::memcpy(us.data(), &len16, sizeof len16);
+    std::memcpy(us.data() + 8, &name_page, sizeof name_page);
+    ASSERT_EQ(uc_mem_write(uc_, name_struct, us.data(), us.size()), UC_ERR_OK);
+
+    auto create = frame_for(0x1237, syscalls::BuiltinHandler::kCreateFile);
+    create.rcx = kWritePage + 0x200; // *FileHandle
+    create.r9 = kWritePage + 0x240;  // IoStatusBlock
+    create.r8 = objattr;
+    EXPECT_EQ(engine::dispatch_one_syscall(&state_, uc_, create).status, syscalls::kStatusNoMemory);
+    EXPECT_EQ(state_.retained_file_bytes, engine::kMaxRetainedFileBytes - 0x1000);
+    EXPECT_TRUE(state_.files.empty());
+
+    std::filesystem::remove_all(dir, ec);
 }
 
 // ---- production registration path -----------------------------------------

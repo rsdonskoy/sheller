@@ -39,6 +39,26 @@ inline constexpr NtStatus kStatusTimeout = 0x00000102;
 // caller down an error branch the desktop never walks).
 inline constexpr NtStatus kStatusNoToken = 0xC000007C;
 
+// The largest byte count a handler will materialise in a host buffer for a
+// guest-supplied write. NtWriteFile's Length is a ULONG (4 bytes), which
+// permits 4 GiB, so the type alone is not a bound a host can honour: this is
+// the explicit cap the handler checks first. 64 MiB is deliberately above
+// kMaxSectionBytes (32 MiB, the image cap) because a write payload may
+// legitimately exceed one image, while still keeping the host allocation
+// bounded. Anything above answers STATUS_INVALID_PARAMETER instead of letting
+// the host attempt the request (see the change's evidence trace: a guest
+// ULONG of 483 bytes once arrived as 0x2ea000001e3 after a wide-slot read).
+inline constexpr std::uint64_t kMaxWriteBytes = 0x4000000; // 64 MiB
+
+// The largest region a single NtAllocateVirtualMemory request may ask the engine
+// to map. The x64 path has no address-space ceiling of its own, and the write
+// ledger allocates one dirty byte per page of the request, so an unbounded
+// RegionSize reaches uc_mem_map and page_dirty.assign before it can fail. 256
+// MiB sits far above any real loader request (the captured corpus asks for
+// 4-8 KB) and above the x86 allocation band, while keeping the host allocation
+// bounded. The x86 path keeps its stricter 4 GiB address-space checks below.
+inline constexpr std::uint64_t kMaxAllocationBytes = 0x10000000; // 256 MiB
+
 // Synthetic numbers shared with the ml64 sample (
 // real Windows numbers drift per build and join as plain data entries later).
 inline constexpr SyscallNumber kNumberWriteFile = 0x1000;
@@ -275,6 +295,9 @@ struct SyscallOutcome {
     std::uint64_t query_file_out{};    // guest FileInformation buffer
     std::uint64_t query_file_len{};    // Length
     std::uint64_t query_file_iosb{};   // guest IO_STATUS_BLOCK*
+    // kClose: the handler answers success unconditionally; the engine applier
+    // releases the file object's retained bytes when the handle names one.
+    bool close_handle{};
     // kQueryAttributesFile: the engine resolves OBJECT_ATTRIBUTES against
     // the host filesystem and fills FILE_NETWORK_OPEN_INFORMATION.
     bool query_attributes{};
