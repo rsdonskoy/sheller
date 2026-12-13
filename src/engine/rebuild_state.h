@@ -608,7 +608,10 @@ struct SyscallRunState {
     std::function<void(std::uint64_t, std::uint64_t, std::uint32_t, std::uint64_t)>
         diag_write_hit; // per-write window watch (harness-gated)
     std::function<void(std::uint64_t, void*)>
-        diag_code_hit;             // per-instruction code window watch (harness-gated)
+        diag_code_hit; // per-instruction code window watch (harness-gated)
+    // Sample image base, pinned at hook registration for the [win] channel's
+    // RVA rendering (diagnostic only; zero when no window is registered).
+    std::uint64_t diag_sample_base{};
     bool api_resume{};             // an intercepted call returned: resume at rip
     std::uint64_t valloc_cursor{}; // loader-route deterministic allocators
     std::uint64_t heap_cursor{};

@@ -78,6 +78,12 @@ void on_diag_write_window(uc_engine* const uc, const uc_mem_type, const std::uin
 void on_diag_code_window(uc_engine* const uc, const std::uint64_t address, const std::uint32_t,
                          void* const user_data);
 
+// Sample-image code-window trace: one hit per instruction executed inside an
+// env-gated SHELLER_SAMPLE_CODE_WINDOWS range. Renders the [win] channel with
+// rip, the sample-image RVA and the caller's return address at [rsp].
+void on_sample_window_code(uc_engine* const uc, const std::uint64_t address, const std::uint32_t,
+                           void* const user_data);
+
 bool on_rdtsc_callback(uc_engine* const uc, void* const user_data);
 
 bool on_rdtscp_callback(uc_engine* const uc, void* const user_data);

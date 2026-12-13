@@ -77,6 +77,35 @@ inline bool alloc_on()
     return on;
 }
 
+// Sample-image code-window traces ([win]): SHELLER_SAMPLE_CODE_WINDOWS holds
+// sample-image-relative [lo:hi) RVA windows ("0x22b80:0x22c1a,0xb466:0xb478").
+// Each hit renders rip, its sample-image RVA, and the caller's return address
+// - the channel that answers "who reached this code" without touching the
+// event stream. Off by default, so every golden stays untouched.
+inline bool sample_window_on()
+{
+    static const bool on = std::getenv("SHELLER_SAMPLE_CODE_WINDOWS") != nullptr;
+    return on;
+}
+
+// The registration spec behind sample_window_on(): the raw comma-separated
+// window list, read once per run at hook registration.
+inline std::string_view sample_window_spec()
+{
+    static const std::string_view spec = [] {
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996) // the cached getenv is the point of these switches
+#endif
+        const char* const value = std::getenv("SHELLER_SAMPLE_CODE_WINDOWS");
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+        return value == nullptr ? std::string_view{} : std::string_view{value};
+    }();
+    return spec;
+}
+
 // Code-hook registration surface ([hookinv]): the trap/stub half at apply time
 // and the intercept/window half at hook registration, once per run. The two
 // lines sum to the chain unicorn scans for every covered instruction, which is

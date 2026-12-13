@@ -608,6 +608,70 @@ void on_diag_code_window(uc_engine* const uc, const std::uint64_t address, const
     state->diag_code_hit(address, uc);
 }
 
+// Sample-image code-window trace: one [win] record per instruction executed
+// inside an env-gated window - rip, rcx/rdx/r8, and the caller's return
+// address at [rsp]. The gate is checked before any register read, so a run
+// without SHELLER_SAMPLE_CODE_WINDOWS pays one bool per hit and registers no
+// window at all (the registration side is equally gated).
+void on_sample_window_code(uc_engine* const uc, const std::uint64_t address, const std::uint32_t,
+                           void* const user_data)
+{
+    auto* state = static_cast<SyscallRunState*>(user_data);
+    if (!diag::wanted(sheller::log::level::kDebug, diag::sample_window_on())) {
+        return;
+    }
+    std::uint64_t rsp = 0;
+    std::uint64_t rcx = 0;
+    std::uint64_t rdx = 0;
+    std::uint64_t r8 = 0;
+    std::uint64_t r9 = 0;
+    std::uint64_t r12 = 0;
+    std::uint64_t r13 = 0;
+    std::uint64_t ret = 0;
+    uc_reg_read(uc, UC_X86_REG_RSP, &rsp);
+    uc_reg_read(uc, UC_X86_REG_RCX, &rcx);
+    uc_reg_read(uc, UC_X86_REG_RDX, &rdx);
+    uc_reg_read(uc, UC_X86_REG_R8, &r8);
+    uc_reg_read(uc, UC_X86_REG_R9, &r9);
+    uc_reg_read(uc, UC_X86_REG_R12, &r12);
+    uc_reg_read(uc, UC_X86_REG_R13, &r13);
+    static_cast<void>(uc_mem_read(uc, rsp, &ret, sizeof ret));
+    // Memory context: the first four qwords at rcx and rdx (0 when the
+    // pointer is null or unreadable) - enough to see a container's shape at
+    // a function boundary without another tool.
+    const auto read_qword = [&uc](const std::uint64_t at) {
+        std::uint64_t value = 0;
+        if (at != 0) {
+            static_cast<void>(uc_mem_read(uc, at, &value, sizeof value));
+        }
+        return value;
+    };
+    const auto read_bytes = [&uc](const std::uint64_t at) {
+        std::array<char, 32> bytes{};
+        if (at != 0 && uc_mem_read(uc, at, bytes.data(), bytes.size()) != UC_ERR_OK) {
+            bytes.fill('?');
+        }
+        for (auto& b : bytes) {
+            if (b == '\0') {
+                break;
+            }
+            if (b < 0x20 || b > 0x7e) {
+                b = '.';
+            }
+        }
+        return std::string(bytes.data(), std::char_traits<char>::length(bytes.data()));
+    };
+    diag::emit(sheller::log::level::kDebug, true,
+               "[win] rip=0x{:x} base=0x{:x} rva=0x{:x} rcx=0x{:x} rdx=0x{:x} r8=0x{:x} r9=0x{:x} "
+               "r12=0x{:x} r13=0x{:x} ret=0x{:x} "
+               "[rcx]=0x{:x},0x{:x},0x{:x},0x{:x} [rdx]=0x{:x},0x{:x},0x{:x},0x{:x} "
+               "*rcx=\"{}\" *rdx=\"{}\"",
+               address, state->diag_sample_base, address - state->diag_sample_base, rcx, rdx, r8,
+               r9, r12, r13, ret, read_qword(rcx), read_qword(rcx + 8), read_qword(rcx + 0x10),
+               read_qword(rcx + 0x18), read_qword(rdx), read_qword(rdx + 8), read_qword(rdx + 0x10),
+               read_qword(rdx + 0x18), read_bytes(read_qword(rcx)), read_bytes(read_qword(rdx)));
+}
+
 // rdtsc environment semantics: the fixed-delta clock reads
 // identically every time - consecutive reads differing by zero is itself
 // the tell - plus the rdtsc event for the behavior burst counter.

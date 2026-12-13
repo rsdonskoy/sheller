@@ -21,10 +21,12 @@
 #include <unicorn/unicorn.h>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <format>
 #include <map>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace sheller::engine {
@@ -426,6 +428,109 @@ std::expected<void, SyscallRunFailure> register_run_hooks(PreparedGuest& guest,
             return std::unexpected(SyscallRunFailure{SyscallRunError::kUnicornFailure, {}, {}, {}});
         }
         diag_code_registered = true;
+    }
+
+    // [win] sample-image code windows: SHELLER_SAMPLE_CODE_WINDOWS carries
+    // comma-separated window tokens; each becomes a range-scoped code hook
+    // whose hits render rip + rcx/rdx/r8 + the caller return address. Token
+    // forms: "lo:hi" (sample-image-relative RVAs) and "module!lo:hi" or
+    // "module!Export" (module-relative RVAs, or an export resolved at
+    // registration). Registration itself is env-gated: no variable, no hook,
+    // no line without it. The module table rides the same gate once per run
+    // so every ret address can be attributed offline without another tool.
+    if (diag::sample_window_on()) {
+        state.diag_sample_base = guest.metadata.image_base;
+        const std::string_view spec = diag::sample_window_spec();
+        const auto module_base_by_name = [&](const std::string_view folded) -> std::uint64_t {
+            for (std::size_t i = 0; i < guest.map.module_count(); ++i) {
+                const auto& module = guest.map.module(i);
+                if (fold_name(std::string_view(module.name.data())) == folded) {
+                    return module.base;
+                }
+            }
+            return 0;
+        };
+        const auto register_window = [&](const std::uint64_t lo, const std::uint64_t hi,
+                                         const std::string_view label) -> bool {
+            uc_hook window_hook = 0;
+            if (uc_hook_add(guest.unicorn.get(), &window_hook, UC_HOOK_CODE,
+                            reinterpret_cast<void*>(on_sample_window_code), &state, lo,
+                            hi) != UC_ERR_OK) {
+                return false;
+            }
+            diag::emit(sheller::log::level::kDebug, true, "[win] window {} 0x{:x}-0x{:x}", label,
+                       lo, hi);
+            return true;
+        };
+        std::size_t begin = 0;
+        while (begin <= spec.size()) {
+            const auto comma = spec.find(',', begin);
+            const auto token = spec.substr(
+                begin, comma == std::string_view::npos ? std::string_view::npos : comma - begin);
+            const auto bang = token.find('!');
+            // from_chars never consumes a 0x prefix, even in base 16.
+            const auto parse_hex = [](const std::string_view text) {
+                const auto body =
+                    text.starts_with("0x") || text.starts_with("0X") ? text.substr(2) : text;
+                std::uint64_t value = 0;
+                std::from_chars(body.data(), body.data() + body.size(), value, 16);
+                return value;
+            };
+            bool registered = false;
+            bool fatal = false;
+            if (bang != std::string_view::npos) {
+                const auto module_name = fold_name(token.substr(0, bang));
+                const auto module_base = module_base_by_name(module_name);
+                const auto what = token.substr(bang + 1);
+                if (module_base == 0) {
+                    diag::emit(sheller::log::level::kDebug, true,
+                               "[win] no module '{}' for window token '{}'", module_name, token);
+                } else if (const auto colon = what.find(':'); colon != std::string_view::npos) {
+                    const auto lo = parse_hex(what.substr(0, colon));
+                    const auto hi = parse_hex(what.substr(colon + 1));
+                    if (lo != 0 && hi > lo) {
+                        registered = register_window(module_base + lo, module_base + hi, token);
+                        fatal = !registered;
+                    }
+                } else if (const auto export_va =
+                               syscalls::resolve_export(guest.unicorn.get(), module_base, what);
+                           export_va.has_value() && export_va.value() != 0) {
+                    registered = register_window(export_va.value(), export_va.value() + 1, token);
+                    fatal = !registered;
+                } else {
+                    diag::emit(sheller::log::level::kDebug, true,
+                               "[win] no export '{}' in '{}' (token '{}')", what, module_name,
+                               token);
+                }
+            } else if (const auto colon = token.find(':'); colon != std::string_view::npos) {
+                const auto lo = parse_hex(token.substr(0, colon));
+                const auto hi = parse_hex(token.substr(colon + 1));
+                if (lo != 0 && hi > lo) {
+                    registered = register_window(guest.metadata.image_base + lo,
+                                                 guest.metadata.image_base + hi, token);
+                    fatal = !registered;
+                }
+            }
+            if (fatal) {
+                return std::unexpected(
+                    SyscallRunFailure{SyscallRunError::kUnicornFailure, {}, {}, {}});
+            }
+            if (!registered && !token.empty()) {
+                diag::emit(sheller::log::level::kDebug, true,
+                           "[win] unparseable window token '{}' (want lo:hi or mod!lo:hi)", token);
+            }
+            if (comma == std::string_view::npos) {
+                break;
+            }
+            begin = comma + 1;
+        }
+        diag::emit(sheller::log::level::kDebug, true, "[win] sample base=0x{:x}",
+                   guest.metadata.image_base);
+        for (std::size_t i = 0; i < guest.map.module_count(); ++i) {
+            const auto& module = guest.map.module(i);
+            diag::emit(sheller::log::level::kDebug, true, "[win] module {} base=0x{:x} size=0x{:x}",
+                       std::string_view(module.name.data()), module.base, module.size);
+        }
     }
 
     // Diagnostic per-write window: registered
