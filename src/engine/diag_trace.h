@@ -58,6 +58,17 @@ inline bool rdtsc_on()
     return on;
 }
 
+// Syscall argument parse traces ([sysarg]): the raw frame a handler read for a
+// number under inspection - rsp, the out-of-band stack window and the values a
+// handler derived from it. Off by default; this is the channel that answers
+// "did the guest send this value, or did the read pick the wrong slot" without
+// touching the deterministic event stream.
+inline bool sysarg_on()
+{
+    static const bool on = std::getenv("SHELLER_SYSARG_TRACE") != nullptr;
+    return on;
+}
+
 // Guest file-serve decisions ([file]).
 inline bool file_on()
 {

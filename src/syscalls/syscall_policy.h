@@ -39,6 +39,17 @@ inline constexpr NtStatus kStatusTimeout = 0x00000102;
 // caller down an error branch the desktop never walks).
 inline constexpr NtStatus kStatusNoToken = 0xC000007C;
 
+// The largest byte count a handler will materialise in a host buffer for a
+// guest-supplied write. NtWriteFile's Length is a ULONG (4 bytes), which
+// permits 4 GiB, so the type alone is not a bound a host can honour: this is
+// the explicit cap the handler checks first. 64 MiB is deliberately above
+// kMaxSectionBytes (32 MiB, the image cap) because a write payload may
+// legitimately exceed one image, while still keeping the host allocation
+// bounded. Anything above answers STATUS_INVALID_PARAMETER instead of letting
+// the host attempt the request (see the change's evidence trace: a guest
+// ULONG of 483 bytes once arrived as 0x2ea000001e3 after a wide-slot read).
+inline constexpr std::uint64_t kMaxWriteBytes = 0x4000000; // 64 MiB
+
 // Synthetic numbers shared with the ml64 sample (
 // real Windows numbers drift per build and join as plain data entries later).
 inline constexpr SyscallNumber kNumberWriteFile = 0x1000;

@@ -7,7 +7,10 @@
 #include "exception_pipeline.h"
 #include "guest_objects.h"
 
+#include <sheller/log.h>
+
 #include <cstring>
+#include <new>
 #include <optional>
 #include <string_view>
 
@@ -166,7 +169,36 @@ syscalls::SyscallOutcome dispatch_one_syscall(SyscallRunState* state, uc_engine*
         }
     }
     const syscalls::WriteSink sink{&state->sink, &sink_trampoline};
-    auto outcome = syscalls::dispatch_syscall(state->policy, uc, frame, sink);
+    // Syscall handlers consume untrusted guest input: any allocation they make
+    // from a guest-supplied size can fail. The host boundary above
+    // (src/shared/guard.h) catches such a throw, but by then the failure has
+    // unwound the engine's hook frames and the replay dies at that entry,
+    // losing the rest of the run. Containing it here keeps the failure local -
+    // the call answers STATUS_INVALID_PARAMETER and the replay continues - and
+    // makes the no-bad_alloc contract a property of the dispatch, not of every
+    // handler getting its own bounds check right. The per-handler checks stay
+    // (they answer the NT-correct status and never allocate at all); this is
+    // the second gate, for the handler that misses one.
+    //
+    // The catch must not allocate: heap exhaustion is the condition being
+    // reported. It carries a fixed status and one fixed record, and the
+    // delivery goes through the log facade, which itself contains a throwing
+    // host sink (log_state.cpp). This is the third engine frame allowed to
+    // catch, and the no-throw gate's allowlist names it for that reason.
+    syscalls::SyscallOutcome outcome;
+    try {
+        outcome = syscalls::dispatch_syscall(state->policy, uc, frame, sink);
+    } catch (const std::bad_alloc&) {
+        sheller::log::write(sheller::log::level::kError,
+                            "syscall handler exhausted the host heap: the call is rejected");
+        outcome =
+            syscalls::SyscallOutcome{.status = syscalls::kStatusInvalidParameter, .rejected = true};
+    } catch (...) {
+        sheller::log::write(sheller::log::level::kError,
+                            "syscall handler threw: the call is rejected");
+        outcome =
+            syscalls::SyscallOutcome{.status = syscalls::kStatusInvalidParameter, .rejected = true};
+    }
     if (outcome.query_performance) {
         apply_query_performance_counter(state, uc, outcome);
     }

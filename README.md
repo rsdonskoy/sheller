@@ -238,7 +238,23 @@ and copy options are accepted but ignored). Both write at the guest pointer widt
 checks that every byte of its output span is mapped; `NtDuplicateObject` checks
 the span byte-by-byte against the write ledger and, when a WoW64 stub page is
 live, refuses any intersection with that reserved page. A null out-span or one
-past the guest address width is refused by both. Guest
+past the guest address width is refused by both.
+
+Guest-supplied byte counts are bounded before any host buffer exists. `NtWriteFile`
+reads `Length` at its declared width (a `ULONG`, four bytes in the low half of the
+stack slot - an eight-byte read would fold the adjacent `ByteOffset` pointer into
+the count) and refuses anything above 64 MiB with `STATUS_INVALID_PARAMETER`; a
+`Buffer` span that is not readable answers `STATUS_ACCESS_VIOLATION` before the
+copy, not after. `NtCreateFile` sizes the host file before reading it and refuses
+one past the 32 MiB section cap with `STATUS_NO_MEMORY`. As a second gate, a
+handler that throws (for example `std::bad_alloc`) is contained at the dispatch
+boundary and answers `STATUS_INVALID_PARAMETER` with one diagnostic record, so a
+guest cannot kill the host process with an unbounded size. `SHELLER_SYSARG_TRACE=1`
+with `--log-level debug` prints the parsed `NtWriteFile` argument words (the
+width-corrected length and the raw slot it was read from) - the channel that made a
+wide-slot read visible.
+
+Guest
 time never reads the wall clock: every clock face (KUSER_SHARED_DATA ticks, RDTSC/RDTSCP,
 `NtQueryPerformanceCounter`, the CPUID 0x15/0x16 time leaves) is a pure function of
 the executed block count under a fixed clock policy, so delay loops and spin

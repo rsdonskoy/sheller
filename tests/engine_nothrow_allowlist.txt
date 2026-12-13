@@ -25,15 +25,27 @@
 #
 # Both of them drop what they were handing over, count nothing, echo nothing to a
 # standard stream and emit no log record; see the comments at each site for the
-# three reasons. Same rule, two delivery points - which is why a third file here
-# would not be a third exemption but a new host-callback entry point, and would
-# have to be argued for as one.
+# three reasons.
 #
-# try is listed for both because a catch clause cannot be spelled without it.
-# throw is deliberately absent from both: neither file raises anything of its own
-# beyond the handler, and the gate fails either on a throw like any other engine
-# TU.
+#   src/engine/syscall_dispatch.cpp - dispatch_one_syscall. The call site is
+#     unicorn's syscall stub (helper_syscall_x86_64), which is a C frame with no
+#     unwind info, so the same std::terminate shape applies. The syscall handlers
+#     consume untrusted guest input: a handler that allocates from a guest-supplied
+#     size can throw std::bad_alloc out of the hook (the `-h` snapshot replay did,
+#     with a 200 GB NtWriteFile Length). The handlers bound their own inputs
+#     (kWriteFile reads Length at ULONG width and applies kMaxWriteBytes); this
+#     frame is the second gate for the handler that misses one - bad_alloc and any
+#     other throw answer STATUS_INVALID_PARAMETER with one fixed record so the
+#     replay continues instead of the process dying. The catch block allocates
+#     nothing (fixed strings, and log::write contains a throwing host sink).
+#
+# try is listed for each frame because a catch clause cannot be spelled without it.
+# throw is deliberately absent from all of them: none of these files raises
+# anything of its own beyond the handled operation, and the gate fails any of them
+# on a throw like any other engine TU.
 src/engine/log_state.cpp:try
 src/engine/log_state.cpp:catch
 src/engine/rebuild_state.cpp:try
 src/engine/rebuild_state.cpp:catch
+src/engine/syscall_dispatch.cpp:try
+src/engine/syscall_dispatch.cpp:catch

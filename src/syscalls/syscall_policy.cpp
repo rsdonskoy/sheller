@@ -1,5 +1,7 @@
 #include "syscall_policy.h"
 
+#include "../engine/diag_trace.h"
+
 #include <unicorn/unicorn.h>
 
 #include <array>
@@ -38,6 +40,26 @@ bool read_stack_arguments(uc_engine* uc, const SyscallFrame& frame,
         return true;
     }
     return read_guest_memory(uc, frame.rsp + kStackArgsOffset, out.data(), sizeof out);
+}
+
+// One stack slot read at the NT argument's own width: a ULONG argument is four
+// bytes and lives in the low half of the 8-byte slot, so the upper half holds
+// the neighbouring word. Reading such a slot as a qword is what turned a
+// legal 483-byte NtWriteFile (slot 0x2ea000001e3, low half 0x1e3) into a 200 GB
+// allocation; the engine answers with the value the guest actually stores.
+// The x86 int-2E window already carries zero-extended 4-byte values, so the
+// mask is a no-op there.
+bool read_stack_argument_ulong(uc_engine* uc, const SyscallFrame& frame, const std::size_t index,
+                               std::uint32_t& value)
+{
+    if (index >= kFrameStackArgCount) {
+        return false;
+    }
+    if (frame.stack_args != nullptr) {
+        value = static_cast<std::uint32_t>((*frame.stack_args)[index]);
+        return true;
+    }
+    return read_guest_memory(uc, frame.rsp + kStackArgsOffset + 8 * index, &value, sizeof value);
 }
 
 // Guest pointer width from the live engine mode: PE32 replays (the WOW64
@@ -150,20 +172,52 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
     case BuiltinHandler::kDelayExecution:
         break; // no-op by contract: the guest keeps running immediately
     case BuiltinHandler::kWriteFile: {
-        if (!read_stack_arguments(uc, frame, stack_args)) {
+        // NtWriteFile(FileHandle=rcx, Event=rdx, ApcRoutine=r8, ApcContext=r9,
+        // IoStatusBlock=[rsp+0x28], Buffer=[rsp+0x30], Length=[rsp+0x38],
+        // ByteOffset=[rsp+0x40], Key=[rsp+0x48]): Buffer is a pointer, Length a
+        // ULONG and ByteOffset a pointer, all in the stack argument window.
+        //
+        // Every value here is guest input, so nothing reaches a host
+        // allocation before it is bounded. Length is read at its own width
+        // (ULONG) - a qword read of that slot folds the ByteOffset pointer's
+        // low half into the count (issue: `-h` replay read 0x2ea000001e3 for a
+        // 483-byte console write, then asked the host for 200 GB). The
+        // explicit cap answers STATUS_INVALID_PARAMETER before any allocation,
+        // and the buffer span is proven readable before the copy - the old
+        // order allocated first and discovered an unreadable span afterwards,
+        // so the allocation itself was the unbounded step.
+        std::uint32_t length = 0;
+        if (!read_stack_argument_ulong(uc, frame, 2, length)) {
             outcome.status = kStatusAccessViolation;
             break;
         }
-        const auto buffer_va = stack_args[1]; // argument 6: Buffer
-        const auto length = stack_args[2];    // argument 7: Length
-        if (length > 0) {
-            std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
-            if (!read_guest_memory(uc, buffer_va, bytes.data(), bytes.size())) {
-                outcome.status = kStatusAccessViolation;
-                break;
-            }
-            sink.write_bytes(bytes.data(), bytes.size());
+        if (length == 0) {
+            break; // a zero-length write has nothing to serve
         }
+        if (length > kMaxWriteBytes) {
+            outcome.status = kStatusInvalidParameter;
+            break;
+        }
+        std::array<std::uint64_t, kStackArgCount> write_args{};
+        if (!read_stack_arguments(uc, frame, write_args)) {
+            outcome.status = kStatusAccessViolation;
+            break;
+        }
+        const auto buffer_va = write_args[1]; // argument 6: Buffer
+        // Parse trace ([sysarg], default off): the width-corrected length and
+        // the slot it came from. This is the channel that made the original
+        // defect visible, so it stays for the next audit.
+        engine::diag::emit(sheller::log::level::kDebug, engine::diag::sysarg_on(),
+                           "[sysarg] NtWriteFile rsp=0x{:x} win={} length32=0x{:x} buffer=0x{:x} "
+                           "slot_raw=0x{:x}",
+                           frame.rsp, frame.stack_args != nullptr, length, buffer_va,
+                           write_args[2]);
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
+        if (!read_guest_memory(uc, buffer_va, bytes.data(), bytes.size())) {
+            outcome.status = kStatusAccessViolation;
+            break;
+        }
+        sink.write_bytes(bytes.data(), bytes.size());
         break;
     }
     case BuiltinHandler::kAccept:

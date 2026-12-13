@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 
@@ -721,16 +722,30 @@ void apply_create_file(SyscallRunState& state, uc_engine* uc,
         // query reports Directory=TRUE
         file.directory = true;
     } else {
+        // Size first, allocate second: the bound is only worth anything before
+        // the read, and a stream copy would allocate the whole host file (a
+        // guest names this path) before any cap could answer. A file past
+        // kMaxSectionBytes is refused with the same sanity bound the section
+        // path uses, and nothing is allocated for it.
+        std::error_code size_ec;
+        const auto file_size = std::filesystem::file_size(resolved->host, size_ec);
+        if (size_ec) {
+            outcome.status = syscalls::kStatusObjectNameNotFound;
+            return;
+        }
+        if (file_size > kMaxSectionBytes) {
+            outcome.status = syscalls::kStatusNoMemory; // sanity bound, same cap as sections
+            return;
+        }
         std::ifstream in(resolved->host, std::ios::binary);
         if (!in) {
             outcome.status = syscalls::kStatusObjectNameNotFound;
             return;
         }
-        file.content.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-        if (file.content.size() > kMaxSectionBytes) {
-            outcome.status = syscalls::kStatusNoMemory; // sanity bound, same cap as sections
-            return;
-        }
+        file.content.resize(static_cast<std::size_t>(file_size));
+        in.read(reinterpret_cast<char*>(file.content.data()),
+                static_cast<std::streamsize>(file.content.size()));
+        file.content.resize(static_cast<std::size_t>(in.gcount()));
     }
     state.files.push_back(std::move(file));
     const auto handle = kFileHandleBase + (state.files.size() - 1) * kFileHandleStride;
