@@ -32,6 +32,7 @@
 #include <array>
 #include <cstdio>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <string>
