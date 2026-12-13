@@ -556,6 +556,17 @@ void intercept_fls_tls(SyscallRunState& state, const InterceptId id)
     case InterceptId::kTlsSetValue: {
         const auto index = static_cast<std::uint32_t>(intercept_arg(state, 0));
         const auto value = intercept_arg(state, 1);
+        // Win32 bound: FLS_MAXIMUM_AVAILABLE = 128, TLS maximum = 1088.
+        // An out-of-range index (the CRT's 0xFFFFFFFF "never allocated"
+        // sentinel reaches us on pinned routes where no DLL_PROCESS_ATTACH
+        // ran to call FlsAlloc) must fail without storing - a real kernel
+        // returns FALSE/NULL there, and honoring the write would let the
+        // CRT treat garbage as a live per-thread-data pointer.
+        const auto limit = id == InterceptId::kFlsSetValue ? 128u : 1088u;
+        if (index >= limit) {
+            intercept_return(state, 0, 4);
+            return;
+        }
         state.tls_slots[index] = value;
         intercept_return(state, 1, 4);
         return;
@@ -563,6 +574,11 @@ void intercept_fls_tls(SyscallRunState& state, const InterceptId id)
     case InterceptId::kFlsGetValue:
     case InterceptId::kTlsGetValue: { // (index) -> value (0 on miss)
         const auto index = static_cast<std::uint32_t>(intercept_arg(state, 0));
+        const auto limit = id == InterceptId::kFlsGetValue ? 128u : 1088u;
+        if (index >= limit) {
+            intercept_return(state, 0, 4);
+            return;
+        }
         const auto found = state.tls_slots.find(index);
         intercept_return(state, found != state.tls_slots.end() ? found->second : 0, 4);
         return;

@@ -1,6 +1,7 @@
 #include "loader_route.h"
 
 #include "../loader/boundary_derive.h"
+#include "../loader/crt_seed.h"
 #include "../loader/env.h"
 #include "../loader/imports.h"
 #include "../loader/loader.h"
@@ -724,6 +725,29 @@ std::expected<LoadedSystemModules, RebuildFailure> load_directory_system_modules
         }
     }
     register_import_intercepts(fixups, loaded.modules, loaded.intercepts);
+    // Pinned CRT-init seam (named, see loader/crt_seed.h): no resident
+    // module runs its DllMain/CRT init in this route, so the file-default
+    // security-cookie sentinel and ucrtbase's encoded downlevel-resolution
+    // table would reach execution verbatim. Seed both deterministically;
+    // the resolver answers with the loader's own export resolution
+    // (forwarders followed) - exactly what the CRT init's GetProcAddress
+    // would have stored.
+    constexpr std::uint64_t kPinnedSecurityCookie = 0x0000A11CE0DE5EEDULL;
+    struct SeedResolverContext {
+        const std::vector<loader::LoadedModule>* modules;
+        const loader::ApiSetContext* api_set_ctx;
+    } seed_context{&loaded.modules, &api_set_ctx};
+    const auto seed_resolver = [](void* raw, const char* module_name,
+                                  const char* function_name) -> std::uint64_t {
+        const auto* context = static_cast<const SeedResolverContext*>(raw);
+        const auto resolved = loader::resolve_export(*context->modules, module_name, function_name,
+                                                     *context->api_set_ctx, std::string_view{});
+        return resolved.ok && resolved.va != 0 ? resolved.va : 0;
+    };
+    for (auto& module : loaded.modules) {
+        loader::seed_crt_globals(module, kPinnedSecurityCookie, layout_for(mode).heap_base,
+                                 seed_resolver, &seed_context);
+    }
     // Bind-then-map: the map bytes are the bound final images, never a
     // pre-binding copy.
     for (const auto& module : loaded.modules) {

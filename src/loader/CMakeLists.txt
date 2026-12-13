@@ -7,5 +7,7 @@ target_sources(sheller_engine PRIVATE
   imports.h
   apiset_map.cpp
   apiset_map.h
+  crt_seed.cpp
+  crt_seed.h
   boundary_derive.cpp
   boundary_derive.h)
