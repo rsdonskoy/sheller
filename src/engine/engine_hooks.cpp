@@ -177,12 +177,21 @@ void publish_kusd_ticks(SyscallRunState& state, const bool force)
     std::memcpy(page + 0x0324, &ticks, sizeof ticks);
 }
 
-void on_syscall_run_block(uc_engine* uc, const std::uint64_t address, const std::uint32_t,
+void on_syscall_run_block(uc_engine* uc, const std::uint64_t address, const std::uint32_t size,
                           void* const user_data)
 {
     auto* state = static_cast<SyscallRunState*>(user_data);
     ++state->blocks;
     state->last_block_address = address;
+    // Crash record block ring: one store per block entry (bounded array, no
+    // allocation). The size keeps the crash decode inside the executed
+    // extent. Only consumed when the run dies unhandled.
+    state->crash_block_ring[state->crash_block_ring_pos] = {address, size};
+    state->crash_block_ring_pos =
+        (state->crash_block_ring_pos + 1) % SyscallRunState::kCrashBlockRingCapacity;
+    if (state->crash_block_ring_count < SyscallRunState::kCrashBlockRingCapacity) {
+        ++state->crash_block_ring_count;
+    }
     // Clock publication: the quantized TickCount crosses a threshold once
     // every blocks_per_tick blocks; between crossings this is one compare
     // and the store is a plain host write.

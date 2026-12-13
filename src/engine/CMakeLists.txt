@@ -23,6 +23,8 @@ target_sources(sheller_engine PRIVATE
   intercept.h
   boundary_manifest.cpp
   boundary_manifest.h
+  crash_context.cpp
+  crash_context.h
   boundary_metadata.cpp
   boundary_metadata.h
   dll_loader.cpp

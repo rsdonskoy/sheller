@@ -1,6 +1,7 @@
 #include "run.h"
 
 #include "avx_shim.h"
+#include "crash_context.h"
 #include "diag_trace.h"
 #include "dump_writer.h"
 #include "engine_hooks.h"
@@ -1203,6 +1204,13 @@ finish_run(SyscallRunState& state, PreparedGuest& guest, const SyscallRunOptions
                 "rdx=0x{:x} rdi=0x{:x} ntdll=0x{:x}{} bytes={}",
                 rip, rsp, rax, rcx, rdx, rdi, ntdll_base, perm_probe, hex);
             sheller::log::write(sheller::log::level::kWarning, crash);
+            // Transfer provenance: the faulting block, the decoded indirect
+            // transfer into the faulting rip, the register's last write
+            // (the exact slot that fed the wild pointer when rip-relative),
+            // the ledger region for that slot, the rsp words and the TEB
+            // stack bounds - the widened crash record review-2026-12-13
+            // MINOR 5 asked for.
+            log_crash_xfer_context(state, rip, rsp);
         }
         return std::unexpected(
             SyscallRunFailure{SyscallRunError::kUnhandledException, 0, stats, {}});

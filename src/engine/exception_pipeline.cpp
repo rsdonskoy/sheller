@@ -630,6 +630,7 @@ bool on_mem_invalid_callback(uc_engine* const uc, const uc_mem_type type,
     } else if (type == UC_MEM_FETCH_UNMAPPED || type == UC_MEM_FETCH_PROT) {
         access = exceptions::kAccessExecute;
     }
+    state->crash_xfer_source_block = state->last_block_address;
     state->exception = {.valid = true,
                         .unhandled = false,
                         .code = exceptions::kStatusAccessViolation,

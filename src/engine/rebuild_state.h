@@ -686,6 +686,26 @@ struct SyscallRunState {
     std::uint64_t hot_trigger{8000};
     bool loop_probe_pending{};
     std::uint64_t last_block_address{};
+    // Crash transfer context: last_block_address as it stood when the
+    // faulting access surfaced (mem-invalid snapshots it there, because SEH
+    // dispatch emulation keeps executing blocks before the run reports the
+    // crash and would otherwise move last_block_address off the faulting
+    // block). Consumed by crash_context.cpp for the unhandled-crash record.
+    std::uint64_t crash_xfer_source_block{};
+    // The same record's block ring: the last N block entries (address + the
+    // unicorn basic-block size, so the crash decode never reads past the
+    // executed extent), oldest to newest by write order (bounded array, no
+    // allocation). A provenance walk reads it newest-first when the transfer
+    // register was written before the faulting block - the ring is the
+    // "last-N blocks" half of the crash record.
+    struct CrashBlockRingEntry {
+        std::uint64_t va{};
+        std::uint32_t size{};
+    };
+    static constexpr std::size_t kCrashBlockRingCapacity = 64;
+    CrashBlockRingEntry crash_block_ring[kCrashBlockRingCapacity]{};
+    std::size_t crash_block_ring_pos{};   // next write slot
+    std::size_t crash_block_ring_count{}; // valid entries
     std::map<std::uint64_t, std::pair<std::uint32_t, std::uint64_t>> known_burn_loops{};
     // Loop-native-gate: every probe window lands in exactly one
     // verdict slot - unconditionally accumulated so the admission-rate data

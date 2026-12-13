@@ -164,6 +164,33 @@ CLI::Validator instruction_budget_validator()
         "");
 }
 
+// Parses "<hex lo>:<hex hi>" into the diagnostic write window's bounds.
+std::optional<std::pair<std::uint64_t, std::uint64_t>> parse_diag_window(const std::string& spec)
+{
+    const auto split = spec.find(':');
+    if (split == std::string::npos) {
+        return std::nullopt;
+    }
+    const auto parse_hex = [](const std::string& text, std::uint64_t& value) {
+        const std::string_view digits{text.size() > 2 && text[0] == '0' &&
+                                              (text[1] == 'x' || text[1] == 'X')
+                                          ? std::string_view{text}.substr(2)
+                                          : std::string_view{text}};
+        if (digits.empty()) {
+            return false;
+        }
+        const auto result =
+            std::from_chars(digits.data(), digits.data() + digits.size(), value, 16);
+        return result.ec == std::errc{} && result.ptr == digits.data() + digits.size();
+    };
+    std::pair<std::uint64_t, std::uint64_t> parsed{};
+    if (!parse_hex(spec.substr(0, split), parsed.first) ||
+        !parse_hex(spec.substr(split + 1), parsed.second) || parsed.second <= parsed.first) {
+        return std::nullopt;
+    }
+    return parsed;
+}
+
 int run_capture(std::string_view sample, std::string_view output, const bool disable_aslr,
                 const bool shellcode, std::string_view sample_args)
 {
@@ -378,12 +405,30 @@ int run_snapshot(const std::string& input, const std::vector<std::string>& rejec
                  const std::string& report_path, const sheller::cli::EventLevel event_level,
                  const bool from_snapshot, const std::string& save_snapshot,
                  const bool guest_stdout, const std::string& system_modules_dir,
-                 const bool system_modules_fallback)
+                 const bool system_modules_fallback, const std::uint64_t diag_write_window_lo,
+                 const std::uint64_t diag_write_window_hi)
 {
     sheller::AnalysisOptions options;
     if (!system_modules_dir.empty()) {
         options.run.system_modules_dir = system_modules_dir;
         options.run.system_modules_fallback = system_modules_fallback;
+    }
+    // The diagnostic write watch: a store inside the window appends one debug
+    // record per hit (writer rip + address + size + value), printed after the
+    // run - the callback is engine-hot-path code, so it only appends. The
+    // engine's log facade is engine-linked and not reachable from this
+    // executable, hence the local buffer. Range-scoped hook, so an unset
+    // window costs nothing.
+    std::vector<std::string> diag_write_records;
+    if (diag_write_window_hi > diag_write_window_lo) {
+        options.run.diag_write_window_lo = diag_write_window_lo;
+        options.run.diag_write_window_hi = diag_write_window_hi;
+        options.run.diag_write_hit = [&diag_write_records](
+                                         const std::uint64_t pc, const std::uint64_t addr,
+                                         const std::uint32_t size, const std::uint64_t value) {
+            diag_write_records.push_back(std::format(
+                "[diag-write] pc=0x{:x} addr=0x{:x} size={} value=0x{:x}", pc, addr, size, value));
+        };
     }
     // Only the legacy non-Windows sample route requires a synthetic
     // directory. Directory worlds and their snapshots are self-contained;
@@ -438,6 +483,11 @@ int run_snapshot(const std::string& input, const std::vector<std::string>& rejec
     }
 
     const auto result = sheller::analyze(input, options);
+    // Diagnostic write-watch records accumulate during the run; deliver them
+    // once, before the outcome lines.
+    for (const auto& record : diag_write_records) {
+        std::cout << record << "\n";
+    }
     if (!result.has_value()) {
         const auto& failure = result.error();
         // Failed runs still carry the artifacts produced before the failure
@@ -889,11 +939,28 @@ int main(int argc, char* argv[])
     run_command->add_flag("--system-modules-fallback", run_system_modules_fallback,
                           "with --system-modules: a closure member the directory lacks falls back "
                           "to the synthetic directory and is marked in the module source table");
+    std::string run_diag_write_window;
+    run_command
+        ->add_option("--diag-write-window", run_diag_write_window,
+                     "diagnostic: log every guest store inside the <lo>:<hi> hex address window "
+                     "(writer rip + value; rendered at debug log level)")
+        ->check(CLI::Validator(
+            [](const std::string& spec) {
+                return parse_diag_window(spec).has_value() ? std::string() : std::string();
+            },
+            "want <hex lo>:<hex hi>"));
     run_command->callback([&] {
         apply_log_level();
         std::optional<StopGoal> stop;
         if (run_stop_option->count() != 0) {
             stop = parse_stop_goal(run_stop_goal);
+        }
+        std::uint64_t diag_write_window_lo = 0;
+        std::uint64_t diag_write_window_hi = 0;
+        if (!run_diag_write_window.empty()) {
+            const auto parsed = parse_diag_window(run_diag_write_window);
+            diag_write_window_lo = parsed->first;
+            diag_write_window_hi = parsed->second;
         }
         run_exit_code = run_snapshot(
             run_input, reject_specs, run_dump_dir,
@@ -903,7 +970,8 @@ int main(int argc, char* argv[])
                          .esp_stop_goal =
                              stop.has_value() ? stop->esp : sheller::engine::EspStopGoal::kNone},
             run_report_path, event_level_of(event_level), run_from_snapshot, run_save_snapshot,
-            run_guest_stdout, run_system_modules_dir, run_system_modules_fallback);
+            run_guest_stdout, run_system_modules_dir, run_system_modules_fallback,
+            diag_write_window_lo, diag_write_window_hi);
     });
 
     std::string unpack_sample_path;
