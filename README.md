@@ -244,12 +244,17 @@ Guest-supplied byte counts are bounded before any host buffer exists. `NtWriteFi
 reads `Length` at its declared width (a `ULONG`, four bytes in the low half of the
 stack slot - an eight-byte read would fold the adjacent `ByteOffset` pointer into
 the count) and refuses anything above 64 MiB with `STATUS_INVALID_PARAMETER`; a
-`Buffer` span that is not readable answers `STATUS_ACCESS_VIOLATION` before the
-copy, not after. `NtCreateFile` sizes the host file before reading it and refuses
-one past the 32 MiB section cap with `STATUS_NO_MEMORY`. As a second gate, a
-handler that throws (for example `std::bad_alloc`) is contained at the dispatch
-boundary and answers `STATUS_INVALID_PARAMETER` with one diagnostic record, so a
-guest cannot kill the host process with an unbounded size. `SHELLER_SYSARG_TRACE=1`
+`Buffer` span is proven mapped and readable before the host allocates anything
+for it (`uc_mem_read` alone is not a permission test), and an unreadable span
+answers `STATUS_ACCESS_VIOLATION`. `NtAllocateVirtualMemory` refuses a request
+above 256 MiB with `STATUS_INVALID_PARAMETER` on the x64 path, which has no
+address-space ceiling of its own. `NtCreateFile` sizes the host file before
+reading it, refuses one past the 32 MiB section cap with `STATUS_NO_MEMORY`, and
+distinguishes a short read from a concurrent truncate. As a second gate, a
+handler or applier that throws (for example `std::bad_alloc`) is contained at the
+dispatch boundary - over the parse and its side effects - and answers
+`STATUS_INVALID_PARAMETER` with one diagnostic record, so a guest cannot kill the
+host process with an unbounded size. `SHELLER_SYSARG_TRACE=1`
 with `--log-level debug` prints the parsed `NtWriteFile` argument words (the
 width-corrected length and the raw slot it was read from) - the channel that made a
 wide-slot read visible.

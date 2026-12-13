@@ -727,6 +727,13 @@ void apply_create_file(SyscallRunState& state, uc_engine* uc,
         // guest names this path) before any cap could answer. A file past
         // kMaxSectionBytes is refused with the same sanity bound the section
         // path uses, and nothing is allocated for it.
+        //
+        // The read is bounded and its result classified rather than trusted:
+        // the file can grow between file_size and the open, so a short read of
+        // the declared size is an I/O failure, not a silently truncated file,
+        // and an EOF short of the size (a concurrent truncate) keeps only the
+        // bytes that were actually read. badbit is a failed open, not a
+        // not-found; only a complete, error-free read publishes the handle.
         std::error_code size_ec;
         const auto file_size = std::filesystem::file_size(resolved->host, size_ec);
         if (size_ec) {
@@ -743,9 +750,19 @@ void apply_create_file(SyscallRunState& state, uc_engine* uc,
             return;
         }
         file.content.resize(static_cast<std::size_t>(file_size));
-        in.read(reinterpret_cast<char*>(file.content.data()),
-                static_cast<std::streamsize>(file.content.size()));
-        file.content.resize(static_cast<std::size_t>(in.gcount()));
+        if (!file.content.empty()) {
+            in.read(reinterpret_cast<char*>(file.content.data()),
+                    static_cast<std::streamsize>(file.content.size()));
+            const auto got = static_cast<std::size_t>(in.gcount());
+            // gcount < the declared size with no EOF means the read was cut
+            // short by an error (a device, permission revocation); treat it as
+            // a failed open rather than serving a partial file.
+            if (got < file.content.size() && !in.eof()) {
+                outcome.status = syscalls::kStatusObjectNameNotFound;
+                return;
+            }
+            file.content.resize(got); // a concurrent truncate keeps only what was read
+        }
     }
     state.files.push_back(std::move(file));
     const auto handle = kFileHandleBase + (state.files.size() - 1) * kFileHandleStride;

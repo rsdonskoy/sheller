@@ -27,17 +27,23 @@
 # standard stream and emit no log record; see the comments at each site for the
 # three reasons.
 #
-#   src/engine/syscall_dispatch.cpp - dispatch_one_syscall. The call site is
-#     unicorn's syscall stub (helper_syscall_x86_64), which is a C frame with no
-#     unwind info, so the same std::terminate shape applies. The syscall handlers
-#     consume untrusted guest input: a handler that allocates from a guest-supplied
-#     size can throw std::bad_alloc out of the hook (the `-h` snapshot replay did,
-#     with a 200 GB NtWriteFile Length). The handlers bound their own inputs
-#     (kWriteFile reads Length at ULONG width and applies kMaxWriteBytes); this
-#     frame is the second gate for the handler that misses one - bad_alloc and any
-#     other throw answer STATUS_INVALID_PARAMETER with one fixed record so the
-#     replay continues instead of the process dying. The catch block allocates
-#     nothing (fixed strings, and log::write contains a throwing host sink).
+#   src/engine/syscall_dispatch.cpp - dispatch_one_syscall. The call site is the
+#     unicorn syscall-insn callback (on_syscall_callback), which unicorn invokes
+#     from its own C helper_syscall_x86_64 frame with no unwind info, so the same
+#     std::terminate shape applies. The syscall handlers AND their side-effect
+#     appliers consume untrusted guest input: anything that allocates from a
+#     guest-supplied size can throw std::bad_alloc out of the hook (the `-h`
+#     snapshot replay did, with a ~2.9 TiB NtWriteFile Length). The handlers and
+#     appliers bound their own inputs (kWriteFile reads Length at ULONG width and
+#     applies kMaxWriteBytes; kAllocateMemory applies kMaxAllocationBytes;
+#     create-file sizes the file before reading it); this frame is the second gate
+#     for the one that misses a check - bad_alloc and any other throw answer
+#     STATUS_INVALID_PARAMETER with one fixed record so the replay continues
+#     instead of the process dying. The catch block itself allocates nothing: the
+#     status is a constant and the record is a string literal handed to
+#     log::write, whose only allocation (rendering the sink's formatted line) is
+#     already contained by log_state.cpp's own catch. A heap still exhausted at
+#     that point loses the record, not the process.
 #
 # try is listed for each frame because a catch clause cannot be spelled without it.
 # throw is deliberately absent from all of them: none of these files raises

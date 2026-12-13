@@ -1,5 +1,6 @@
 #include "syscall_policy.h"
 
+#include "../engine/alloc_space.h"
 #include "../engine/diag_trace.h"
 
 #include <unicorn/unicorn.h>
@@ -30,6 +31,56 @@ bool read_guest_memory(uc_engine* uc, const std::uint64_t va, void* const dst,
     return uc_mem_read(uc, va, dst, size) == UC_ERR_OK;
 }
 
+// True when every byte of [va, va + size) sits in a region whose permissions
+// include read. guest_span_mapped proves the address space covers the span
+// (adjacent mappings merged, no holes, no wrap); this adds the permission half,
+// which uc_mem_read does not enforce (it succeeds on a UC_PROT_NONE page). A
+// span the guest could not legally read is refused BEFORE the host allocates a
+// buffer for it - the allocation must never be the step that discovers a bad
+// span. Adjacent readable regions are accepted, matching the merge
+// guest_span_mapped performs.
+bool guest_span_readable(uc_engine* uc, const std::uint64_t va, const std::uint64_t size)
+{
+    if (uc == nullptr || size == 0 || va + size < va) {
+        return false;
+    }
+    uc_mem_region* regions = nullptr;
+    std::uint32_t count = 0;
+    if (uc_mem_regions(uc, &regions, &count) != UC_ERR_OK) {
+        return false;
+    }
+    // Walk the span left to right: the current region must start at or before
+    // the cursor, be readable, and extend past it; the cursor then jumps to the
+    // region's end. A gap, an empty region, or a non-readable region refuses.
+    std::uint64_t cursor = va;
+    const std::uint64_t end = va + size;
+    bool covered = false;
+    while (cursor < end) {
+        bool advanced = false;
+        for (std::uint32_t i = 0; i < count; ++i) {
+            const std::uint64_t begin = regions[i].begin;
+            const std::uint64_t region_end = regions[i].end + 1; // inclusive in unicorn
+            if (begin > cursor || region_end <= cursor) {
+                continue;
+            }
+            if ((regions[i].perms & UC_PROT_READ) == 0) {
+                uc_free(regions);
+                return false;
+            }
+            cursor = (std::min)(region_end, end);
+            advanced = true;
+            break;
+        }
+        if (!advanced) {
+            uc_free(regions);
+            return false;
+        }
+        covered = true;
+    }
+    uc_free(regions);
+    return covered;
+}
+
 // Arguments 5..9: the frame's out-of-band window when the ABI marshalled them
 // (x86 int-2E), the guest stack at RSP+0x28 otherwise (x64 syscall).
 bool read_stack_arguments(uc_engine* uc, const SyscallFrame& frame,
@@ -40,26 +91,6 @@ bool read_stack_arguments(uc_engine* uc, const SyscallFrame& frame,
         return true;
     }
     return read_guest_memory(uc, frame.rsp + kStackArgsOffset, out.data(), sizeof out);
-}
-
-// One stack slot read at the NT argument's own width: a ULONG argument is four
-// bytes and lives in the low half of the 8-byte slot, so the upper half holds
-// the neighbouring word. Reading such a slot as a qword is what turned a
-// legal 483-byte NtWriteFile (slot 0x2ea000001e3, low half 0x1e3) into a 200 GB
-// allocation; the engine answers with the value the guest actually stores.
-// The x86 int-2E window already carries zero-extended 4-byte values, so the
-// mask is a no-op there.
-bool read_stack_argument_ulong(uc_engine* uc, const SyscallFrame& frame, const std::size_t index,
-                               std::uint32_t& value)
-{
-    if (index >= kFrameStackArgCount) {
-        return false;
-    }
-    if (frame.stack_args != nullptr) {
-        value = static_cast<std::uint32_t>((*frame.stack_args)[index]);
-        return true;
-    }
-    return read_guest_memory(uc, frame.rsp + kStackArgsOffset + 8 * index, &value, sizeof value);
 }
 
 // Guest pointer width from the live engine mode: PE32 replays (the WOW64
@@ -177,17 +208,20 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         // ByteOffset=[rsp+0x40], Key=[rsp+0x48]): Buffer is a pointer, Length a
         // ULONG and ByteOffset a pointer, all in the stack argument window.
         //
-        // Every value here is guest input, so nothing reaches a host
-        // allocation before it is bounded. Length is read at its own width
-        // (ULONG) - a qword read of that slot folds the ByteOffset pointer's
-        // low half into the count (issue: `-h` replay read 0x2ea000001e3 for a
-        // 483-byte console write, then asked the host for 200 GB). The
-        // explicit cap answers STATUS_INVALID_PARAMETER before any allocation,
-        // and the buffer span is proven readable before the copy - the old
-        // order allocated first and discovered an unreadable span afterwards,
-        // so the allocation itself was the unbounded step.
+        // Every value here is guest input, so nothing reaches a host allocation
+        // before it is bounded. Length is a ULONG: the upper four bytes of its
+        // 8-byte slot are padding, and a qword read folds that padding into the
+        // count (the `-h` replay read 0x2ea000001e3 for a 483-byte console
+        // write - a ~2.9 TiB request). read_stack_argument_u32 reads the four
+        // bytes the guest stores.
+        //
+        // The whole path is pre-validated before the allocation: the length cap
+        // is the outer bound, and the Buffer span is proven readable against
+        // the live mapping first, because a vector sized from a legal-but-
+        // unmapped length would still allocate before the failed copy. A refused
+        // span answers ACCESS_VIOLATION with no allocation at all.
         std::uint32_t length = 0;
-        if (!read_stack_argument_ulong(uc, frame, 2, length)) {
+        if (!read_stack_argument_u32(uc, frame, 2, length)) {
             outcome.status = kStatusAccessViolation;
             break;
         }
@@ -198,20 +232,29 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
             outcome.status = kStatusInvalidParameter;
             break;
         }
-        std::array<std::uint64_t, kStackArgCount> write_args{};
-        if (!read_stack_arguments(uc, frame, write_args)) {
+        std::uint64_t buffer_va = 0;
+        if (!read_stack_argument(uc, frame, 1, buffer_va)) { // argument 6: Buffer
             outcome.status = kStatusAccessViolation;
             break;
         }
-        const auto buffer_va = write_args[1]; // argument 6: Buffer
         // Parse trace ([sysarg], default off): the width-corrected length and
         // the slot it came from. This is the channel that made the original
         // defect visible, so it stays for the next audit.
+        std::uint64_t slot_raw = 0;
+        static_cast<void>(read_stack_argument(uc, frame, 2, slot_raw));
         engine::diag::emit(sheller::log::level::kDebug, engine::diag::sysarg_on(),
                            "[sysarg] NtWriteFile rsp=0x{:x} win={} length32=0x{:x} buffer=0x{:x} "
                            "slot_raw=0x{:x}",
-                           frame.rsp, frame.stack_args != nullptr, length, buffer_va,
-                           write_args[2]);
+                           frame.rsp, frame.stack_args != nullptr, length, buffer_va, slot_raw);
+        // Readability before allocation: the span must be inside the live
+        // mapping (uc_mem_read alone is not a permission test - it succeeds on
+        // UC_PROT_NONE), so a guest cannot make the host allocate for a Buffer
+        // it never had. Only after the span is proven does the copy allocate.
+        if (!engine::guest_span_mapped(uc, buffer_va, length) ||
+            !guest_span_readable(uc, buffer_va, length)) {
+            outcome.status = kStatusAccessViolation;
+            break;
+        }
         std::vector<std::uint8_t> bytes(static_cast<std::size_t>(length));
         if (!read_guest_memory(uc, buffer_va, bytes.data(), bytes.size())) {
             outcome.status = kStatusAccessViolation;
@@ -254,10 +297,26 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
             }
             requested_base = base32; // zero-extended: the x86 guest address space
             requested_size = size32;
-        } else if (!read_guest_memory(uc, frame.rdx, &requested_base, sizeof requested_base) ||
-                   !read_guest_memory(uc, frame.r9, &requested_size, sizeof requested_size)) {
-            outcome.status = kStatusAccessViolation;
-            break;
+        } else {
+            if (!read_guest_memory(uc, frame.rdx, &requested_base, sizeof requested_base) ||
+                !read_guest_memory(uc, frame.r9, &requested_size, sizeof requested_size)) {
+                outcome.status = kStatusAccessViolation;
+                break;
+            }
+            // Upper bound, x64 only: this path has no address-space ceiling of
+            // its own (it starts at kAllocationBaseStart and bumps), and the
+            // ledger allocates one dirty byte per page of the request - so a
+            // guest RegionSize of 2^63 would reach uc_mem_map and
+            // page_dirty.assign before failing. The x86 path is already bounded
+            // by its 4 GiB checks and the allocation band below, so its verdicts
+            // (a request past the band answers NO_MEMORY from the applier) stay
+            // untouched. The cap sits far above any real loader request - the
+            // captured corpus allocates 4-8 KB.
+            if (((requested_size + kAllocationPageMask) & ~kAllocationPageMask) >
+                kMaxAllocationBytes) {
+                outcome.status = kStatusInvalidParameter;
+                break;
+            }
         }
         // The alignment arithmetic runs at 64 bits for both widths, then the
         // x86 answer must still fit the 4-byte slot it was asked for.

@@ -169,25 +169,182 @@ syscalls::SyscallOutcome dispatch_one_syscall(SyscallRunState* state, uc_engine*
         }
     }
     const syscalls::WriteSink sink{&state->sink, &sink_trampoline};
-    // Syscall handlers consume untrusted guest input: any allocation they make
-    // from a guest-supplied size can fail. The host boundary above
-    // (src/shared/guard.h) catches such a throw, but by then the failure has
-    // unwound the engine's hook frames and the replay dies at that entry,
-    // losing the rest of the run. Containing it here keeps the failure local -
-    // the call answers STATUS_INVALID_PARAMETER and the replay continues - and
-    // makes the no-bad_alloc contract a property of the dispatch, not of every
-    // handler getting its own bounds check right. The per-handler checks stay
-    // (they answer the NT-correct status and never allocate at all); this is
-    // the second gate, for the handler that misses one.
+    // The dispatch AND its side effects run inside the boundary below. Both
+    // halves allocate from guest-supplied sizes: the policy handlers build byte
+    // buffers, and the appliers materialise files, sections and ledger pages.
+    // The host boundary above (src/shared/guard.h) catches a throw, but by then
+    // it has unwound the engine's hook frames and the replay dies at that
+    // entry, losing the rest of the run. Containing it here keeps the failure
+    // local - the call answers STATUS_INVALID_PARAMETER and the replay
+    // continues.
+    //
+    // The per-handler/applier bounds checks stay and are the first line (they
+    // answer the NT-correct status and, wherever possible, allocate before any
+    // guest-visible write so a refusal leaves the guest byte-identical); this
+    // is the second gate, for the one that misses a check. The appliers that
+    // can allocate do so before the write that publishes their result (a file
+    // is read before its handle is written, a mapping is sized by the policy
+    // cap before it is mapped), so a throw here loses the call, not a partial
+    // guest-visible effect.
     //
     // The catch must not allocate: heap exhaustion is the condition being
     // reported. It carries a fixed status and one fixed record, and the
     // delivery goes through the log facade, which itself contains a throwing
     // host sink (log_state.cpp). This is the third engine frame allowed to
     // catch, and the no-throw gate's allowlist names it for that reason.
+    auto dispatch_and_apply = [&]() -> syscalls::SyscallOutcome {
+        syscalls::SyscallOutcome outcome =
+            syscalls::dispatch_syscall(state->policy, uc, frame, sink);
+        if (outcome.query_performance) {
+            apply_query_performance_counter(state, uc, outcome);
+        }
+        if (outcome.duplicate_object) {
+            // Before the completion event: the record carries the final status.
+            apply_duplicate_object(state, uc, outcome);
+        }
+        if (outcome.open_section) {
+            apply_open_section(*state, uc, frame, outcome);
+        }
+        if (outcome.create_section) {
+            apply_create_section(*state, uc, frame, outcome);
+        }
+        if (outcome.map_view) {
+            apply_map_view_of_section(*state, uc, frame, outcome);
+        }
+        if (outcome.create_file) {
+            apply_create_file(*state, uc, frame, outcome);
+        }
+        if (outcome.read_file) {
+            apply_read_file(*state, uc, frame, outcome);
+        }
+        if (outcome.query_file) {
+            apply_query_file(*state, uc, frame, outcome);
+        }
+        if (outcome.query_attributes) {
+            apply_query_attributes(*state, uc, frame, outcome);
+        }
+        if (outcome.query_virtual) {
+            apply_query_virtual_memory(state, uc, frame, outcome);
+        }
+        if (outcome.map_size != 0) {
+            // Issuer attribution (direct-issuance): sample-issued allocations
+            // are sample territory and carry the full behavior surface; system-
+            // issued ones (CRT/CLR JIT machinery) map and answer event-silently.
+            const bool sample_issued =
+                allocation_sample_issued(uc, frame, state->region_map, *state);
+            apply_guest_allocation(uc, frame, outcome, *state, sample_issued);
+            // Behavior: the allocation range joins the monitored code windows
+            // (shellcode lands and executes here), and an allocation that
+            // already requests executable-write protection is an RWX signal.
+            // Infrastructure allocations stay outside the behavior surface. A
+            // REFUSED allocation has no range - a code window over [0, size) or a
+            // protect fact at address 0 would be fiction - so the success status
+            // gates both.
+            const bool allocated = (outcome.status & 0x80000000u) == 0;
+            if (state->behavior_sink && sample_issued && allocated) {
+                uc_hook code_window = 0;
+                // Unicorn's hook end is inclusive: passing base + size would pull
+                // the first instruction of whatever starts right after the
+                // allocation into the sample's code window (an allocation ending
+                // at the engine block's own base would tag the trampoline).
+                if (uc_hook_add(uc, &code_window, UC_HOOK_CODE,
+                                reinterpret_cast<void*>(on_behavior_code), state, outcome.map_base,
+                                outcome.map_base + outcome.map_size - 1) == UC_ERR_OK) {
+                    // hook lives until uc_close; no handle bookkeeping needed
+                }
+                if (outcome.alloc_protection != 0) {
+                    BehaviorFact fact;
+                    fact.kind = BehaviorFact::Kind::kProtect;
+                    fact.pc = frame.rip;
+                    fact.addr = outcome.map_base;
+                    fact.aux = outcome.map_size;
+                    fact.size = outcome.alloc_protection;
+                    state->behavior_sink(fact);
+                }
+            }
+        }
+        if (outcome.protect_size != 0) {
+            // Protection requests flip the ledger region writable: the fault
+            // hook then re-grants unicorn write permission per page on the
+            // guest's first write (the stub's own header-restore writes).
+            state->write_ledger->set_writable(outcome.protect_base, outcome.protect_size);
+            // The attribution map carves the covered interval at page
+            // granularity: xfer identities and MBI answers see the new
+            // protection from here on.
+            if (state->region_map != nullptr) {
+                state->region_map->apply_protection(outcome.protect_base, outcome.protect_size,
+                                                    outcome.protect_protection);
+            }
+            // An execute-carrying request (the classic RW-then-protect-to-RWX
+            // shellcode pattern) must reach the unicorn mapping too - a fetch
+            // fault has no handler to grant it. Write stays ungranted so the
+            // dirty tracking keeps seeing first writes. Unicorn takes page-
+            // aligned spans only, so the caller's (possibly unaligned) request
+            // is normalized here - an unaligned call would fail silently and
+            // leave the mapping at its old permission.
+            const std::uint64_t protect_page_mask = kLedgerPageSize - 1;
+            const std::uint64_t protect_lo = outcome.protect_base & ~protect_page_mask;
+            const std::uint64_t protect_hi =
+                (outcome.protect_base + outcome.protect_size + protect_page_mask) &
+                ~protect_page_mask;
+            bool permission_applied = false;
+            if (protect_hi > protect_lo) {
+                permission_applied =
+                    uc_mem_protect(uc, protect_lo, protect_hi - protect_lo,
+                                   protection_to_perms(outcome.protect_protection) &
+                                       ~UC_PROT_WRITE) == UC_ERR_OK;
+            }
+            // Engine-owned query ranges (the x86 SEH transition/scratch block)
+            // follow the permission that actually landed, never the request: the
+            // block has no first-write handler, so the deferred-grant trick would
+            // leave a range the query calls writable while unicorn still
+            // write-protects. Re-apply the full requested protection on the
+            // intersection (engine pages never join the dirty tracking, so
+            // granting write there costs nothing) and update the answer only when
+            // that call succeeded.
+            if (state->seh_region_registered) {
+                constexpr std::uint64_t kSehBytes = 0x21000;
+                const std::uint64_t seh_lo = state->seh.trampoline;
+                const std::uint64_t seh_hi = seh_lo + kSehBytes;
+                const std::uint64_t lo = (std::max)(protect_lo, seh_lo);
+                const std::uint64_t hi = (std::min)(protect_hi, seh_hi);
+                // The kernel applies a protect request all-or-nothing: a span that
+                // reaches an uncommitted page changes nothing. The re-grant runs
+                // therefore only after the whole-span call landed, never as a
+                // partial effect of a refused request.
+                bool engine_permission_applied = permission_applied;
+                if (permission_applied && lo < hi &&
+                    snapshot_protection_writable(outcome.protect_protection)) {
+                    engine_permission_applied =
+                        uc_mem_protect(uc, lo, hi - lo,
+                                       protection_to_perms(outcome.protect_protection)) ==
+                        UC_ERR_OK;
+                }
+                if (engine_permission_applied) {
+                    state->write_ledger->set_engine_protection(
+                        outcome.protect_base, outcome.protect_size, outcome.protect_protection);
+                }
+            }
+            // The behavior fact rides the issuer (direct-issuance): a system
+            // module protecting its own memory (CLR flipping JIT pages) is
+            // infrastructure and stays event-silent.
+            if (state->behavior_sink &&
+                allocation_sample_issued(uc, frame, state->region_map, *state)) {
+                BehaviorFact fact;
+                fact.kind = BehaviorFact::Kind::kProtect;
+                fact.pc = frame.rip;
+                fact.addr = outcome.protect_base;
+                fact.aux = outcome.protect_size;
+                fact.size = outcome.protect_protection;
+                state->behavior_sink(fact);
+            }
+        }
+        return outcome;
+    }; // dispatch_and_apply
+
     syscalls::SyscallOutcome outcome;
     try {
-        outcome = syscalls::dispatch_syscall(state->policy, uc, frame, sink);
+        outcome = dispatch_and_apply();
     } catch (const std::bad_alloc&) {
         sheller::log::write(sheller::log::level::kError,
                             "syscall handler exhausted the host heap: the call is rejected");
@@ -198,146 +355,6 @@ syscalls::SyscallOutcome dispatch_one_syscall(SyscallRunState* state, uc_engine*
                             "syscall handler threw: the call is rejected");
         outcome =
             syscalls::SyscallOutcome{.status = syscalls::kStatusInvalidParameter, .rejected = true};
-    }
-    if (outcome.query_performance) {
-        apply_query_performance_counter(state, uc, outcome);
-    }
-    if (outcome.duplicate_object) {
-        // Before the completion event: the record carries the final status.
-        apply_duplicate_object(state, uc, outcome);
-    }
-    if (outcome.open_section) {
-        apply_open_section(*state, uc, frame, outcome);
-    }
-    if (outcome.create_section) {
-        apply_create_section(*state, uc, frame, outcome);
-    }
-    if (outcome.map_view) {
-        apply_map_view_of_section(*state, uc, frame, outcome);
-    }
-    if (outcome.create_file) {
-        apply_create_file(*state, uc, frame, outcome);
-    }
-    if (outcome.read_file) {
-        apply_read_file(*state, uc, frame, outcome);
-    }
-    if (outcome.query_file) {
-        apply_query_file(*state, uc, frame, outcome);
-    }
-    if (outcome.query_attributes) {
-        apply_query_attributes(*state, uc, frame, outcome);
-    }
-    if (outcome.query_virtual) {
-        apply_query_virtual_memory(state, uc, frame, outcome);
-    }
-    if (outcome.map_size != 0) {
-        // Issuer attribution (direct-issuance): sample-issued allocations
-        // are sample territory and carry the full behavior surface; system-
-        // issued ones (CRT/CLR JIT machinery) map and answer event-silently.
-        const bool sample_issued = allocation_sample_issued(uc, frame, state->region_map, *state);
-        apply_guest_allocation(uc, frame, outcome, *state, sample_issued);
-        // Behavior: the allocation range joins the monitored code windows
-        // (shellcode lands and executes here), and an allocation that
-        // already requests executable-write protection is an RWX signal.
-        // Infrastructure allocations stay outside the behavior surface. A
-        // REFUSED allocation has no range - a code window over [0, size) or a
-        // protect fact at address 0 would be fiction - so the success status
-        // gates both.
-        const bool allocated = (outcome.status & 0x80000000u) == 0;
-        if (state->behavior_sink && sample_issued && allocated) {
-            uc_hook code_window = 0;
-            // Unicorn's hook end is inclusive: passing base + size would pull
-            // the first instruction of whatever starts right after the
-            // allocation into the sample's code window (an allocation ending
-            // at the engine block's own base would tag the trampoline).
-            if (uc_hook_add(uc, &code_window, UC_HOOK_CODE,
-                            reinterpret_cast<void*>(on_behavior_code), state, outcome.map_base,
-                            outcome.map_base + outcome.map_size - 1) == UC_ERR_OK) {
-                // hook lives until uc_close; no handle bookkeeping needed
-            }
-            if (outcome.alloc_protection != 0) {
-                BehaviorFact fact;
-                fact.kind = BehaviorFact::Kind::kProtect;
-                fact.pc = frame.rip;
-                fact.addr = outcome.map_base;
-                fact.aux = outcome.map_size;
-                fact.size = outcome.alloc_protection;
-                state->behavior_sink(fact);
-            }
-        }
-    }
-    if (outcome.protect_size != 0) {
-        // Protection requests flip the ledger region writable: the fault
-        // hook then re-grants unicorn write permission per page on the
-        // guest's first write (the stub's own header-restore writes).
-        state->write_ledger->set_writable(outcome.protect_base, outcome.protect_size);
-        // The attribution map carves the covered interval at page
-        // granularity: xfer identities and MBI answers see the new
-        // protection from here on.
-        if (state->region_map != nullptr) {
-            state->region_map->apply_protection(outcome.protect_base, outcome.protect_size,
-                                                outcome.protect_protection);
-        }
-        // An execute-carrying request (the classic RW-then-protect-to-RWX
-        // shellcode pattern) must reach the unicorn mapping too - a fetch
-        // fault has no handler to grant it. Write stays ungranted so the
-        // dirty tracking keeps seeing first writes. Unicorn takes page-
-        // aligned spans only, so the caller's (possibly unaligned) request
-        // is normalized here - an unaligned call would fail silently and
-        // leave the mapping at its old permission.
-        const std::uint64_t protect_page_mask = kLedgerPageSize - 1;
-        const std::uint64_t protect_lo = outcome.protect_base & ~protect_page_mask;
-        const std::uint64_t protect_hi =
-            (outcome.protect_base + outcome.protect_size + protect_page_mask) & ~protect_page_mask;
-        bool permission_applied = false;
-        if (protect_hi > protect_lo) {
-            permission_applied = uc_mem_protect(uc, protect_lo, protect_hi - protect_lo,
-                                                protection_to_perms(outcome.protect_protection) &
-                                                    ~UC_PROT_WRITE) == UC_ERR_OK;
-        }
-        // Engine-owned query ranges (the x86 SEH transition/scratch block)
-        // follow the permission that actually landed, never the request: the
-        // block has no first-write handler, so the deferred-grant trick would
-        // leave a range the query calls writable while unicorn still
-        // write-protects. Re-apply the full requested protection on the
-        // intersection (engine pages never join the dirty tracking, so
-        // granting write there costs nothing) and update the answer only when
-        // that call succeeded.
-        if (state->seh_region_registered) {
-            constexpr std::uint64_t kSehBytes = 0x21000;
-            const std::uint64_t seh_lo = state->seh.trampoline;
-            const std::uint64_t seh_hi = seh_lo + kSehBytes;
-            const std::uint64_t lo = (std::max)(protect_lo, seh_lo);
-            const std::uint64_t hi = (std::min)(protect_hi, seh_hi);
-            // The kernel applies a protect request all-or-nothing: a span that
-            // reaches an uncommitted page changes nothing. The re-grant runs
-            // therefore only after the whole-span call landed, never as a
-            // partial effect of a refused request.
-            bool engine_permission_applied = permission_applied;
-            if (permission_applied && lo < hi &&
-                snapshot_protection_writable(outcome.protect_protection)) {
-                engine_permission_applied =
-                    uc_mem_protect(uc, lo, hi - lo,
-                                   protection_to_perms(outcome.protect_protection)) == UC_ERR_OK;
-            }
-            if (engine_permission_applied) {
-                state->write_ledger->set_engine_protection(
-                    outcome.protect_base, outcome.protect_size, outcome.protect_protection);
-            }
-        }
-        // The behavior fact rides the issuer (direct-issuance): a system
-        // module protecting its own memory (CLR flipping JIT pages) is
-        // infrastructure and stays event-silent.
-        if (state->behavior_sink &&
-            allocation_sample_issued(uc, frame, state->region_map, *state)) {
-            BehaviorFact fact;
-            fact.kind = BehaviorFact::Kind::kProtect;
-            fact.pc = frame.rip;
-            fact.addr = outcome.protect_base;
-            fact.aux = outcome.protect_size;
-            fact.size = outcome.protect_protection;
-            state->behavior_sink(fact);
-        }
     }
     // thread outcomes are applied by the callers: the resume rip differs
     // per abi (x64 syscall is pre-instruction, x86 int 2e is post)

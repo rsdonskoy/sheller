@@ -50,6 +50,15 @@ inline constexpr NtStatus kStatusNoToken = 0xC000007C;
 // ULONG of 483 bytes once arrived as 0x2ea000001e3 after a wide-slot read).
 inline constexpr std::uint64_t kMaxWriteBytes = 0x4000000; // 64 MiB
 
+// The largest region a single NtAllocateVirtualMemory request may ask the engine
+// to map. The x64 path has no address-space ceiling of its own, and the write
+// ledger allocates one dirty byte per page of the request, so an unbounded
+// RegionSize reaches uc_mem_map and page_dirty.assign before it can fail. 256
+// MiB sits far above any real loader request (the captured corpus asks for
+// 4-8 KB) and above the x86 allocation band, while keeping the host allocation
+// bounded. The x86 path keeps its stricter 4 GiB address-space checks below.
+inline constexpr std::uint64_t kMaxAllocationBytes = 0x10000000; // 256 MiB
+
 // Synthetic numbers shared with the ml64 sample (
 // real Windows numbers drift per build and join as plain data entries later).
 inline constexpr SyscallNumber kNumberWriteFile = 0x1000;
