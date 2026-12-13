@@ -696,9 +696,17 @@ TEST_F(LoaderBuiltinsTest, OpenPastTheRetentionBudgetIsRefusedBeforeRetaining)
     // 8 KiB open cannot fit.
     state_.retained_file_bytes = engine::kMaxRetainedFileBytes - 0x1000;
 
-    const std::uint64_t path_len_bytes =
-        static_cast<std::uint64_t>(file_path.u16string().size() * 2);
-    std::u16string wide = file_path.u16string();
+    // Build the UTF-16 form from the native string byte by byte rather than
+    // path::u16string(): libstdc++'s u16string() converts through the locale
+    // and can throw, which a test targeting a build with exceptions disabled
+    // must not rely on. A temp path is ASCII, so widening each byte is exact.
+    const std::string native = file_path.string();
+    std::u16string wide;
+    wide.reserve(native.size());
+    for (const char c : native) {
+        wide.push_back(static_cast<char16_t>(static_cast<unsigned char>(c)));
+    }
+    const std::uint64_t path_len_bytes = static_cast<std::uint64_t>(wide.size() * 2);
     const std::uint64_t name_page = kWritePage + 0x400;
     const std::uint64_t objattr = kWritePage + 0x300;
     const std::uint64_t name_struct = kWritePage + 0x320;
