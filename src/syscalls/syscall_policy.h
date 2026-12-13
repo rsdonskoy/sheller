@@ -32,6 +32,7 @@ inline constexpr NtStatus kStatusInvalidHandle = 0xC0000008;
 inline constexpr NtStatus kStatusInfoLengthMismatch = 0xC0000004;
 inline constexpr NtStatus kStatusObjectNameNotFound = 0xC0000034;
 inline constexpr NtStatus kStatusPending = 0x00000103;
+inline constexpr NtStatus kStatusTimeout = 0x00000102;
 // The loader's AppPolicy preamble opens the calling
 // thread's impersonation token; the native desktop answer for a plain main
 // thread is STATUS_NO_TOKEN (not ACCESS_DENIED - the real denial sends the
@@ -122,6 +123,15 @@ enum class BuiltinHandler : std::uint8_t {
     // path issues it; the replay answers "time stands still" - deterministic
     // zeros, no host clock reads.
     kQueryPerformanceCounter,
+    // NtWaitForAlertByThreadId(Address rcx, PLARGE_INTEGER Timeout rdx):
+    // the loader-lock wait the Ldr init path spins on. The world is
+    // single-threaded: with no timeout the uncontended wait completes
+    // immediately (nothing can post an alert); with a timeout the alert
+    // never arrives, so the deterministic answer is STATUS_TIMEOUT - the
+    // same removal path a real expiry takes. Answering success to a timed
+    // wait would report an alert that never happened and leave the
+    // caller's waiter bookkeeping unreleased.
+    kWaitAlertByThreadId,
 };
 
 // The synthetic numbers: a block reserved above every number a real ntdll

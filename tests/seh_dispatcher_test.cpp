@@ -255,28 +255,55 @@ TEST_F(SehDispatcherTest, HandlerRvaPastTheMappingFailsSoft)
 
 // The language-handler classification routes C++ frames by
 // the FuncInfo magic in the handler data before any export resolution - the
-// /MT shape - and keeps everything else on the scope-table path.
+// /MT shape - and keeps a shape-validated table (count sane, every record's
+// Begin/End inside the owning function's RVAs) on the scope-table path;
+// wrapper metadata (the /GS cookie offset) goes opaque.
 TEST_F(SehDispatcherTest, ClassifyRoutesByFuncInfoSignature)
 {
     const sheller::engine::mem_region::MemRegionMap empty_map({}, {});
+    // The owning function's bounds, as the RVAs the scope records carry
+    // (both sides of the shape check live in the same address space).
+    const std::uint64_t kFnBegin = 0x1000;
+    const std::uint64_t kFnEnd = 0x2000;
     // FuncInfo magic (EH_MAGIC_NUMBER family): the first DWORD of a C++
     // frame's handler data
     for (const std::uint32_t magic : {0x19930520U, 0x19930521U, 0x19930522U, 0x19930523U}) {
         const std::uint64_t data = kInfoBase + 0x200;
         uc_mem_write(uc_, data, &magic, sizeof magic);
         EXPECT_EQ(sheller::engine::seh::classify_language_handler(uc_, empty_map, kInfoBase + 0x100,
-                                                                  data),
+                                                                  data, kFnBegin, kFnEnd),
                   sheller::engine::seh::HandlerKind::Cxx)
             << "magic " << std::hex << magic;
     }
     // a scope-table Count (a small integer) never collides with the magic
-    // set: the frame keeps the __C_specific_handler semantics
-    const std::uint32_t count = 2;
-    const std::uint64_t data = kInfoBase + 0x240;
-    uc_mem_write(uc_, data, &count, sizeof count);
-    EXPECT_EQ(
-        sheller::engine::seh::classify_language_handler(uc_, empty_map, kInfoBase + 0x100, data),
-        sheller::engine::seh::HandlerKind::ScopeTable);
+    // set, and a table whose records lie inside the function bounds keeps
+    // the __C_specific_handler semantics
+    {
+        const std::uint32_t scopes[] = {
+            2,                            // Count
+            0x1100, 0x1200, 0x10, 0x1300, // record 0: Begin, End, Filter, JumpTarget
+            0x1400, 0x1500, 0x11, 0x1600, // record 1
+        };
+        const std::uint64_t data = kInfoBase + 0x240;
+        uc_mem_write(uc_, data, scopes, sizeof scopes);
+        EXPECT_EQ(sheller::engine::seh::classify_language_handler(uc_, empty_map,
+                                                                  kInfoBase + 0x100, data,
+                                                                  kFnBegin, kFnEnd),
+                  sheller::engine::seh::HandlerKind::ScopeTable);
+    }
+    // the /GS frames' HandlerData is a cookie offset, not a table: a
+    // count-shaped dword whose "records" fall outside the function bounds
+    // is opaque metadata - the handler runs as guest code instead of the
+    // walk steering into neighboring unwind bytes
+    {
+        const std::uint32_t cookie_offset = 0x180;
+        const std::uint64_t data = kInfoBase + 0x2c0;
+        uc_mem_write(uc_, data, &cookie_offset, sizeof cookie_offset);
+        EXPECT_EQ(sheller::engine::seh::classify_language_handler(uc_, empty_map,
+                                                                  kInfoBase + 0x100, data,
+                                                                  kFnBegin, kFnEnd),
+                  sheller::engine::seh::HandlerKind::Cxx);
+    }
 }
 
 } // namespace

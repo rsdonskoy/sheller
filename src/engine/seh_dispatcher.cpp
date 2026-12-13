@@ -684,6 +684,13 @@ bool open_frame(uc_engine* uc, const mem_region::MemRegionMap& map, bool x86,
     frame.runtime_function = entry_va;
     frame.function_begin = module.base + rf.begin;
     frame.function_end = module.base + rf.end;
+    // the classifier compares against record RVAs: track the bounds in RVA
+    // space too, unioned across the CHAININFO chain - a funclet fragment's
+    // scope records cover the fragment's pc range while the handler fields
+    // live on the parent entry, so a single-entry range would reject
+    // legitimate shared tables
+    std::uint64_t function_lo_rva = rf.begin;
+    std::uint64_t function_hi_rva = rf.end;
 
     auto info_va = module.base + rf.unwind_rva;
     UnwindInfo info{};
@@ -715,6 +722,8 @@ bool open_frame(uc_engine* uc, const mem_region::MemRegionMap& map, bool x86,
         }
         frame.function_begin = module.base + parent.begin;
         frame.function_end = module.base + parent.end;
+        function_lo_rva = (std::min)(function_lo_rva, static_cast<std::uint64_t>(parent.begin));
+        function_hi_rva = (std::max)(function_hi_rva, static_cast<std::uint64_t>(parent.end));
         info_va = module.base + parent.unwind_rva;
         if (!parse_unwind_info(uc, info_va, info)) {
             return false;
@@ -741,8 +750,8 @@ bool open_frame(uc_engine* uc, const mem_region::MemRegionMap& map, bool x86,
     frame.search_handler = (info.flags & 0x1) != 0; // UNW_FLAG_EHANDLER
     frame.cxx_handler = frame.language_handler != 0 &&
                         classify_language_handler(uc, map, frame.language_handler,
-                                                  frame.handler_data, frame.function_begin,
-                                                  frame.function_end) == HandlerKind::Cxx;
+                                                  frame.handler_data, function_lo_rva,
+                                                  function_hi_rva) == HandlerKind::Cxx;
     frame.opened = true;
     return true;
 }
@@ -1343,55 +1352,37 @@ StepResult step(uc_engine* uc, SehDispatchState& seh, bool x86, std::uint64_t te
                 frames.back().establisher = next;
             } else {
                 auto& frame = frames.back();
-                if (verdict == kExceptionContinueExecution) {
-                    return apply_guest_context(uc, seh, false);
-                }
-                if (verdict == kExceptionExecuteHandler) {
-                    if (frame.cxx_handler) {
-                        // C++ protocol: the real handler wrote its funclet
-                        // target into DISPATCHER_CONTEXT.TargetIp (+ the
-                        // ScopeIndex it wants echoed back on the unwind
-                        // re-call). Capture both - the shared per-layer
-                        // scratch block is about to be reused by the unwind
-                        // stagings.
-                        std::uint64_t target_ip = 0;
+                if (frame.cxx_handler) {
+                    // The staged callback is the frame's language handler:
+                    // its return is an EXCEPTION_DISPOSITION (excpt.h), not
+                    // the __except filter's {0, -1, 1} verdict set - 0 =
+                    // ContinueExecution (the handler rewrote the passed
+                    // CONTEXT), 1 = ContinueSearch, 2/3 = nested/collided
+                    // unwind. Decoding 1 as an accept here handed wrapper
+                    // accepts (the /GS cookie-check handlers return 1) a
+                    // resume they never earned and skipped every outer
+                    // handler. A handler that explicitly wrote
+                    // DISPATCHER_CONTEXT.TargetIp did name its own resume
+                    // target - honor that before the plain decode.
+                    std::uint64_t target_ip = 0;
+                    const bool target_read =
+                        read_guest(uc, frame.dispatcher_va + kDcTargetIpOffset, target_ip);
+                    if (target_read && target_ip != 0) {
                         std::uint32_t scope_index = 0;
-                        const bool read_ok =
-                            read_guest(uc, frame.dispatcher_va + kDcTargetIpOffset, target_ip) &&
-                            read_guest(uc, frame.dispatcher_va + kDcScopeIndexOffset, scope_index);
-                        if (read_ok && target_ip != 0) {
+                        if (read_guest(uc, frame.dispatcher_va + kDcScopeIndexOffset,
+                                       scope_index)) {
                             frame.target_state = scope_index;
-                            top.accept_jump_target = target_ip;
-                            top.accept_establisher = frame.establisher;
-                            top.accept_frame = frames.size() - 1;
-                        } else {
-                            // A wrapper accept with no named target: the /GS
-                            // frames' language handler validates the cookie and
-                            // returns EXCEPTION_EXECUTE_HANDLER without ever
-                            // touching DispatcherContext. OS parity (RtlUnwindEx
-                            // to this frame, TargetIp=NULL) unwinds the frame's
-                            // boundary and resumes at its return site - the
-                            // caller's instruction after the call - with the
-                            // frame's recovered callee-saved registers, the
-                            // "this call ended with the exception" shape the
-                            // Ldr guarded helpers are built around.
-                            const std::uint64_t ret_va = frame.establisher + frame.total;
-                            std::uint64_t ret = 0;
-                            if (!read_guest(uc, ret_va, ret) || ret == 0) {
-                                return finish_unhandled(seh);
-                            }
-                            top.accept_jump_target = ret;
-                            top.accept_establisher = ret_va + 8;
-                            top.accept_frame = frames.size() - 1;
                         }
-                    }
-                    top.unwind_cursor = 0;
-                    top.phase = Layer::Phase::Unwind;
-                } else {
-                    // ContinueSearch / NestedException
-                    if (frame.cxx_handler) {
-                        // no scope cursor to advance: the walk moves to the
-                        // caller frame
+                        top.accept_jump_target = target_ip;
+                        top.accept_establisher = frame.establisher;
+                        top.accept_frame = frames.size() - 1;
+                        top.unwind_cursor = 0;
+                        top.phase = Layer::Phase::Unwind;
+                    } else if (verdict == 0) {
+                        return apply_guest_context(uc, seh, false);
+                    } else {
+                        // ContinueSearch / NestedException / CollidedUnwind:
+                        // the walk moves to the caller frame
                         const std::uint64_t ret_va = frame.establisher + frame.total;
                         std::uint64_t ret = 0;
                         if (!read_guest(uc, ret_va, ret) || ret == 0) {
@@ -1399,6 +1390,19 @@ StepResult step(uc_engine* uc, SehDispatchState& seh, bool x86, std::uint64_t te
                         }
                         frames.push_back(
                             Frame{.pc = ret, .code = seh.code, .establisher = ret_va + 8});
+                    }
+                } else {
+                    // The staged callback is one scope record's __except
+                    // filter: the verdict is EXCEPTION_{CONTINUE_SEARCH(0),
+                    // CONTINUE_EXECUTION(-1), EXECUTE_HANDLER(1)}. The accept
+                    // targets were captured when the filter was staged (the
+                    // scope's JumpTarget), so the unwind pass owns the resume.
+                    if (verdict == kExceptionContinueExecution) {
+                        return apply_guest_context(uc, seh, false);
+                    }
+                    if (verdict == kExceptionExecuteHandler) {
+                        top.unwind_cursor = 0;
+                        top.phase = Layer::Phase::Unwind;
                     } else {
                         frame.scope_cursor += 1;
                     }

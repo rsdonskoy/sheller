@@ -168,6 +168,13 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
     }
     case BuiltinHandler::kAccept:
         break; // succeed with no side effects
+    case BuiltinHandler::kWaitAlertByThreadId:
+        // no timeout pointer: the uncontended wait completes immediately;
+        // with a timeout the alert never arrives in a single-threaded world
+        if (frame.rdx != 0) {
+            outcome.status = kStatusTimeout;
+        }
+        break;
     case BuiltinHandler::kAllocateMemory: {
         // NtAllocateVirtualMemory(ProcessHandle, *BaseAddress, ZeroBits,
         // *RegionSize, AllocationType, Protect): args in r10/rdx/r8/r9,

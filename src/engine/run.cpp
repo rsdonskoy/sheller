@@ -91,11 +91,13 @@ constexpr std::array<std::pair<std::string_view, syscalls::BuiltinHandler>, 23> 
     // The loader-lock/alert wait the Ldr init path spins on after an
     // exception-driven continuation (x64_hello pinned: 230k rejections of
     // 0x1c9 in the retry loop). The pinned world is single-threaded by
-    // construction: no other thread can post an alert, so the uncontended
-    // wait completes immediately with STATUS_SUCCESS - the deterministic
-    // desktop answer. A denial (the old default ACCESS_DENIED) makes the
-    // caller retry forever.
-    {"NtWaitForAlertByThreadId", syscalls::BuiltinHandler::kAccept},
+    // construction: the loader-lock caller passes no timeout, so the
+    // uncontended wait completes immediately with STATUS_SUCCESS - the
+    // deterministic desktop answer. Timed waits answer STATUS_TIMEOUT (the
+    // alert never arrives), matching a real expiry's removal path. A
+    // denial (the old default ACCESS_DENIED) makes the caller retry
+    // forever.
+    {"NtWaitForAlertByThreadId", syscalls::BuiltinHandler::kWaitAlertByThreadId},
     // Loader-initiated event/handle objects (the shell corpus's init chain).
     // Committed after every existing seed (see kDeferredSeedNames): a name
     // that resolves onto an occupied number must leave that policy alone.

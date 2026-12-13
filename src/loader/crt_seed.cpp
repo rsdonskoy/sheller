@@ -164,22 +164,34 @@ std::size_t seed_crt_globals(LoadedModule& module, const std::uint64_t determini
     //    zero Flink reads as a bogus entry pointer whose [entry-0x70+0x108]
     //    fields the hash walk dereferences (the pinned x64_hello fault at
     //    the RtlEqualUnicodeString-neighboring hash walk, 2026-12-13). Seed
-    //    each zero bucket to its own address - the canonical empty list -
-    //    with the same zero guard: a corpus refresh that moved or
-    //    initialized the table turns into a skip.
+    //    only a fully zero table (both links of every bucket): a corpus
+    //    refresh that moved the table and left stale nonzero data at the
+    //    pinned RVA turns into a skip. A refresh that leaves fresh zeros
+    //    there would still be seeded - the same pinned-RVA exposure the
+    //    ucrtbase slot seams below carry.
     if (module_name == "ntdll.dll" && is_pe32_plus) {
         constexpr std::uint64_t kNtdllHashTableRva = 0x165020;
         constexpr std::size_t kNtdllHashTableBuckets = 32;
-        for (std::size_t bucket = 0; bucket < kNtdllHashTableBuckets; ++bucket) {
+        bool all_zero = true;
+        for (std::size_t bucket = 0; bucket < kNtdllHashTableBuckets && all_zero; ++bucket) {
             const std::uint64_t entry_rva =
                 kNtdllHashTableRva + static_cast<std::uint64_t>(bucket) * 16;
-            std::uint64_t flink = 0;
-            if (!image.u64(entry_rva, flink) || flink != 0) {
-                continue;
+            for (std::uint64_t link_rva = entry_rva; link_rva < entry_rva + 16; link_rva += 8) {
+                std::uint64_t link = 0;
+                if (!image.u64(link_rva, link) || link != 0) {
+                    all_zero = false;
+                    break;
+                }
             }
-            const std::uint64_t self_va = module.base + entry_rva;
-            writes += image.write64(entry_rva, self_va) ? 1 : 0;
-            writes += image.write64(entry_rva + 8, self_va) ? 1 : 0;
+        }
+        if (all_zero) {
+            for (std::size_t bucket = 0; bucket < kNtdllHashTableBuckets; ++bucket) {
+                const std::uint64_t entry_rva =
+                    kNtdllHashTableRva + static_cast<std::uint64_t>(bucket) * 16;
+                const std::uint64_t self_va = module.base + entry_rva;
+                writes += image.write64(entry_rva, self_va) ? 1 : 0;
+                writes += image.write64(entry_rva + 8, self_va) ? 1 : 0;
+            }
         }
     }
     if (module_name != "ucrtbase.dll" || !is_pe32_plus) {
