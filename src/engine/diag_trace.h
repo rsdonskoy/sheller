@@ -106,6 +106,26 @@ inline std::string_view sample_window_spec()
     return spec;
 }
 
+// Sample-image data probes ([win]): SHELLER_SAMPLE_DATA_PROBES carries
+// comma-separated tokens "rva" or "rva>off" - each names a sample-image
+// .data slot to dump (four qwords per [win] hit), optionally after one
+// pointer dereference plus a byte offset ("0x8d3b0>0x98" = [[0x8d3b0]+0x98]).
+inline std::string_view sample_data_probe_spec()
+{
+    static const std::string_view spec = [] {
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996) // the cached getenv is the point of these switches
+#endif
+        const char* const value = std::getenv("SHELLER_SAMPLE_DATA_PROBES");
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+        return value == nullptr ? std::string_view{} : std::string_view{value};
+    }();
+    return spec;
+}
+
 // Code-hook registration surface ([hookinv]): the trap/stub half at apply time
 // and the intercept/window half at hook registration, once per run. The two
 // lines sum to the chain unicorn scans for every covered instruction, which is

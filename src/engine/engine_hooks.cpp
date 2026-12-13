@@ -5,8 +5,10 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstring>
 #include <format>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -670,6 +672,102 @@ void on_sample_window_code(uc_engine* const uc, const std::uint64_t address, con
                r9, r12, r13, ret, read_qword(rcx), read_qword(rcx + 8), read_qword(rcx + 0x10),
                read_qword(rcx + 0x18), read_qword(rdx), read_qword(rdx + 8), read_qword(rdx + 0x10),
                read_qword(rdx + 0x18), read_bytes(read_qword(rcx)), read_bytes(read_qword(rdx)));
+    // Data probes: every [win] hit also renders the env-listed chains, four
+    // qwords per chain per hit. Chain forms: "rva>off>off..." (each '>'
+    // dereferences then adds), and "$reg+off" / "$reg" (register-anchored,
+    // e.g. "$rsp+0x150" dumps a caller-frame container at the hooked rip).
+    const std::string_view probes = diag::sample_data_probe_spec();
+    if (!probes.empty()) {
+        const auto reg_base = [&state, rsp, rcx, rdx,
+                               r13](const std::string_view name) -> std::optional<std::uint64_t> {
+            if (name == "rsp") {
+                return rsp;
+            }
+            if (name == "rcx") {
+                return rcx;
+            }
+            if (name == "rdx") {
+                return rdx;
+            }
+            if (name == "r13") {
+                return r13;
+            }
+            if (name == "sample") {
+                return state->diag_sample_base;
+            }
+            return std::nullopt;
+        };
+        std::size_t begin = 0;
+        while (begin <= probes.size()) {
+            const auto comma = probes.find(',', begin);
+            const auto token = probes.substr(
+                begin, comma == std::string_view::npos ? std::string_view::npos : comma - begin);
+            const auto skip = [](const std::string_view text) {
+                return text.starts_with("0x") || text.starts_with("0X") ? text.substr(2) : text;
+            };
+            std::uint64_t at = 0;
+            bool valid = false;
+            if (token.starts_with('$')) {
+                // "$reg[+off][>off]...": register base, then either a raw
+                // offset add ('+') or a deref-then-add ('>').
+                std::size_t name_end = 1;
+                while (name_end < token.size() && token[name_end] != '+' &&
+                       token[name_end] != '>') {
+                    ++name_end;
+                }
+                const auto base = reg_base(token.substr(1, name_end - 1));
+                if (base.has_value()) {
+                    at = *base;
+                    valid = true;
+                    std::size_t cursor = name_end;
+                    while (cursor < token.size()) {
+                        const auto kind = token[cursor];
+                        std::size_t next = cursor + 1;
+                        while (next < token.size() && token[next] != '+' && token[next] != '>') {
+                            ++next;
+                        }
+                        const auto text = skip(token.substr(cursor + 1, next - cursor - 1));
+                        std::uint64_t value = 0;
+                        std::from_chars(text.data(), text.data() + text.size(), value, 16);
+                        if (kind == '>') {
+                            at = read_qword(at) + value;
+                        } else {
+                            at += value;
+                        }
+                        cursor = next;
+                    }
+                }
+            } else {
+                at = state->diag_sample_base;
+                valid = true;
+                std::size_t cursor = 0;
+                while (cursor <= token.size()) {
+                    const auto gt = token.find('>', cursor);
+                    const auto part =
+                        token.substr(cursor, gt == std::string_view::npos ? std::string_view::npos
+                                                                          : gt - cursor);
+                    const auto text = skip(part);
+                    std::uint64_t value = 0;
+                    std::from_chars(text.data(), text.data() + text.size(), value, 16);
+                    at = read_qword(at) + value;
+                    if (gt == std::string_view::npos) {
+                        break;
+                    }
+                    cursor = gt + 1;
+                }
+            }
+            if (valid) {
+                diag::emit(sheller::log::level::kDebug, true,
+                           "[win] probe {} at=0x{:x} =0x{:x},0x{:x},0x{:x},0x{:x}", token, at,
+                           read_qword(at), read_qword(at + 8), read_qword(at + 0x10),
+                           read_qword(at + 0x18));
+            }
+            if (comma == std::string_view::npos) {
+                break;
+            }
+            begin = comma + 1;
+        }
+    }
 }
 
 // rdtsc environment semantics: the fixed-delta clock reads
