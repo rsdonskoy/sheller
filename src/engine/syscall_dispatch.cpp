@@ -342,17 +342,30 @@ syscalls::SyscallOutcome dispatch_one_syscall(SyscallRunState* state, uc_engine*
         return outcome;
     }; // dispatch_and_apply
 
+    // The catch handlers must not throw AND must not risk throwing: a
+    // diagnostic is worth less than the replay. log::write takes the facade's
+    // mutex (std::scoped_lock, which can throw std::system_error) before its
+    // own sink containment begins, so even the log call is not
+    // exception-free under a still-exhausted heap. On the heap-exhaustion path
+    // emit nothing at all and answer the status; the generic path logs through
+    // the facade (whose sink throw is already contained) only when the failure
+    // is not itself a heap exhaustion.
     syscalls::SyscallOutcome outcome;
     try {
         outcome = dispatch_and_apply();
     } catch (const std::bad_alloc&) {
-        sheller::log::write(sheller::log::level::kError,
-                            "syscall handler exhausted the host heap: the call is rejected");
+        // No allocation, no logging: this is the exhausted-heap path, and the
+        // only safe action is to answer.
         outcome =
             syscalls::SyscallOutcome{.status = syscalls::kStatusInvalidParameter, .rejected = true};
     } catch (...) {
-        sheller::log::write(sheller::log::level::kError,
-                            "syscall handler threw: the call is rejected");
+        try {
+            sheller::log::write(sheller::log::level::kError,
+                                "syscall handler threw: the call is rejected");
+        } catch (...) {
+            // A throwing logger must not turn a contained failure into a
+            // process-ending one; the status below is the answer either way.
+        }
         outcome =
             syscalls::SyscallOutcome{.status = syscalls::kStatusInvalidParameter, .rejected = true};
     }

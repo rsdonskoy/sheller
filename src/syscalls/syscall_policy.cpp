@@ -505,7 +505,7 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         outcome.file_io_status = frame.r9;
         outcome.file_objattr = frame.r8;
         break;
-    case BuiltinHandler::kReadFile:
+    case BuiltinHandler::kReadFile: {
         // NtReadFile(FileHandle=rcx, Event=rdx, Apc=r8, ApcCtx=r9,
         // IoStatusBlock=[rsp+0x28], Buffer=[rsp+0x30], Length=[rsp+0x38],
         // ...): the engine serves host file bytes into the buffer and fills
@@ -515,8 +515,18 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         // The legacy IOSB write targets the slot itself.
         outcome.read_io_status = frame.rsp + kStackArgsOffset;
         static_cast<void>(read_stack_argument(uc, frame, 1, outcome.read_buffer)); // Buffer
-        static_cast<void>(read_stack_argument(uc, frame, 2, outcome.read_length)); // Length
+        // Length is a ULONG like NtWriteFile's: read four bytes, not the qword.
+        // A qword read would take the padding above it into the count and ask
+        // the engine to serve (and advance the file offset by) more than the
+        // caller requested - the same slot-width defect as the write path.
+        std::uint32_t read_length = 0;
+        if (!read_stack_argument_u32(uc, frame, 2, read_length)) {
+            outcome.status = kStatusAccessViolation;
+            break;
+        }
+        outcome.read_length = read_length;
         break;
+    }
     case BuiltinHandler::kQueryInformationFile:
         // NtQueryInformationFile(FileHandle=rcx, IoStatusBlock=rdx,
         // FileInformation=r8, Length=r9, Class=[rsp+0x28]): the engine

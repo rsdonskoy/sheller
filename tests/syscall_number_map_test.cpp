@@ -282,7 +282,7 @@ TEST(PolicySemanticDispatch, OpenThreadTokenRejectsWithNativeNoToken)
 // NtWriteFile's Length is a ULONG carried in the low half of a stack slot. The
 // handler must read that width, not the whole qword: a console write of 483
 // bytes sits in slot 0x2ea000001e3 (upper half = the neighbouring ByteOffset
-// pointer/padding), and a qword read turned it into a ~2.9 TiB host allocation
+// padding), and a qword read turned it into a ~2.9 TiB host allocation
 // (STATUS-less std::bad_alloc, process exit 0xE06D7363). The contract: the
 // four-byte value is served verbatim and the bytes reach the sink.
 TEST(SyscallWriteFileLength, ReadsLengthAtItsOwnUlWidth)
@@ -424,6 +424,41 @@ TEST(SyscallWriteFileLength, CapEdgeIsInclusiveAndTheNextByteRefused)
     outcome = syscalls::dispatch_syscall(table, uc, frame, sink);
     EXPECT_EQ(outcome.status, syscalls::kStatusInvalidParameter);
     EXPECT_EQ(sink_bytes, 0U);
+    uc_close(uc);
+}
+
+// Zero-length semantics, pinned: a zero Length succeeds without touching
+// Buffer, even when the rest of the argument window past the Length slot is
+// unmapped. The pre-fix path required all five slots readable even for a
+// zero-byte write; this records the intended narrowing of that requirement - a
+// zero write has no Buffer to validate, so only the Length slot must be read.
+TEST(SyscallWriteFileLength, ZeroLengthSucceedsWithoutTouchingBuffer)
+{
+    uc_engine* uc = nullptr;
+    ASSERT_EQ(uc_open(UC_ARCH_X86, UC_MODE_64, &uc), UC_ERR_OK);
+    // Only the Length slot's page is mapped; ByteOffset/Key past it are not.
+    constexpr std::uint64_t kRsp = 0x7FF900001000;
+    ASSERT_EQ(uc_mem_map(uc, 0x7FF900000000, 0x10000, UC_PROT_ALL), UC_ERR_OK);
+    const std::uint32_t zero = 0;
+    ASSERT_EQ(uc_mem_write(uc, kRsp + 0x38, &zero, sizeof zero), UC_ERR_OK); // Length = 0
+    // A buffer pointer that would fault if dereferenced.
+    const std::uint64_t bad_buffer = 0x500000;
+    ASSERT_EQ(uc_mem_write(uc, kRsp + 0x30, &bad_buffer, sizeof bad_buffer), UC_ERR_OK);
+
+    std::size_t sink_calls = 0;
+    const syscalls::WriteSink sink{&sink_calls,
+                                   [](void* context, const std::uint8_t*, std::size_t) {
+                                       ++*static_cast<std::size_t*>(context);
+                                   }};
+    syscalls::PolicyTable table;
+    table.set_builtin(0x1234, syscalls::BuiltinHandler::kWriteFile);
+    syscalls::SyscallFrame frame{};
+    frame.number = 0x1234;
+    frame.rcx = 0xc;
+    frame.rsp = kRsp;
+    const auto outcome = syscalls::dispatch_syscall(table, uc, frame, sink);
+    EXPECT_EQ(outcome.status, syscalls::kStatusSuccess);
+    EXPECT_EQ(sink_calls, 0U);
     uc_close(uc);
 }
 

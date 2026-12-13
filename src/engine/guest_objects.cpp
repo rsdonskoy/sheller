@@ -749,19 +749,34 @@ void apply_create_file(SyscallRunState& state, uc_engine* uc,
             outcome.status = syscalls::kStatusObjectNameNotFound;
             return;
         }
-        file.content.resize(static_cast<std::size_t>(file_size));
+        // Re-measure on the OPEN handle: the path can be swapped between
+        // file_size and the open, so the pre-open size is only a hint. A file
+        // that grew past the cap is refused here, and the allocation is sized
+        // from the opened stream (seek to end), never the stale path size.
+        in.seekg(0, std::ios::end);
+        const auto opened_size = in.tellg();
+        if (opened_size < 0) {
+            outcome.status = syscalls::kStatusObjectNameNotFound;
+            return;
+        }
+        if (static_cast<std::uint64_t>(opened_size) > kMaxSectionBytes) {
+            outcome.status = syscalls::kStatusNoMemory;
+            return;
+        }
+        in.seekg(0, std::ios::beg);
+        file.content.resize(static_cast<std::size_t>(opened_size));
         if (!file.content.empty()) {
             in.read(reinterpret_cast<char*>(file.content.data()),
                     static_cast<std::streamsize>(file.content.size()));
             const auto got = static_cast<std::size_t>(in.gcount());
-            // gcount < the declared size with no EOF means the read was cut
-            // short by an error (a device, permission revocation); treat it as
-            // a failed open rather than serving a partial file.
+            // A short read is served only for a genuine EOF (a concurrent
+            // truncate between seek and read); any other short read is an I/O
+            // failure and is refused rather than published as a partial file.
             if (got < file.content.size() && !in.eof()) {
                 outcome.status = syscalls::kStatusObjectNameNotFound;
                 return;
             }
-            file.content.resize(got); // a concurrent truncate keeps only what was read
+            file.content.resize(got);
         }
     }
     state.files.push_back(std::move(file));
