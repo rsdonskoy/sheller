@@ -684,10 +684,16 @@ import/export directories) after any rebuild and update the acceptance
 test. Suites: `dll_admission` (system-dependency admission + staged-runner
 real-loader smoke), `dll_e2e` (capture → unpack acceptance, the xfer=1
 stop face, and the cross-process report pin
-`DllE2E.ReplayReportIsIdenticalAcrossProcesses`: one container, two
-independent `run --from-snapshot --report` processes, byte-identical
-reports - no wall clock, compared only after the deterministic
-`terminated=1` stop), and `dll_capture_e2e` (the live-capture replay chain:
+`DllE2E.ReplayReportIsIdenticalAcrossProcesses`: the container is built on
+the constructed route - `run tests/packed.dll --system-modules
+<tests/corpus/real_dll/x64> --system-modules-fallback --save-snapshot` -
+and two independent `run --from-snapshot --report` processes must then write
+byte-identical reports, no wall clock, compared only after the
+deterministic `terminated=1` stop; the test also asserts the DllMain
+guest-stdout marker, `exit=0x5a`, and the exact module-source provenance
+set (`directory-derived` / `directory-real-bytes` / one marked
+`fallback-synthetic`), and skips when the pinned corpus is absent), and
+`dll_capture_e2e` (the live-capture replay chain:
 --guest-stdout marker, saved-snapshot round trip, esp miss closing the run,
 plus the artifact-chain pin
 `DllCaptureE2E.ReplayArtifactsAreIdenticalAcrossProcesses`: the resident

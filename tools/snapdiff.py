@@ -41,6 +41,11 @@ REGION_RECORD_SIZE = 8 + 8 + 4 + 4 + 1  # base | size | prot | type | content fl
 CLOCK_MARKER = b"CLKPOLICY1"
 SOURCES_MARKER = b"MODSRC1"
 PENDING_MARKER = b"PENDMOD1"
+# Engine reader bounds (src/runtime/capture/snapshot_codec.cpp): a table above
+# 256 rows, or a row whose name length leaves 1..260, is a malformed block.
+MAX_SOURCES_COUNT = 256
+MAX_SOURCE_NAME_BYTES = 260
+SOURCES_ROW_FIXED_SIZE = 13
 
 
 @dataclass
@@ -109,25 +114,33 @@ def parse_trailing(data: bytes) -> tuple[bytes | None, bytes | None, list | None
         clock = rest[:total]
         rest = rest[total:]
     if rest.startswith(SOURCES_MARKER):
-        count = struct.unpack_from("<I", rest, len(SOURCES_MARKER))[0]
-        at = len(SOURCES_MARKER) + 4
+        # The count read itself needs its four bytes: a bare marker is a
+        # truncated block, not a parse failure that may escape as a
+        # struct.error traceback (which would read as a DIFF verdict).
+        count_at = len(SOURCES_MARKER)
+        at = count_at + 4
         rows: list[tuple[str, int, int]] = []
-        ok = True
-        for _ in range(count):
-            if at + 4 > len(rest):
+        ok = at <= len(rest)
+        count = struct.unpack_from("<I", rest, count_at)[0] if ok else 0
+        if count > MAX_SOURCES_COUNT:
+            ok = False
+        for _ in range(count if ok else 0):
+            # Row layout (include/sheller/snapshot.h): the 13-byte fixed
+            # prefix {name_len u32 | base u64 | source u8} comes first, the
+            # name bytes ride after the whole prefix - never between
+            # name_len and base.
+            if at + SOURCES_ROW_FIXED_SIZE > len(rest):
                 ok = False
                 break
             name_len = struct.unpack_from("<I", rest, at)[0]
-            at += 4
-            if at + name_len + 8 + 1 > len(rest):
+            base = struct.unpack_from("<Q", rest, at + 4)[0]
+            source = rest[at + 12]
+            at += SOURCES_ROW_FIXED_SIZE
+            if name_len == 0 or name_len > MAX_SOURCE_NAME_BYTES or at + name_len > len(rest):
                 ok = False
                 break
             name = rest[at : at + name_len].decode("utf-8", "replace")
             at += name_len
-            base = struct.unpack_from("<Q", rest, at)[0]
-            at += 8
-            source = rest[at]
-            at += 1
             rows.append((name, base, source))
         if ok:
             sources = rows

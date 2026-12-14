@@ -106,8 +106,10 @@ inline constexpr std::uint32_t kClockPayloadSize =
     static_cast<std::uint32_t>(kClockBlockSize - kClockBaseTscOffset);
 
 // v3 trailing module-source block (the host-route provenance table):
-// marker | count (u32) | count rows of { name_len (u32) | name (UTF-8,
-// folded, with extension) | base (u64) | source (u8) }. Field-level
+// marker | count (u32) | count rows of { name_len (u32) | base (u64) |
+// source (u8) | name (UTF-8, folded, with extension) } - the 13-byte row
+// prefix (name_len, base, source) is fixed-size and precedes the name, the
+// name is never interleaved into the prefix. Field-level
 // little-endian, like every other block. Written by the Windows host
 // capture so a photographed world's system-module provenance rides in
 // the container; the last trailing block, after the clock block. The

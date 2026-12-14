@@ -64,6 +64,127 @@ class SnapshotClockRegression(unittest.TestCase):
                 self.assertEqual(caught.exception.code, "kBadPending")
 
 
+class SnapshotSourcesRegression(unittest.TestCase):
+    """The v3 module-source table (MODSRC1): the strict-shape twin of the
+    engine reader. Row wire order is the 13-byte fixed prefix {name_len u32,
+    base u64, source u8} then the name - the name never sits between
+    name_len and base. Provenance only: it never enters the world diff."""
+
+    def read_tail(self, tail):
+        body = (wd.SNAPSHOT_MAGIC + struct.pack("<IB3xI4x", 3, 64, 0)
+                + bytes(wd.REGISTERS_SIZE + wd.METADATA_SIZE))
+        with patch("builtins.open", return_value=io.BytesIO(body + tail)):
+            return wd.read_snapshot("memory.snap")
+
+    def clock(self):
+        return wd.CLOCK_MARKER + struct.pack(
+            "<II6Q6I", 1, 72, 0, 150000, 16, 10000000,
+            0, 625, 1, 100, 24000000, 2400, 2400, 100)
+
+    def sources(self, rows=((b"ntdll.dll", 0x180000000, 1),)):
+        out = wd.SOURCES_MARKER + struct.pack("<I", len(rows))
+        for name, base, source in rows:
+            out += struct.pack("<IQB", len(name), base, source) + name
+        return out
+
+    def test_absence_and_empty_table_are_distinct_and_legal(self):
+        # Clock-only file: the block is absent, the stream stays untouched.
+        absent = self.read_tail(self.clock())
+        self.assertIsNone(absent.sources)
+        # Count 0 is a legal empty table, not absence.
+        empty = self.read_tail(self.clock() + self.sources(rows=()))
+        self.assertEqual(empty.sources, [])
+
+    def test_row_wire_order_is_prefix_then_name(self):
+        world = self.read_tail(self.clock() + self.sources())
+        self.assertEqual(world.sources,
+                         [{"name": "ntdll.dll", "base": 0x180000000, "source": 1}])
+
+    def test_refusals_match_engine_codes(self):
+        good = self.sources()
+        # A sources-like first byte commits to the strict parse: the bad
+        # marker and every shape violation name kBadSources, every cut names
+        # kTruncated - none may fall through to kBadClock. These are the
+        # tool's codes: the engine's loader-level EOF check reports a
+        # post-block leftover as kBadSnapshot, which the tool has no layer
+        # for, so a leftover is reported here as the block it follows.
+        # A first byte that is not 'M' is a different case entirely: the
+        # block reads as absent and the leftover is kBadClock (asserted
+        # last), because absence is decided by that one byte.
+        for tail, expected in (
+                (b"M", "kTruncated"),
+                (b"MODSR", "kTruncated"),
+                (b"MODSRC2" + struct.pack("<I", 0), "kBadSources"),
+                (wd.SOURCES_MARKER, "kTruncated"),
+                (wd.SOURCES_MARKER + struct.pack("<I", 257), "kBadSources"),
+                (wd.SOURCES_MARKER + struct.pack("<I", 1) + b"\x09\x00", "kTruncated"),
+                (wd.SOURCES_MARKER + struct.pack("<I", 1)
+                 + struct.pack("<IQB", 0, 0x180000000, 1), "kBadSources"),
+                (wd.SOURCES_MARKER + struct.pack("<I", 1)
+                 + struct.pack("<IQB", 261, 0x180000000, 1) + b"x" * 261, "kBadSources"),
+                (wd.SOURCES_MARKER + struct.pack("<I", 1)
+                 + struct.pack("<IQB", 9, 0x180000000, 1) + b"ntdll", "kTruncated"),
+                (good + b"X", "kBadSources"),
+                (b"MODSRC1" + struct.pack("<I", 1) + struct.pack("<I", 9),
+                 "kTruncated"),
+                (b"XODSRC1", "kBadClock")):
+            with self.subTest(tail=tail, expected=expected):
+                with self.assertRaises(wd.SnapshotError) as caught:
+                    self.read_tail(self.clock() + tail)
+                self.assertEqual(caught.exception.code, expected)
+
+    def test_sources_are_provenance_only_in_the_diff(self):
+        # Exclusion, proved rather than inferred: wrap both worlds so that
+        # READING `.sources` raises. A diff pipeline that completes without
+        # raising was proven never to consult the table. (An earlier version
+        # compared the entries of two zero-region worlds, i.e. two identical
+        # *unresolvable* lists - it could not fail whichever way the tool
+        # behaved, and a plain sentinel object would not have helped either:
+        # reading `.sources` would merely return the sentinel.)
+        class NoSources:
+            def __init__(self, world):
+                self._world = world
+
+            def __getattr__(self, name):
+                if name == "sources":
+                    raise AssertionError("world diff consulted module sources")
+                return getattr(self._world, name)
+
+        world_a = self.read_tail(self.clock() + self.sources())
+        world_b = self.read_tail(self.clock() + self.sources())
+        diff = wd.Diff(NoSources(world_a), NoSources(world_b))
+        diff.build_module_sets()
+        diff.align()
+        diff.diff_images()
+        diff.diff_infrastructure()
+        diff.diff_pending()
+
+        # Rendering is the one stage that MAY read the table: it reports the
+        # per-side provenance without touching world entries.
+        rows_a = ((b"ntdll.dll", 0x180000000, 1), (b"user32.dll", 0x7FF0000, 0))
+        rows_b = ((b"user32.dll", 0x7FF0000, 4), (b"ntdll.dll", 0x180000000, 3))
+        dirty_a = self.read_tail(self.clock() + self.sources(rows_a))
+        dirty_b = self.read_tail(self.clock() + self.sources(rows_b))
+        diff_dirty = wd.Diff(dirty_a, dirty_b)
+        diff_dirty.build_module_sets()
+        diff_dirty.align()
+        diff_dirty.diff_images()
+        diff_dirty.diff_infrastructure()
+        diff_dirty.diff_pending()
+        # main() stamps the input digests; the renderer reports them.
+        diff_dirty.capture_sha256 = "a" * 64
+        diff_dirty.crafted_sha256 = "b" * 64
+        report = json.loads(wd.render_report(diff_dirty, None))
+        self.assertFalse(report["module_sources"]["equal"])
+        self.assertEqual(report["module_sources"]["capture"][0]["name"], "ntdll.dll")
+        self.assertEqual(report["module_sources"]["crafted"][0]["source"], 4)
+        diff_same = wd.Diff(dirty_a, dirty_a)
+        diff_same.capture_sha256 = "a" * 64
+        diff_same.crafted_sha256 = "a" * 64
+        report_aa = json.loads(wd.render_report(diff_same, None))
+        self.assertTrue(report_aa["module_sources"]["equal"])
+
+
 class WorldDiffRegression(unittest.TestCase):
     def classify(self, slot_a, slot_b):
         modules_a = [{"name": "foo.dll", "base": 0x3000, "size": 0x1000},

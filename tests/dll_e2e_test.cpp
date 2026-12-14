@@ -3,10 +3,13 @@
 // .unp whose entry point matches the upx -d reference (0x13E4) with the DLL
 // flag intact and an import table matching the same reference (same modules,
 // same by-name symbol sets), and --stop xfer=1 must stop at the stub's
-// post-restore jump to that entry (the OEP dump stop). The live-capture
-// replay chain lives in dll_capture_e2e_test.cpp: the captured world's
-// payload is machine-sensitive past the OEP (the per-process entropy
-// family), so those tests run outside the shared CI runners.
+// post-restore jump to that entry (the OEP dump stop). The cross-process
+// replay-determinism case builds its container on the constructed route
+// (pinned corpus directory, no host photograph) because a captured world is
+// host-sensitive by contract. The live-capture replay chain lives in
+// dll_capture_e2e_test.cpp: the captured world's payload is
+// machine-sensitive past the OEP (the per-process entropy family), so those
+// tests run outside the shared CI runners.
 
 #include <gtest/gtest.h>
 
@@ -24,6 +27,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -64,6 +68,118 @@ std::string run_and_capture(std::string_view args)
 fs::path packed_dll()
 {
     return fs::path{SHELLER_SAMPLE_PACKED_DLL_PATH};
+}
+
+// The pinned system-module corpus for the constructed route: the operator
+// override wins, otherwise the tree's corpus next to the packed samples.
+// An absent or incomplete corpus is a skip, never a silent fallback to a
+// host-derived world - that host-sensitive face is exactly what the
+// determinism test below exists to leave. The override is honoured only when
+// it resolves to a directory, mirroring the CLI's own lookup; otherwise a
+// stale variable would skip the case on a host whose in-tree corpus is fine.
+fs::path pinned_system_module_corpus()
+{
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996) // getenv is fine in a test
+#endif
+    const char* env = std::getenv("SHELLER_REALDLL_DIR");
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+    std::error_code ec;
+    if (env != nullptr && *env != '\0' && fs::is_directory(env, ec) && !ec) {
+        return fs::path{env};
+    }
+    return packed_dll().parent_path() / "corpus" / "real_dll" / "x64";
+}
+
+bool has_required_corpus_files(const fs::path& dir)
+{
+    for (const auto* name :
+         {"ntdll.dll", "kernel32.dll", "kernelbase.dll", "ucrtbase.dll", "apiset-map.bin"}) {
+        std::error_code ec;
+        if (!fs::is_regular_file(dir / name, ec) || ec) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The module-source table of one behavior report as the exact sorted set of
+// rendered rows. The report is one line of JSON and the table is a flat
+// array of {"module":...,"source":...} objects; the scanner tracks string
+// quoting and escapes so a ']' or '}' inside a name cannot truncate the
+// array, and any unconsumed content fails the caller instead of letting a
+// fifth row silently vanish from the compare. std::nullopt = unparseable.
+std::optional<std::vector<std::string>> module_source_rows(const std::vector<std::uint8_t>& report)
+{
+    const std::string text(reinterpret_cast<const char*>(report.data()), report.size());
+    const auto key = std::string{"\"module_sources\":["};
+    const auto at = text.find(key);
+    if (at == std::string::npos) {
+        return std::nullopt;
+    }
+    const auto begin = at + key.size();
+    const auto is_space = [](const char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+    };
+    std::vector<std::string> rows;
+    auto i = begin;
+    while (i < text.size()) {
+        if (is_space(text[i]) || text[i] == ',') {
+            ++i;
+            continue;
+        }
+        if (text[i] == ']') {
+            break; // the array closed with nothing left over
+        }
+        if (text[i] != '{') {
+            return std::nullopt;
+        }
+        // One object, quote-aware; a nested object would be a shape this
+        // renderer never emits and must not be silently flattened.
+        const auto start = i;
+        auto depth = 0;
+        auto in_string = false;
+        auto escaped = false;
+        for (; i < text.size(); ++i) {
+            const char c = text[i];
+            if (in_string) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    in_string = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                in_string = true;
+            } else if (c == '{') {
+                ++depth;
+            } else if (c == '}') {
+                --depth;
+                if (depth == 0) {
+                    ++i;
+                    break;
+                }
+                if (depth < 0) {
+                    return std::nullopt;
+                }
+            }
+        }
+        if (in_string || depth != 0) {
+            return std::nullopt;
+        }
+        rows.push_back(text.substr(start, i - start));
+    }
+    if (i >= text.size() || text[i] != ']') {
+        return std::nullopt; // the array never closed
+    }
+    std::sort(rows.begin(), rows.end());
+    return rows;
 }
 
 std::vector<std::uint8_t> read_bytes(const fs::path& path)
@@ -196,40 +312,84 @@ TEST(DllE2E, Xfer1StopsAtTheOepTransfer)
     EXPECT_TRUE(fs::exists(output)); // the OEP-face dump
 }
 
-// The captured-world replay is a pure function of (container bytes, engine,
-// options): two independent CLI processes replaying one container must write
-// byte-identical reports. The per-process entropy leak used to flap this red
-// across ctest rounds before it was adopted into the deterministic answer
-// face. Pin
-// discipline: no wall clock is set (a timeout-driven stop is a
-// nondeterministic abort and the engine never arms one at 0 ms), and the
-// compare runs only after the deterministic termination (terminated=1).
+// The constructed-world replay is a pure function of (container bytes,
+// engine, options): two independent CLI processes replaying one container
+// must write byte-identical reports. The container is built on the
+// constructed route (pinned corpus directory + explicit fallback) rather
+// than photographed from this host: capture stays host-sensitive by contract
+// (issue: the captured world drifts across hosts), so cross-process identity
+// is claimed only over a given container, and the container this test gives
+// the two processes is pinned and host-independent. Pin discipline: no wall
+// clock is set (a timeout-driven stop is a nondeterministic abort and the
+// engine never arms one at 0 ms), and the compare runs only after the
+// deterministic termination (terminated=1).
 TEST(DllE2E, ReplayReportIsIdenticalAcrossProcesses)
 {
     const auto dir = sheller_test::temp_path("sheller_dll_e2e_determinism");
     fs::create_directories(dir);
-    const auto snap = dir / "packed_dll_v2.snap";
-    ASSERT_EQ(run_and_capture(
-                  std::format("capture \"{}\" -o \"{}\"", packed_dll().string(), snap.string()))
-                  .substr(0, 1),
-              "0");
+    const auto corpus = pinned_system_module_corpus();
+    if (!has_required_corpus_files(corpus)) {
+        GTEST_SKIP() << std::format(
+            "pinned system-module corpus missing or incomplete at \"{}\" (need ntdll.dll, "
+            "kernel32.dll, kernelbase.dll, ucrtbase.dll, apiset-map.bin; refresh with "
+            "tools/corpus/check_corpus.py)",
+            corpus.string());
+    }
+    const auto snap = dir / "packed_dll_v3.snap";
+    // The construction: run the packed DLL against the pinned corpus and
+    // save the container. --system-modules-fallback is on because the x64
+    // corpus documents its user32.dll gap; the fallback row must show up
+    // marked in the provenance table below.
+    const auto build =
+        run_and_capture(std::format("run \"{}\" --system-modules \"{}\" --system-modules-fallback "
+                                    "--save-snapshot \"{}\" --guest-stdout -b 0M --timeout-ms 0",
+                                    packed_dll().string(), corpus.string(), snap.string()));
+    ASSERT_EQ(build.substr(0, build.find('|')), "0") << build;
+    // exit=0x5a alone cannot prove DllMain ran (the runner stub never checks
+    // LoadLibraryW's return value): the guest-stdout marker is the DllMain
+    // evidence, and terminated=1 says the run ended on the deterministic
+    // stop rather than a budget cut. Both are matched with their delimiters:
+    // "exit=0x5a" would also accept "exit=0x5a0".
+    EXPECT_NE(build.find("hello world from dllmain"), std::string::npos) << build;
+    EXPECT_NE(build.find("terminated=1 exit=0x5a "), std::string::npos) << build;
     ASSERT_TRUE(fs::exists(snap));
+    // The replays pin the same end the construction reached: two runs that
+    // agree on a *different* exit code are identical to each other but not
+    // the container's contract, so the anchor is asserted on each replay as
+    // well as the byte compare below.
     const auto replay = [&dir, &snap](const std::string_view tag) {
         const auto report = dir / std::format("replay_{}.report.json", tag);
         const auto result =
-            run_and_capture(std::format("run --from-snapshot \"{}\" --report \"{}\" -b 0M"
-                                        " --timeout-ms 0",
+            run_and_capture(std::format("run --from-snapshot \"{}\" --report \"{}\" --guest-stdout"
+                                        " -b 0M --timeout-ms 0",
                                         snap.string(), report.string()));
         EXPECT_EQ(result.substr(0, result.find('|')), "0") << result;
-        EXPECT_NE(result.find("terminated=1"), std::string::npos) << result;
+        EXPECT_NE(result.find("terminated=1 exit=0x5a "), std::string::npos) << result;
+        EXPECT_NE(result.find("hello world from dllmain"), std::string::npos) << result;
         return report;
     };
     const auto first = replay("a");
     const auto second = replay("b");
     ASSERT_TRUE(fs::exists(first));
     ASSERT_TRUE(fs::exists(second));
-    EXPECT_EQ(read_bytes(first), read_bytes(second))
-        << "cross-process replay reports differ on one container";
+    const auto first_bytes = read_bytes(first);
+    const auto second_bytes = read_bytes(second);
+    EXPECT_EQ(first_bytes, second_bytes) << "cross-process replay reports differ on one container";
+    // The provenance set pins the constructed route end to end: the corpus's
+    // own bytes for the two resolver workhorses, the boundary-pair derived
+    // stub image for ntdll, and exactly one marked fallback for the corpus's
+    // user32 gap. No host-system row may appear, and no second module may
+    // silently fall back.
+    const std::vector<std::string> expected_rows = {
+        R"({"module":"kernel32.dll","source":"directory-real-bytes"})",
+        R"({"module":"kernelbase.dll","source":"directory-real-bytes"})",
+        R"({"module":"ntdll.dll","source":"directory-derived"})",
+        R"({"module":"user32.dll","source":"fallback-synthetic"})",
+    };
+    const auto rows = module_source_rows(first_bytes);
+    ASSERT_TRUE(rows.has_value()) << "the report's module_sources array did not parse strictly";
+    EXPECT_EQ(*rows, expected_rows)
+        << "report module_sources must be exactly the pinned-corpus set";
 }
 
 #endif // _WIN32

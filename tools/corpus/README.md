@@ -25,6 +25,19 @@ Two corpora, matching the two boundary manifests:
   byte 2. This is the corpus the x86 directory-mode tests drive.
 - `x64` = the **System32** (PE32+) trio; the API Set map is architecture byte 1.
 
+### The `user32.dll` gap (x64)
+
+The x64 core corpus deliberately pins only the anchored four - it has **no
+`user32.dll`**. Samples that import user32 (the DLL route does:
+`tests/packed_dll_sample.c` imports it) therefore need
+`--system-modules-fallback` on the constructed route: the loader pulls the
+missing member from the synthetic directory and marks the row
+`fallback-synthetic` in the container's module-source table (the other rows
+stay `directory-real-bytes` / `directory-derived`). The `dll_e2e`
+determinism case rides exactly this route and pins that provenance set;
+expect the marked fallback row in its report. Closing the gap means adding a
+reviewed user32 to the corpus manifest, not dropping the flag.
+
 The four non-ntdll modules are checked for bitness only by the engine at
 construction time; they will not be rejected for being a different patch level
 (as long as they are the right bitness), so it is on you to take them from the

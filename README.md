@@ -413,9 +413,17 @@ auditable.
   and rebuilt imports (`tests/packed.dll` vs `tests/packed.dll.unp`).
   Replaying one fixed container is a pure function of its bytes: two
   independent processes produce byte-identical reports, raw event streams,
-  dumps and repaired `.unp` images (pinned cross-process in
-  `dll_e2e`/`dll_capture_e2e`; two separate *captures* still drift by
-  design - the live loader world is not a deterministic input).
+  dumps and repaired `.unp` images. That identity is scoped to the given
+  container - two separate *captures* still drift by design (the live
+  loader world is not a deterministic input) - so a cross-*capture* identity
+  claim belongs only to the constructed route: `run <sample>
+  --system-modules <pinned-corpus>` builds the container from pinned bytes
+  and no host photograph, which is the route the `dll_e2e`
+  cross-process pin (`DllE2E.ReplayReportIsIdenticalAcrossProcesses`) rides;
+  it needs the pinned real-DLL corpus (`tools/corpus/`, skipped when the
+  corpus is absent) and asserts the DllMain guest-stdout marker,
+  `terminated=1 exit=0x5a`, and the exact module-source provenance set.
+  The live-capture chain is pinned separately in `dll_capture_e2e`.
 * **Shellcode blobs** - `--shellcode` embeds the blob in a generated minimal
   wrapper PE (x64 and x86) and rides the capture route.
 
