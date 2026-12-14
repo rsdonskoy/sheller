@@ -9,9 +9,11 @@
 // no comparison logic of its own.
 //
 // Bounds follow the determinism-pin discipline: no instruction budget and no
-// wall clock - only the run's own deterministic stop (the runner stub's
-// ExitProcess) ends the replay, and the stats line records whether that stop
-// was reached so the test can refuse to compare a nondeterministic abort.
+// wall clock - only the run's own deterministic stop (normal exit, crash
+// fallback, or a requested target) ends the replay. The stats line records
+// the classified stop (`stop=exit|crash|budget|esp|xfer`) so the test can
+// refuse to compare anything outside the accepted stop set, and both raw
+// target flags stay visible beside it.
 //
 // usage: det_helper <snapshot> <work_dir>
 //   <work>/events.bin      raw stream records: the wire codec's
@@ -19,8 +21,10 @@
 //   <work>/dump/           the run's exit dump (.bin per dirty region + manifest)
 //   <work>/unpacked.unp    the repaired sample image
 //   <work>/stats.txt       "terminated=<0|1> exit=0x.. blocks=.. events=.. candidates=..
-//                           oep_found=<0|1> oep_rva=0x.."
+//                           oep_found=<0|1> oep_rva=0x.. stop=<kind>
+//                           esp_stop=<0|1> xfer_stop=<0|1> encode_skips=0"
 
+#include "stop_classification.hpp"
 #include "wiring.h"
 
 #include "../engine/behavior_fact.h"
@@ -30,6 +34,7 @@
 #include <sheller/unpack.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdio>
 #include <filesystem>
 #include <format>
@@ -52,8 +57,10 @@ std::string hex16(const std::uint64_t value)
 }
 
 // Buffered raw-stream writer: the observer runs per event, so bytes land in
-// a flush-at-8MB buffer ahead of the file. A failed write drops the tail
-// silently - the byte compare against the twin process is the real guard.
+// a flush-at-8MB buffer ahead of the file. A failed write sets the stream's
+// bad bit (checked by the caller's success predicate); an oversized record
+// would be dropped for both processes, which would let them agree on an
+// incomplete stream, so encode failures are counted and fail the helper.
 // Records ride the wire codec's encode_event: [type u16][len u16] plus the
 // FULL preamble (seq, tid, pc) - a record missing the tid would let a
 // cross-process thread-attribution drift pass the pin.
@@ -70,7 +77,8 @@ class StreamSink {
         std::array<std::uint8_t, 1024> record{};
         const auto encoded = sheller::encode_event(record, type, preamble, payload);
         if (!encoded.has_value()) {
-            return; // oversized payload: skip, both processes skip alike
+            ++encode_failures_;
+            return;
         }
         append(record.data(), *encoded);
         if (buffer_.size() >= kFlushBytes) {
@@ -90,6 +98,11 @@ class StreamSink {
         return static_cast<bool>(out_);
     }
 
+    std::size_t encode_failures() const
+    {
+        return encode_failures_;
+    }
+
   private:
     static constexpr std::size_t kFlushBytes = 8u * 1024 * 1024;
 
@@ -101,6 +114,7 @@ class StreamSink {
 
     std::ofstream out_;
     std::vector<std::uint8_t> buffer_;
+    std::size_t encode_failures_ = 0;
 };
 
 } // namespace
@@ -117,8 +131,27 @@ int main(int argc, char** argv)
     fs::create_directories(work, ec);
     const auto dump_dir = work / "dump";
     const auto out_dir = work / "out";
+    // Clear this tool's own outputs before the run: the work paths are
+    // PID-derived and reused, so a stale dump manifest or a stale .unp from
+    // an earlier invocation must not be able to satisfy this invocation's
+    // artefact predicate. The postcondition is checked rather than the
+    // individual calls, so a clear that did not complete (a locked file, a
+    // directory that could not be recreated) is a named failure instead of
+    // leaving the old artefacts in place.
+    fs::remove_all(dump_dir, ec);
+    ec.clear();
+    fs::remove_all(out_dir, ec);
+    ec.clear();
+    fs::remove(work / "unpacked.unp", ec);
+    ec.clear();
     fs::create_directories(dump_dir, ec);
     fs::create_directories(out_dir, ec);
+    if (!fs::is_empty(dump_dir, ec) || !fs::is_empty(out_dir, ec) ||
+        fs::exists(work / "unpacked.unp", ec)) {
+        std::fprintf(stderr, "det_helper: cannot clear the work directory %s\n",
+                     work.string().c_str());
+        return 2;
+    }
 
     std::ifstream in(snapshot_path, std::ios::binary);
     std::vector<std::uint8_t> container{std::istreambuf_iterator<char>(in),
@@ -159,18 +192,21 @@ int main(int argc, char** argv)
         sheller::engine::detail::run_snapshot_syscalls_with_facts(container, run, facts);
     sink.flush();
 
-    std::uint64_t blocks = 0;
-    bool terminated = false;
-    std::uint32_t exit_code = 0;
-    if (result.has_value()) {
-        terminated = result->terminated;
-        exit_code = result->exit_code;
-        blocks = result->blocks;
-    }
-    const bool repair_ready = result.has_value() && fs::exists(dump_dir / "manifest.txt", ec);
+    // One classification for both return paths. A crash-fallback or budget
+    // stop is a documented deterministic stop: it carries its partial
+    // statistics in the failure, the same dual form the CLI pipeline uses
+    // (src/api/unpack.cpp), and it is what enables repair below.
+    const auto stop = sheller_test::classify_stop(result);
+    const auto run_stats = result.has_value() ? *result : result.error().stats;
+    const bool terminated = run_stats.terminated;
+    const std::uint32_t exit_code = run_stats.exit_code;
+    const std::uint64_t blocks = run_stats.blocks;
+    const bool repair_ready =
+        sheller_test::accepted(stop) && fs::exists(dump_dir / "manifest.txt", ec);
 
     bool oep_found = false;
     std::uint64_t oep_rva = 0;
+    bool unp_copied = false;
     if (repair_ready) {
         // Same repair entry the CLI unpack drives; the sample's runtime base
         // (v2 route: the synthesized module) anchors the region selection.
@@ -179,7 +215,10 @@ int main(int argc, char** argv)
         if (summary.has_value()) {
             oep_found = summary->oep_found;
             oep_rva = summary->oep_rva;
-            const auto sample_base = result->sample_module_base;
+            // Dual form again: the base is on the success value or on the
+            // failure's partial statistics; it is never read from an absent
+            // success value.
+            const auto sample_base = run_stats.sample_module_base;
             const auto* best = sheller::api::detail::select_unpack_region(
                 summary->regions, sample_base, sample_base != 0);
             if (best != nullptr) {
@@ -187,17 +226,26 @@ int main(int argc, char** argv)
                     out_dir / (std::string{"repaired_"} + hex16(best->base) + ".exe");
                 fs::copy_file(repaired, work / "unpacked.unp", fs::copy_options::overwrite_existing,
                               ec);
+                unp_copied = !ec;
             }
         }
     }
 
     std::ofstream stats(work / "stats.txt", std::ios::binary | std::ios::trunc);
     stats << std::format("terminated={} exit={:#x} blocks={} events={} candidates={}"
-                         " oep_found={} oep_rva={:#x}\n",
+                         " oep_found={} oep_rva={:#x} stop={} esp_stop={} xfer_stop={}"
+                         " encode_skips={}\n",
                          terminated ? 1 : 0, exit_code, blocks, event_count, oep_candidates.size(),
-                         oep_found ? 1 : 0, oep_rva);
+                         oep_found ? 1 : 0, oep_rva, sheller_test::stop_kind_name(stop),
+                         run_stats.esp_stop ? 1 : 0, run_stats.xfer_stop ? 1 : 0,
+                         sink.encode_failures());
     stats.flush();
-    const bool ok = result.has_value() && terminated && sink.good() && stats.good() &&
-                    fs::exists(work / "unpacked.unp", ec);
+    // Repair ran in this invocation and its copy succeeded - the outputs
+    // were cleared above, so existence here is this invocation's, not a
+    // stale file's from an earlier run. An incomplete raw stream fails the
+    // helper: two processes must not agree on a stream either of them
+    // dropped records from.
+    const bool ok = sheller_test::accepted(stop) && sink.good() && sink.encode_failures() == 0 &&
+                    stats.good() && unp_copied && fs::exists(work / "unpacked.unp", ec);
     return ok ? 0 : 1;
 }
