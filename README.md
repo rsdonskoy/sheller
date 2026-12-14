@@ -382,7 +382,17 @@ auditable.
     alignment answers a parameter error before anything is mapped. A valid
     preference whose upward search runs out of the 4GB space answers
     `STATUS_NO_MEMORY`, as does the automatic placement when the band is
-    exhausted. The engine's own SEH
+    exhausted. On the x64 path an explicit base is honoured or refused, never
+    relocated: a request whose whole span is already committed inside an
+    earlier reservation (a commit following a reserve) is answered in place at
+    the requested base, a free explicit base maps exactly there, and one that
+    collides with live memory the caller does not own answers
+    `STATUS_CONFLICTING_ADDRESSES`. Automatic x64 placement returns
+    allocation-granularity (64 KiB) aligned bases - a silent upward relocation
+    by the request size would answer a base the guest never asked for and, when
+    that size is not a granularity multiple, not even 64 KiB aligned, which a
+    guest decoding region bases with a 64 KiB mask (the RTL resource
+    push-lock walk) reads as a hole. The engine's own SEH
     transition/scratch block `[0x08000000, 0x08021000)` is registered as
     engine-owned: its attribution and writable query answer
     `PAGE_EXECUTE_READWRITE` with an engine origin, while it stays out of

@@ -231,6 +231,11 @@ struct SyscallOutcome {
     // kAllocateMemory: the requested page protection ( Protect stack arg) -
     // the behavior layer's RWX-request signal reads it.
     std::uint32_t alloc_protection{};
+    // kAllocateMemory: the raw AllocationType (stack arg 1, MEM_RESERVE /
+    // MEM_COMMIT / ...). The engine's x64 slot walk answers placement; the
+    // type decides whether a colliding explicit base may be relocated at all
+    // (a reserve-only request never silently moves).
+    std::uint32_t alloc_type{};
     // kProtectVirtualMemory: the handler parses the request (page base and
     // byte size); the engine flips the ledger region writable so the
     // fault-based dirty tracking lets the next write through. The requested
