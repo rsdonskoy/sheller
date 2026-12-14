@@ -347,9 +347,13 @@ SyscallOutcome dispatch_syscall(const PolicyTable& table, uc_engine* uc, const S
         std::uint32_t allocation_protect = 0;
         // Protect is argument 6, a ULONG even on x64.
         static_cast<void>(read_stack_argument_u32(uc, frame, 1, allocation_protect));
+        // AllocationType is argument 5, also a ULONG.
+        std::uint32_t allocation_type = 0;
+        static_cast<void>(read_stack_argument_u32(uc, frame, 0, allocation_type));
         outcome.map_base = requested_base;
         outcome.map_size = requested_size;
         outcome.alloc_protection = allocation_protect;
+        outcome.alloc_type = allocation_type;
         break;
     }
     case BuiltinHandler::kQueryZero: {

@@ -624,6 +624,85 @@ bool on_mem_invalid_callback(uc_engine* const uc, const uc_mem_type type,
             }
         }
     }
+    // First-fault facts ([fault], SHELLER_FAULT_TRACE): the raw access that
+    // is about to become a guest exception, captured here because dispatch
+    // decays it (crash-ctx runs after the guest's own handler chain moved the
+    // registers). Host-side only - nothing enters the event ledger, so the
+    // deterministic stream is untouched. The stack-growth retry above is this
+    // hook *handling* a fault, not a guest fault, which is why it returns
+    // before this point; the record covers faults that reach the guest.
+    // Bounded so a fault storm cannot flood the log.
+    const bool fault_diag = diag::fault_on() && state->fault_diag_count < 32;
+    if (fault_diag) {
+        ++state->fault_diag_count;
+        const char* const kind =
+            (type == UC_MEM_WRITE_UNMAPPED || type == UC_MEM_WRITE_PROT)   ? "write"
+            : (type == UC_MEM_FETCH_UNMAPPED || type == UC_MEM_FETCH_PROT) ? "fetch"
+                                                                           : "read";
+        const bool prot =
+            type == UC_MEM_READ_PROT || type == UC_MEM_WRITE_PROT || type == UC_MEM_FETCH_PROT;
+        const auto ripx = read_rip(uc);
+        std::string regs_fact;
+        if (state->guest_mode == GuestMode::kX64) {
+            std::uint64_t r8 = 0, rbx = 0, rax = 0;
+            uc_reg_read(uc, UC_X86_REG_R8, &r8);
+            uc_reg_read(uc, UC_X86_REG_RBX, &rbx);
+            uc_reg_read(uc, UC_X86_REG_RAX, &rax);
+            regs_fact = std::format("r8=0x{:x} rbx=0x{:x} rax=0x{:x}", r8, rbx, rax);
+        } else {
+            std::uint32_t ebx = 0, eax = 0;
+            uc_reg_read(uc, UC_X86_REG_EBX, &ebx);
+            uc_reg_read(uc, UC_X86_REG_EAX, &eax);
+            regs_fact = std::format("ebx=0x{:x} eax=0x{:x}", ebx, eax);
+        }
+        // Unicorn region holding the fault address (end is inclusive) and the
+        // ledger record for it - the record protection is what the guest was
+        // promised; the unicorn perms are what the engine actually granted.
+        std::string region_fact = "unmapped";
+        uc_mem_region* regions = nullptr;
+        std::uint32_t region_count = 0;
+        if (uc_mem_regions(uc, &regions, &region_count) == UC_ERR_OK) {
+            for (std::uint32_t i = 0; i < region_count; ++i) {
+                if (regions[i].begin <= address && address <= regions[i].end) {
+                    region_fact =
+                        std::format("region=0x{:x}+0x{:x} perms=0x{:x}", regions[i].begin,
+                                    regions[i].end - regions[i].begin + 1, regions[i].perms);
+                    break;
+                }
+            }
+            uc_free(regions);
+        }
+        std::string record_fact = "ledger=untracked";
+        if (state->write_ledger != nullptr) {
+            if (const auto view = state->write_ledger->find_region(address); view.has_value()) {
+                record_fact = std::format("ledger=0x{:x}+0x{:x} prot=0x{:x} writable={}",
+                                          view->base, view->size, view->protection, view->writable);
+            }
+        }
+        diag::emit(sheller::log::level::kDebug, fault_diag,
+                   "[fault] {} {} addr=0x{:x} rip=0x{:x} {} {} {} blocks={}",
+                   prot ? "prot" : "unmapped", kind, address, ripx, regs_fact, region_fact,
+                   record_fact, state->blocks);
+        // The world near the fault address (SHELLER_FAULT_TRACE): unicorn's
+        // live regions around the fault base, so "which runtime allocation was
+        // supposed to hold this" is answerable without a second probe build.
+        // Only regions within +-0x100000 of the fault base are listed.
+        uc_mem_region* near_regions = nullptr;
+        std::uint32_t near_count = 0;
+        if (uc_mem_regions(uc, &near_regions, &near_count) == UC_ERR_OK) {
+            const auto lo = address > 0x100000 ? address - 0x100000 : 0;
+            const auto hi = address + 0x100000;
+            for (std::uint32_t i = 0; i < near_count; ++i) {
+                if (near_regions[i].end < lo || near_regions[i].begin > hi) {
+                    continue;
+                }
+                diag::emit(sheller::log::level::kDebug, fault_diag,
+                           "[fault] near region=0x{:x}+0x{:x} perms=0x{:x}", near_regions[i].begin,
+                           near_regions[i].end - near_regions[i].begin + 1, near_regions[i].perms);
+            }
+            uc_free(near_regions);
+        }
+    }
     std::uint64_t access = exceptions::kAccessRead;
     if (type == UC_MEM_WRITE_UNMAPPED || type == UC_MEM_WRITE_PROT) {
         access = exceptions::kAccessWrite;

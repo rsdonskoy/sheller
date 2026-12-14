@@ -505,7 +505,67 @@ void apply_guest_allocation(uc_engine* const uc, const syscalls::SyscallFrame& f
         return;
     }
 
-    auto base = outcome.map_base != 0 ? outcome.map_base : kAllocationBaseStart;
+    // Explicit base: honour it or refuse. Native NtAllocateVirtualMemory
+    // never silently relocates a caller-chosen address - a request that
+    // collides with memory the caller does not own answers
+    // STATUS_CONFLICTING_ADDRESSES, and the base a request gets back is the
+    // base it asked for. The old walk bumped an explicit request upward by
+    // its own size, which returned addresses the guest never asked for
+    // (and, because the step is not the 64 KiB allocation granularity, not
+    // even 64 KiB aligned - a guest that decodes region bases by masking
+    // the low 16 bits then walks into an unmapped hole). The failing
+    // container's commit-inside-reservation is the shape that exposed it:
+    // the reserve mapped [0x…000000, +0x100000), the commit asked for the
+    // reservation base, and the relocation answered 0x…104000.
+    if (outcome.map_base != 0) {
+        const std::uint64_t requested = outcome.map_base;
+        // (1) The commit-inside-reservation shape: the whole request span is
+        // already committed. Answer it in place - the reserve owns the
+        // ledger/attribution record, so a second registration would double
+        // count the span. The committed protection equals the reservation's
+        // here; a differing commit protect would need the ledger/region-map
+        // protect path, which this shape never issues.
+        if (guest_span_mapped(uc, requested, outcome.map_size)) {
+            const std::uint64_t mapped_base = requested;
+            uc_mem_write(uc, frame.rdx, &mapped_base, sizeof mapped_base);
+            uc_mem_write(uc, frame.r9, &outcome.map_size, sizeof outcome.map_size);
+            diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+                       "[alloc] x64 in-place base=0x{:x} size=0x{:x} prot=0x{:x} type=0x{:x} "
+                       "sample={}",
+                       requested, outcome.map_size, protection, outcome.alloc_type, sample_issued);
+            return;
+        }
+        // (2) Free at the requested base: map exactly there.
+        if (uc_mem_map(uc, requested, outcome.map_size, perms) == UC_ERR_OK) {
+            const std::uint64_t mapped_base = requested;
+            uc_mem_write(uc, frame.rdx, &mapped_base, sizeof mapped_base);
+            uc_mem_write(uc, frame.r9, &outcome.map_size, sizeof outcome.map_size);
+            ledger->add_region(requested, outcome.map_size, protection, kMemPrivate);
+            if (region_map != nullptr) {
+                region_map->register_region(requested, outcome.map_size, protection, kMemPrivate,
+                                            sample_issued);
+            }
+            diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+                       "[alloc] x64 exact base=0x{:x} size=0x{:x} prot=0x{:x} type=0x{:x} "
+                       "sample={}",
+                       requested, outcome.map_size, protection, outcome.alloc_type, sample_issued);
+            return;
+        }
+        // (3) Conflict with live memory the caller does not own: refuse, never
+        // relocate.
+        outcome.status = kStatusConflictingAddresses;
+        diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+                   "[alloc] x64 conflict base=0x{:x} size=0x{:x} type=0x{:x}", requested,
+                   outcome.map_size, outcome.alloc_type);
+        return;
+    }
+
+    // Automatic placement: the kernel returns allocation-granularity (64 KiB)
+    // aligned bases, so the sweep rounds every candidate up instead of
+    // stepping by the request size (which drifted off alignment whenever the
+    // size was not itself a granularity multiple).
+    constexpr std::uint64_t kAllocationGranularity = 0x10000;
+    auto base = kAllocationBaseStart;
     for (int attempt = 0; attempt < 64; ++attempt) {
         if (uc_mem_map(uc, base, outcome.map_size, perms) == UC_ERR_OK) {
             const std::uint64_t mapped_base = base;
@@ -519,9 +579,27 @@ void apply_guest_allocation(uc_engine* const uc, const syscalls::SyscallFrame& f
                 region_map->register_region(base, outcome.map_size, protection, kMemPrivate,
                                             sample_issued);
             }
+            // Allocation geometry ([alloc]): the x86 half already prints its
+            // parse; the x64 sweep has no other face, and a guest that later
+            // faults inside this band needs the mapped spans on record.
+            diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+                       "[alloc] x64 map base=0x{:x} size=0x{:x} prot=0x{:x} type=0x{:x} "
+                       "perms=0x{:x} attempt={} sample={}",
+                       base, outcome.map_size, protection, outcome.alloc_type, perms, attempt,
+                       sample_issued);
             return;
         }
-        base += outcome.map_size;
+        // A refused slot is the sweep's own story: printing it separates
+        // "nothing was mapped" from "the mapping landed somewhere else".
+        diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+                   "[alloc] x64 slot busy base=0x{:x} size=0x{:x} attempt={}", base,
+                   outcome.map_size, attempt);
+        // Advance past the busy slot and up to the next granularity boundary.
+        const std::uint64_t next = base + outcome.map_size;
+        base = (next + kAllocationGranularity - 1) & ~(kAllocationGranularity - 1);
+        if (base <= next && outcome.map_size != 0) {
+            break; // wrapped: no higher granularity-aligned slot exists
+        }
     }
     outcome.status = kStatusNoMemory; // no deterministic slot: answered, not crashed
 }

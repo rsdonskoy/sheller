@@ -489,6 +489,9 @@ inline constexpr std::uint64_t kFileHandleStride = 8;
 // deterministic allocators answer when the bump range is exhausted.
 inline constexpr std::uint32_t kPageReadWrite = 0x04; // WIN32 PAGE_READWRITE
 inline constexpr std::uint32_t kStatusNoMemory = 0xC0000017;
+// A reserve/commit whose range overlaps live memory the caller does not own:
+// native answers this instead of silently relocating an explicit base.
+inline constexpr std::uint32_t kStatusConflictingAddresses = 0xC0000018;
 
 // Cooperative scheduler: one unicorn instance, one
 // uc_context per thread. A thread yields on blocking syscalls, when its
@@ -713,6 +716,10 @@ struct SyscallRunState {
     // crash and would otherwise move last_block_address off the faulting
     // block). Consumed by crash_context.cpp for the unhandled-crash record.
     std::uint64_t crash_xfer_source_block{};
+    // First-fault diagnostics ([fault], SHELLER_FAULT_TRACE): the number of
+    // fault records already emitted this run. Bounded at the emit site so a
+    // fault storm cannot flood the host log; host-side only.
+    std::uint32_t fault_diag_count{};
     // The same record's block ring: the last N block entries (address + the
     // unicorn basic-block size, so the crash decode never reads past the
     // executed extent), oldest to newest by write order (bounded array, no

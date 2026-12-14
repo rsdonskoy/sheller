@@ -1306,7 +1306,11 @@ finish_run(SyscallRunState& state, PreparedGuest& guest, const SyscallRunOptions
                 std::uint32_t region_count = 0;
                 if (uc_mem_regions(state.uc, &regions, &region_count) == UC_ERR_OK) {
                     for (std::uint32_t i = 0; i < region_count; ++i) {
-                        if (rip >= regions[i].begin && rip < regions[i].begin + regions[i].end) {
+                        // Unicorn's end is an inclusive address: the region
+                        // holding rip is begin <= rip <= end. A strict <
+                        // against begin + end overruns the region and can
+                        // match an earlier mapping.
+                        if (rip >= regions[i].begin && rip <= regions[i].end) {
                             perm_probe = std::format(" page-perm={:#x}", regions[i].perms);
                             break;
                         }

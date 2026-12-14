@@ -137,6 +137,17 @@ inline std::string_view sample_data_probe_spec()
     return spec;
 }
 
+// Guest memory-fault facts ([fault]): the raw (type, address, width, rip,
+// registers, unicorn region/perms, ledger record) of a guest memory fault,
+// captured at the invalid-memory hook before exception dispatch decays the
+// facts. Bounded and host-side only - the deterministic event stream stays
+// untouched.
+inline bool fault_on()
+{
+    static const bool on = std::getenv("SHELLER_FAULT_TRACE") != nullptr;
+    return on;
+}
+
 // Code-hook registration surface ([hookinv]): the trap/stub half at apply time
 // and the intercept/window half at hook registration, once per run. The two
 // lines sum to the chain unicorn scans for every covered instruction, which is

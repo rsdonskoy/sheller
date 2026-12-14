@@ -274,6 +274,96 @@ TEST_F(X86HeapLedgerTest, X64KeepsEightByteSlotsAndHandlesAboveFourGigabytes)
 
 // --- 4.2 address space ------------------------------------------------------
 
+// x64 explicit base placement (the -f container's RTL push-lock walk):
+// a MEM_COMMIT inside a MEM_RESERVE span must be answered in place at the
+// reservation base, an explicit base that collides with committed memory the
+// caller does not own must be refused, and the automatic sweep must return
+// 64 KiB allocation-granularity-aligned bases. The pre-fix walk relocated an
+// explicit request upward by its size, answering a base the guest never asked
+// for - and, because the step is not the granularity, not even 64 KiB aligned
+// (the -f container's RTL decoded 0x7f0000104000 into 0x7f0000100000, an
+// unmapped 16 KiB hole between two commits, and faulted).
+TEST_F(X86HeapLedgerTest, X64CommitInsideReservationAnswersInPlace)
+{
+    open_engine(UC_MODE_64);
+    constexpr std::uint64_t kReserve = 0x7F0000000000ull;
+    constexpr std::uint64_t kReserveBytes = 0x100000;
+    // The reservation is the earlier MEM_RESERVE: one mapped span at its
+    // base, recorded in the ledger (the engine's reserve path registers it).
+    ASSERT_EQ(uc_mem_map(raw_, kReserve, kReserveBytes, UC_PROT_READ | UC_PROT_WRITE), UC_ERR_OK);
+    state_.write_ledger->add_region(kReserve, kReserveBytes, engine::kPageReadWrite,
+                                    engine::kMemPrivate);
+
+    // MEM_COMMIT of a sub-span whose base equals the reservation base.
+    constexpr std::uint64_t kSlotBase = kSlotPage + 0x100;
+    constexpr std::uint64_t kSlotSize = kSlotPage + 0x120;
+    write_u64(kSlotBase, kReserve);
+    write_u64(kSlotSize, 0x14000);
+    auto frame = allocate_frame();
+    frame.rdx = kSlotBase;
+    frame.r9 = kSlotSize;
+    const auto outcome = run_allocate(frame, false);
+
+    EXPECT_EQ(outcome.status, syscalls::kStatusSuccess);
+    std::uint64_t base_out = 0;
+    ASSERT_EQ(uc_mem_read(raw_, kSlotBase, &base_out, sizeof base_out), UC_ERR_OK);
+    // Answered at the requested base - never relocated.
+    EXPECT_EQ(base_out, kReserve);
+    std::uint64_t size_out = 0;
+    ASSERT_EQ(uc_mem_read(raw_, kSlotSize, &size_out, sizeof size_out), UC_ERR_OK);
+    EXPECT_EQ(size_out, 0x14000u);
+}
+
+TEST_F(X86HeapLedgerTest, X64ExplicitBaseCollisionIsRefusedNotRelocated)
+{
+    open_engine(UC_MODE_64);
+    constexpr std::uint64_t kOccupied = 0x7F0000000000ull;
+    // Memory the caller does not own at the requested base.
+    ASSERT_EQ(uc_mem_map(raw_, kOccupied, 0x1000, UC_PROT_READ | UC_PROT_WRITE), UC_ERR_OK);
+
+    constexpr std::uint64_t kSlotBase = kSlotPage + 0x100;
+    constexpr std::uint64_t kSlotSize = kSlotPage + 0x120;
+    write_u64(kSlotBase, kOccupied);
+    write_u64(kSlotSize, 0x14000);
+    auto frame = allocate_frame();
+    frame.rdx = kSlotBase;
+    frame.r9 = kSlotSize;
+    const auto outcome = run_allocate(frame, false);
+
+    // STATUS_CONFLICTING_ADDRESSES, and the base slot is not rewritten with a
+    // relocated answer.
+    EXPECT_EQ(outcome.status, engine::kStatusConflictingAddresses);
+    std::uint64_t base_out = 0;
+    ASSERT_EQ(uc_mem_read(raw_, kSlotBase, &base_out, sizeof base_out), UC_ERR_OK);
+    EXPECT_EQ(base_out, kOccupied);
+}
+
+TEST_F(X86HeapLedgerTest, X64AutomaticPlacementReturnsGranularityAlignedBases)
+{
+    open_engine(UC_MODE_64);
+    constexpr std::uint64_t kSlotBase = kSlotPage + 0x100;
+    constexpr std::uint64_t kSlotSize = kSlotPage + 0x120;
+    // A non-granularity size: the pre-fix walk stepped by this size and drifted
+    // off 64 KiB after the first collision.
+    std::uint64_t expected = 0x7F0000000000ull;
+    for (int i = 0; i < 5; ++i) {
+        write_u64(kSlotBase, 0);
+        write_u64(kSlotSize, 0x14000);
+        auto frame = allocate_frame();
+        frame.rdx = kSlotBase;
+        frame.r9 = kSlotSize;
+        const auto outcome = run_allocate(frame, false);
+        ASSERT_EQ(outcome.status, syscalls::kStatusSuccess);
+        std::uint64_t base_out = 0;
+        ASSERT_EQ(uc_mem_read(raw_, kSlotBase, &base_out, sizeof base_out), UC_ERR_OK);
+        EXPECT_EQ(base_out, expected);
+        EXPECT_EQ(base_out & 0xFFFF, 0u) << "automatic base must be 64 KiB aligned";
+        // The next automatic allocation must land on the next granularity
+        // boundary above this one.
+        expected = (base_out + 0x14000 + 0xFFFF) & ~std::uint64_t{0xFFFF};
+    }
+}
+
 // A helper that maps an occupancy wall inside the x86 allocation band.
 class X86AllocSpaceTest : public X86HeapLedgerTest {
   protected:
