@@ -489,6 +489,7 @@ inline constexpr std::uint64_t kFileHandleStride = 8;
 // deterministic allocators answer when the bump range is exhausted.
 inline constexpr std::uint32_t kPageReadWrite = 0x04; // WIN32 PAGE_READWRITE
 inline constexpr std::uint32_t kStatusNoMemory = 0xC0000017;
+inline constexpr std::uint32_t kStatusInvalidParameter = 0xC000000D;
 // A reserve/commit whose range overlaps live memory the caller does not own:
 // native answers this instead of silently relocating an explicit base.
 inline constexpr std::uint32_t kStatusConflictingAddresses = 0xC0000018;
@@ -626,6 +627,20 @@ struct SyscallRunState {
     bool api_resume{};             // an intercepted call returned: resume at rip
     std::uint64_t valloc_cursor{}; // loader-route deterministic allocators
     std::uint64_t heap_cursor{};
+    // x64 MEM_RESERVE spans opened by this run: [base, base+size) with the
+    // reserve's protection. A later MEM_COMMIT that names a base inside one of
+    // these is the reserve-then-commit shape - it must be answered in place at
+    // the requested base, and native reserves can only be committed, never
+    // re-reserved or silently relocated. Sorted by base; the x64 placement path
+    // owns the whole lifecycle (only tested there, keyed off the request's
+    // AllocationType). Empty under x86/loader-route placement, which has its
+    // own first-fit.
+    struct ReservedSpan {
+        std::uint64_t base{};
+        std::uint64_t size{};
+        std::uint32_t protection{};
+    };
+    std::vector<ReservedSpan> x64_reservations{};
     std::vector<SectionObject> sections; // section handle table (index-derived handles)
     // Registry key table. Handle = deterministic
     // bijection of (folded root, folded subkey); reopen returns the same

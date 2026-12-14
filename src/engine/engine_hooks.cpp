@@ -20,6 +20,12 @@ namespace {
 // the allocation size, so the same replay walks the same sequence.
 constexpr std::uint64_t kAllocationBaseStart = 0x7F0000000000ULL;
 
+// NtAllocateVirtualMemory AllocationType flags the x64 placement path keys
+// off (the two halves of a reserve-then-commit pair). Only these bits are
+// inspected; the rest of the requested type rides along untouched.
+constexpr std::uint32_t kMemCommitFlag = 0x1000;  // MEM_COMMIT
+constexpr std::uint32_t kMemReserveFlag = 0x2000; // MEM_RESERVE
+
 // GPR index order shared by the cycle detector's known-loop cache and the
 // probe's brute force.
 constexpr uc_x86_reg kLoopGprRegs[16] = {
@@ -519,23 +525,67 @@ void apply_guest_allocation(uc_engine* const uc, const syscalls::SyscallFrame& f
     // reservation base, and the relocation answered 0x…104000.
     if (outcome.map_base != 0) {
         const std::uint64_t requested = outcome.map_base;
-        // (1) The commit-inside-reservation shape: the whole request span is
-        // already committed. Answer it in place - the reserve owns the
-        // ledger/attribution record, so a second registration would double
-        // count the span. The committed protection equals the reservation's
-        // here; a differing commit protect would need the ledger/region-map
-        // protect path, which this shape never issues.
-        if (guest_span_mapped(uc, requested, outcome.map_size)) {
-            const std::uint64_t mapped_base = requested;
-            uc_mem_write(uc, frame.rdx, &mapped_base, sizeof mapped_base);
-            uc_mem_write(uc, frame.r9, &outcome.map_size, sizeof outcome.map_size);
-            diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
-                       "[alloc] x64 in-place base=0x{:x} size=0x{:x} prot=0x{:x} type=0x{:x} "
-                       "sample={}",
-                       requested, outcome.map_size, protection, outcome.alloc_type, sample_issued);
-            return;
+        const bool want_commit = (outcome.alloc_type & kMemCommitFlag) != 0;
+        const bool want_reserve = (outcome.alloc_type & kMemReserveFlag) != 0;
+        // (1) MEM_COMMIT naming a base inside a reservation this run opened:
+        // answer in place at the requested base. The request must fit wholly
+        // inside that reservation (native never lets a commit reach past the
+        // reservation it commits into), and a commit that also asks to
+        // reserve the same span is a parameter error rather than a second
+        // reservation. The commit protection is applied to the mapping and
+        // both bookkeeping structures: a reserve left the pages at its own
+        // (often PAGE_NOACCESS) protection, so a commit with a different
+        // protect must actually flip it or the guest reads garbage. The
+        // reservation's identity in the ledger/attribution map is preserved
+        // (the span was registered at reserve time; a commit must not create
+        // a second record for it).
+        if (want_commit) {
+            for (const auto& reservation : state.x64_reservations) {
+                if (requested < reservation.base ||
+                    requested + outcome.map_size > reservation.base + reservation.size) {
+                    continue;
+                }
+                if (want_reserve) {
+                    outcome.status = kStatusInvalidParameter;
+                    diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+                               "[alloc] x64 commit+reserve base=0x{:x} size=0x{:x} -> invalid",
+                               requested, outcome.map_size);
+                    return;
+                }
+                // Apply the commit protection: unicorn first (the fault
+                // machinery reads the live perms), then the ledger/region map
+                // so query answers agree. Write stays ungranted on tracked
+                // pages so first-touch dirty tracking still fires; the commit
+                // protection's non-write bits go through as-is.
+                const auto commit_perms = protection_to_perms(protection) & ~UC_PROT_WRITE;
+                const auto commit_lo = requested;
+                const auto commit_hi = requested + outcome.map_size;
+                if (uc_mem_protect(uc, commit_lo, commit_hi - commit_lo, commit_perms) !=
+                    UC_ERR_OK) {
+                    outcome.status = kStatusConflictingAddresses;
+                    diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+                               "[alloc] x64 commit protect failed base=0x{:x} size=0x{:x}",
+                               requested, outcome.map_size);
+                    return;
+                }
+                ledger->set_writable(requested, outcome.map_size);
+                if (region_map != nullptr) {
+                    region_map->apply_protection(requested, outcome.map_size, protection);
+                }
+                const std::uint64_t mapped_base = requested;
+                uc_mem_write(uc, frame.rdx, &mapped_base, sizeof mapped_base);
+                uc_mem_write(uc, frame.r9, &outcome.map_size, sizeof outcome.map_size);
+                diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
+                           "[alloc] x64 commit base=0x{:x} size=0x{:x} prot=0x{:x} type=0x{:x} "
+                           "sample={}",
+                           requested, outcome.map_size, protection, outcome.alloc_type,
+                           sample_issued);
+                return;
+            }
         }
-        // (2) Free at the requested base: map exactly there.
+        // (2) Free at the requested base: map exactly there. A MEM_RESERVE
+        // records the span so a later commit can find it and so a second
+        // reserve over it is refused.
         if (uc_mem_map(uc, requested, outcome.map_size, perms) == UC_ERR_OK) {
             const std::uint64_t mapped_base = requested;
             uc_mem_write(uc, frame.rdx, &mapped_base, sizeof mapped_base);
@@ -545,14 +595,21 @@ void apply_guest_allocation(uc_engine* const uc, const syscalls::SyscallFrame& f
                 region_map->register_region(requested, outcome.map_size, protection, kMemPrivate,
                                             sample_issued);
             }
+            if (want_reserve) {
+                state.x64_reservations.push_back(
+                    SyscallRunState::ReservedSpan{requested, outcome.map_size, protection});
+            }
             diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
                        "[alloc] x64 exact base=0x{:x} size=0x{:x} prot=0x{:x} type=0x{:x} "
                        "sample={}",
                        requested, outcome.map_size, protection, outcome.alloc_type, sample_issued);
             return;
         }
-        // (3) Conflict with live memory the caller does not own: refuse, never
-        // relocate.
+        // (3) A fully-mapped span the caller asked to RESERVE (never a commit
+        // into a reservation this run owns) collides with live memory the
+        // caller does not own: refuse, never relocate. A commit that reached
+        // here named no known reservation, so it is a bare commit over
+        // someone else's memory - also a conflict.
         outcome.status = kStatusConflictingAddresses;
         diag::emit(sheller::log::level::kDebug, diag::alloc_on(),
                    "[alloc] x64 conflict base=0x{:x} size=0x{:x} type=0x{:x}", requested,
@@ -579,6 +636,10 @@ void apply_guest_allocation(uc_engine* const uc, const syscalls::SyscallFrame& f
                 region_map->register_region(base, outcome.map_size, protection, kMemPrivate,
                                             sample_issued);
             }
+            if ((outcome.alloc_type & kMemReserveFlag) != 0) {
+                state.x64_reservations.push_back(
+                    SyscallRunState::ReservedSpan{base, outcome.map_size, protection});
+            }
             // Allocation geometry ([alloc]): the x86 half already prints its
             // parse; the x64 sweep has no other face, and a guest that later
             // faults inside this band needs the mapped spans on record.
@@ -595,11 +656,20 @@ void apply_guest_allocation(uc_engine* const uc, const syscalls::SyscallFrame& f
                    "[alloc] x64 slot busy base=0x{:x} size=0x{:x} attempt={}", base,
                    outcome.map_size, attempt);
         // Advance past the busy slot and up to the next granularity boundary.
+        // Overflow analysis: the policy caps map_size at kMaxAllocationBytes
+        // and the band is far below the address-space top, so base + map_size
+        // cannot wrap; the round-up cannot wrap either. The pre-fix guard
+        // treated base == next as overflow, which stopped the sweep after the
+        // first collision whenever the size was a granularity multiple; the
+        // correct test is base < previous (a true wrap), and equality is a
+        // valid step.
         const std::uint64_t next = base + outcome.map_size;
-        base = (next + kAllocationGranularity - 1) & ~(kAllocationGranularity - 1);
-        if (base <= next && outcome.map_size != 0) {
+        const std::uint64_t aligned =
+            (next + kAllocationGranularity - 1) & ~(kAllocationGranularity - 1);
+        if (aligned <= base) {
             break; // wrapped: no higher granularity-aligned slot exists
         }
+        base = aligned;
     }
     outcome.status = kStatusNoMemory; // no deterministic slot: answered, not crashed
 }

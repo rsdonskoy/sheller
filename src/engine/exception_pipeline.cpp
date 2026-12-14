@@ -564,7 +564,7 @@ void apply_query_virtual_memory(SyscallRunState* state, uc_engine* const uc,
 // Invalid-memory hook: unmapped or access-protected faults surface here with
 // the access kind and faulting address in hand.
 bool on_mem_invalid_callback(uc_engine* const uc, const uc_mem_type type,
-                             const std::uint64_t address, const int, const std::int64_t,
+                             const std::uint64_t address, const int size, const std::int64_t,
                              void* const user_data)
 {
     auto* state = static_cast<SyscallRunState*>(user_data);
@@ -680,8 +680,8 @@ bool on_mem_invalid_callback(uc_engine* const uc, const uc_mem_type type,
             }
         }
         diag::emit(sheller::log::level::kDebug, fault_diag,
-                   "[fault] {} {} addr=0x{:x} rip=0x{:x} {} {} {} blocks={}",
-                   prot ? "prot" : "unmapped", kind, address, ripx, regs_fact, region_fact,
+                   "[fault] {} {} addr=0x{:x} size={} rip=0x{:x} {} {} {} blocks={}",
+                   prot ? "prot" : "unmapped", kind, address, size, ripx, regs_fact, region_fact,
                    record_fact, state->blocks);
         // The world near the fault address (SHELLER_FAULT_TRACE): unicorn's
         // live regions around the fault base, so "which runtime allocation was

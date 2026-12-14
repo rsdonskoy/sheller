@@ -275,43 +275,73 @@ TEST_F(X86HeapLedgerTest, X64KeepsEightByteSlotsAndHandlesAboveFourGigabytes)
 // --- 4.2 address space ------------------------------------------------------
 
 // x64 explicit base placement (the -f container's RTL push-lock walk):
-// a MEM_COMMIT inside a MEM_RESERVE span must be answered in place at the
-// reservation base, an explicit base that collides with committed memory the
-// caller does not own must be refused, and the automatic sweep must return
-// 64 KiB allocation-granularity-aligned bases. The pre-fix walk relocated an
-// explicit request upward by its size, answering a base the guest never asked
-// for - and, because the step is not the granularity, not even 64 KiB aligned
-// (the -f container's RTL decoded 0x7f0000104000 into 0x7f0000100000, an
-// unmapped 16 KiB hole between two commits, and faulted).
+// a MEM_COMMIT inside a MEM_RESERVE span is answered in place at the
+// reservation's base, an explicit base that collides with memory the caller
+// does not own is refused (never relocated), a reserve over live memory is
+// refused, a commit with a different protection actually flips it, and the
+// automatic sweep returns 64 KiB allocation-granularity-aligned bases. The
+// pre-fix walk relocated an explicit request upward by its size, answering a
+// base the guest never asked for - and, because the step is not the
+// granularity, not even 64 KiB aligned (the -f container's RTL decoded
+// 0x7f0000104000 into 0x7f0000100000, an unmapped 16 KiB hole between two
+// commits, and faulted).
+namespace {
+constexpr std::uint32_t kMemCommit = 0x1000;
+constexpr std::uint32_t kMemReserve = 0x2000;
+} // namespace
+
+// Drives one x64 NtAllocateVirtualMemory through the real ABI: the in/out
+// base and size slots, AllocationType at stack arg 0 and Protect at stack
+// arg 1 (exactly how dispatch_syscall reads them).
 TEST_F(X86HeapLedgerTest, X64CommitInsideReservationAnswersInPlace)
 {
     open_engine(UC_MODE_64);
-    constexpr std::uint64_t kReserve = 0x7F0000000000ull;
-    constexpr std::uint64_t kReserveBytes = 0x100000;
-    // The reservation is the earlier MEM_RESERVE: one mapped span at its
-    // base, recorded in the ledger (the engine's reserve path registers it).
-    ASSERT_EQ(uc_mem_map(raw_, kReserve, kReserveBytes, UC_PROT_READ | UC_PROT_WRITE), UC_ERR_OK);
-    state_.write_ledger->add_region(kReserve, kReserveBytes, engine::kPageReadWrite,
-                                    engine::kMemPrivate);
-
-    // MEM_COMMIT of a sub-span whose base equals the reservation base.
     constexpr std::uint64_t kSlotBase = kSlotPage + 0x100;
     constexpr std::uint64_t kSlotSize = kSlotPage + 0x120;
-    write_u64(kSlotBase, kReserve);
-    write_u64(kSlotSize, 0x14000);
-    auto frame = allocate_frame();
-    frame.rdx = kSlotBase;
-    frame.r9 = kSlotSize;
-    const auto outcome = run_allocate(frame, false);
+    std::array<std::uint64_t, syscalls::kFrameStackArgCount> stack_args{};
 
-    EXPECT_EQ(outcome.status, syscalls::kStatusSuccess);
+    // MEM_RESERVE 1 MiB with a base preference of the deterministic start.
+    write_u64(kSlotBase, 0x7F0000000000ull);
+    write_u64(kSlotSize, 0x100000);
+    stack_args[0] = kMemReserve;
+    stack_args[1] = 0x01; // PAGE_NOACCESS
+    auto reserve_frame = allocate_frame();
+    reserve_frame.rdx = kSlotBase;
+    reserve_frame.r9 = kSlotSize;
+    reserve_frame.stack_args = &stack_args;
+    const auto reserve = run_allocate(reserve_frame, false);
+    ASSERT_EQ(reserve.status, syscalls::kStatusSuccess);
+    std::uint64_t reserved_base = 0;
+    ASSERT_EQ(uc_mem_read(raw_, kSlotBase, &reserved_base, sizeof reserved_base), UC_ERR_OK);
+    EXPECT_EQ(reserved_base, 0x7F0000000000ull);
+
+    // MEM_COMMIT a sub-span naming the reservation base, with PAGE_READWRITE.
+    write_u64(kSlotBase, reserved_base);
+    write_u64(kSlotSize, 0x14000);
+    stack_args[0] = kMemCommit;
+    stack_args[1] = 0x04; // PAGE_READWRITE
+    auto commit_frame = allocate_frame();
+    commit_frame.rdx = kSlotBase;
+    commit_frame.r9 = kSlotSize;
+    commit_frame.stack_args = &stack_args;
+    const auto commit = run_allocate(commit_frame, false);
+
+    EXPECT_EQ(commit.status, syscalls::kStatusSuccess);
     std::uint64_t base_out = 0;
     ASSERT_EQ(uc_mem_read(raw_, kSlotBase, &base_out, sizeof base_out), UC_ERR_OK);
     // Answered at the requested base - never relocated.
-    EXPECT_EQ(base_out, kReserve);
+    EXPECT_EQ(base_out, reserved_base);
     std::uint64_t size_out = 0;
     ASSERT_EQ(uc_mem_read(raw_, kSlotSize, &size_out, sizeof size_out), UC_ERR_OK);
     EXPECT_EQ(size_out, 0x14000u);
+    // The committed protection is really applied to unicorn: a read of the
+    // first committed byte succeeds (the reserve had it PAGE_NOACCESS).
+    std::uint8_t probe = 0;
+    EXPECT_EQ(uc_mem_read(raw_, reserved_base, &probe, sizeof probe), UC_ERR_OK);
+    // The ledger lets the guest store there (the commit flipped it writable,
+    // the same deferred-grant shape NtProtectVirtualMemory leaves); the
+    // authoritative protection answer is the region map's apply_protection.
+    EXPECT_TRUE(state_.write_ledger->tracks_writable(reserved_base));
 }
 
 TEST_F(X86HeapLedgerTest, X64ExplicitBaseCollisionIsRefusedNotRelocated)
@@ -323,11 +353,15 @@ TEST_F(X86HeapLedgerTest, X64ExplicitBaseCollisionIsRefusedNotRelocated)
 
     constexpr std::uint64_t kSlotBase = kSlotPage + 0x100;
     constexpr std::uint64_t kSlotSize = kSlotPage + 0x120;
+    std::array<std::uint64_t, syscalls::kFrameStackArgCount> stack_args{};
     write_u64(kSlotBase, kOccupied);
     write_u64(kSlotSize, 0x14000);
+    stack_args[0] = kMemCommit | kMemReserve; // a reserve over live memory
+    stack_args[1] = 0x04;
     auto frame = allocate_frame();
     frame.rdx = kSlotBase;
     frame.r9 = kSlotSize;
+    frame.stack_args = &stack_args;
     const auto outcome = run_allocate(frame, false);
 
     // STATUS_CONFLICTING_ADDRESSES, and the base slot is not rewritten with a
@@ -343,6 +377,9 @@ TEST_F(X86HeapLedgerTest, X64AutomaticPlacementReturnsGranularityAlignedBases)
     open_engine(UC_MODE_64);
     constexpr std::uint64_t kSlotBase = kSlotPage + 0x100;
     constexpr std::uint64_t kSlotSize = kSlotPage + 0x120;
+    std::array<std::uint64_t, syscalls::kFrameStackArgCount> stack_args{};
+    stack_args[0] = kMemCommit;
+    stack_args[1] = 0x04;
     // A non-granularity size: the pre-fix walk stepped by this size and drifted
     // off 64 KiB after the first collision.
     std::uint64_t expected = 0x7F0000000000ull;
@@ -352,6 +389,7 @@ TEST_F(X86HeapLedgerTest, X64AutomaticPlacementReturnsGranularityAlignedBases)
         auto frame = allocate_frame();
         frame.rdx = kSlotBase;
         frame.r9 = kSlotSize;
+        frame.stack_args = &stack_args;
         const auto outcome = run_allocate(frame, false);
         ASSERT_EQ(outcome.status, syscalls::kStatusSuccess);
         std::uint64_t base_out = 0;
@@ -362,6 +400,43 @@ TEST_F(X86HeapLedgerTest, X64AutomaticPlacementReturnsGranularityAlignedBases)
         // boundary above this one.
         expected = (base_out + 0x14000 + 0xFFFF) & ~std::uint64_t{0xFFFF};
     }
+}
+
+// A granularity-multiple request (0x10000) must advance to the next boundary
+// after a collision instead of stopping: the pre-fix `base <= next` guard
+// treated the round-up's equality as overflow and returned NO_MEMORY on the
+// very first collision.
+TEST_F(X86HeapLedgerTest, X64GranularityMultipleRequestAdvancesAfterCollision)
+{
+    open_engine(UC_MODE_64);
+    constexpr std::uint64_t kSlotBase = kSlotPage + 0x100;
+    constexpr std::uint64_t kSlotSize = kSlotPage + 0x120;
+    std::array<std::uint64_t, syscalls::kFrameStackArgCount> stack_args{};
+    stack_args[0] = kMemCommit;
+    stack_args[1] = 0x04;
+    // Two 64 KiB requests: the second must land at +0x10000, not fail.
+    write_u64(kSlotBase, 0);
+    write_u64(kSlotSize, 0x10000);
+    auto first_frame = allocate_frame();
+    first_frame.rdx = kSlotBase;
+    first_frame.r9 = kSlotSize;
+    first_frame.stack_args = &stack_args;
+    const auto first = run_allocate(first_frame, false);
+    ASSERT_EQ(first.status, syscalls::kStatusSuccess);
+    std::uint64_t first_base = 0;
+    ASSERT_EQ(uc_mem_read(raw_, kSlotBase, &first_base, sizeof first_base), UC_ERR_OK);
+
+    write_u64(kSlotBase, 0);
+    write_u64(kSlotSize, 0x10000);
+    auto second_frame = allocate_frame();
+    second_frame.rdx = kSlotBase;
+    second_frame.r9 = kSlotSize;
+    second_frame.stack_args = &stack_args;
+    const auto second = run_allocate(second_frame, false);
+    ASSERT_EQ(second.status, syscalls::kStatusSuccess);
+    std::uint64_t second_base = 0;
+    ASSERT_EQ(uc_mem_read(raw_, kSlotBase, &second_base, sizeof second_base), UC_ERR_OK);
+    EXPECT_EQ(second_base, first_base + 0x10000);
 }
 
 // A helper that maps an occupancy wall inside the x86 allocation band.
