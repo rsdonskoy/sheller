@@ -3,8 +3,11 @@
 
 Reads one capture snapshot and one crafted container (same snapshot format
 family: v1, v2 with the trailing pending-module block, or v3 with the
-trailing pending and clock-policy blocks - both v3 blocks are skipped, not
-world content), aligns the two
+trailing pending, clock-policy and module-source blocks). The clock policy
+and the module-source table are metadata and stay out of the world diff; the
+pending-module block is compared when both sides carry one. Every block is
+validated with named refusals, so a format change surfaces as an error
+rather than a silent tail. The tool aligns the two
 worlds' modules by name, and renders a deterministic JSON report that
 classifies every difference as expected (layout mechanics: the module set,
 relocations, import binding, KUSD volatile fields) or as a divergence
@@ -90,6 +93,10 @@ MAX_PENDING_NAME_BYTES = 260
 MAX_PENDING_MODULE_BYTES = 64 * 1024 * 1024
 CLOCK_MARKER = b"CLKPOLICY1"
 CLOCK_PAYLOAD_SIZE = 72  # policy version + length prefix + six u64s + two u32 triples
+SOURCES_MARKER = b"MODSRC1"
+SOURCES_ROW_FIXED_SIZE = 13  # name_len (u32) | base (u64) | source (u8), name after the prefix
+MAX_SOURCES_COUNT = 256
+MAX_SOURCE_NAME_BYTES = 260
 
 DOMAIN_ORDER = {"module_set": 0, "module_image": 1, "infrastructure": 2, "pending": 3}
 
@@ -145,14 +152,15 @@ def read_le(data, offset, width):
 
 
 class World:
-    """One world model: regions, registers, metadata, pending block."""
+    """One world model: regions, registers, metadata, pending and source blocks."""
 
-    def __init__(self, version, regions, registers, metadata, pending):
+    def __init__(self, version, regions, registers, metadata, pending, sources=None):
         self.version = version
         self.regions = sorted(regions, key=lambda r: (r["base"], r["size"]))
         self.registers = registers
         self.metadata = metadata
         self.pending = pending
+        self.sources = sources
 
     def read(self, address, size):
         """Guest-memory read across regions; any uncovered span fails.
@@ -249,17 +257,18 @@ def read_snapshot(path):
                         "type": region_type, "content": content})
 
     pending = None
+    sources = None
     if version == 2:
         if data[offset:offset + 8] != PENDING_MARKER:
             raise SnapshotError("kBadPending", "v2 file does not carry the pending marker")
         pending, offset = _parse_pending(data, offset)
     elif version == 3:
-        # v3: optional pending block, then exactly one clock-policy block.
-        # Neither rides in the world diff - the pending bytes belong to the
-        # DLL route, and the clock policy is engine metadata, not world
-        # content - but both are fully validated and the file must end at
-        # the clock block: named refusals mirror the engine reader, never a
-        # silent tail.
+        # v3: optional pending block, then exactly one clock-policy block,
+        # then the optional module-source table. The clock policy and the
+        # source table are metadata and stay out of the world diff; the
+        # pending block IS compared (diff_pending) when both sides carry one.
+        # All three are fully validated and the named refusals mirror the
+        # engine reader, never a silent tail.
         if data[offset:offset + 1] == PENDING_MARKER[:1]:
             pending, offset = _parse_pending(data, offset)
         if offset + 10 > len(data):
@@ -283,12 +292,21 @@ def read_snapshot(path):
                                 "(blocks_per_tick=%d, qpc_frequency=%d)"
                                 % (blocks_per_tick, qpc_frequency))
         offset = payload_at + CLOCK_PAYLOAD_SIZE
+        # The module-source table is the last legal v3 block (engine mirror:
+        # absence is decided by the first marker byte alone, and a
+        # sources-like first byte commits to the full strict parse). It is
+        # provenance metadata, not world content - validated here, excluded
+        # from every diff domain below.
+        if offset < len(data) and data[offset:offset + 1] == SOURCES_MARKER[:1]:
+            sources, offset = _parse_sources(data, offset)
+            if offset != len(data):
+                raise SnapshotError("kBadSources", "trailing bytes after the sources block")
 
     if version >= 2 and offset != len(data):
         raise SnapshotError("kBadPending" if version == 2 else "kBadClock",
                             "trailing bytes after the last block")
 
-    return World(version, regions, registers, metadata, pending)
+    return World(version, regions, registers, metadata, pending, sources)
 
 
 def _parse_pending(data, offset):
@@ -323,6 +341,43 @@ def _parse_pending(data, offset):
     pending = {"name": name, "bitness": pending_bitness,
                "bytes": data[offset:offset + payload_len]}
     return pending, offset + payload_len
+
+
+def _parse_sources(data, offset):
+    """Parse one module-source block at offset; return (sources, next offset).
+
+    Wire layout (include/sheller/snapshot.h): the 7-byte marker, a u32 row
+    count (0..256 legal, 0 an empty table), then per row the 13-byte fixed
+    prefix {name_len u32 | base u64 | source u8} followed by name_len bytes
+    of UTF-8 name (1..260 legal). The name rides after the whole prefix,
+    never between name_len and base."""
+    if offset + len(SOURCES_MARKER) > len(data):
+        raise SnapshotError("kTruncated", "sources marker cut short")
+    if data[offset:offset + len(SOURCES_MARKER)] != SOURCES_MARKER:
+        raise SnapshotError("kBadSources", "sources marker is invalid")
+    offset += len(SOURCES_MARKER)
+    if offset + 4 > len(data):
+        raise SnapshotError("kTruncated", "sources count cut short")
+    count = read_le(data, offset, 4)
+    offset += 4
+    if count > MAX_SOURCES_COUNT:
+        raise SnapshotError("kBadSources", "sources count %d is invalid" % count)
+    sources = []
+    for _ in range(count):
+        if offset + SOURCES_ROW_FIXED_SIZE > len(data):
+            raise SnapshotError("kTruncated", "sources row prefix cut short")
+        name_len = read_le(data, offset, 4)
+        base = read_le(data, offset + 4, 8)
+        source = data[offset + 12]
+        offset += SOURCES_ROW_FIXED_SIZE
+        if name_len == 0 or name_len > MAX_SOURCE_NAME_BYTES:
+            raise SnapshotError("kBadSources", "sources name length %d is invalid" % name_len)
+        if offset + name_len > len(data):
+            raise SnapshotError("kTruncated", "sources name cut short")
+        name = data[offset:offset + name_len].decode("utf-8", errors="replace")
+        offset += name_len
+        sources.append({"name": name, "base": base, "source": source})
+    return sources, offset
 
 
 # ---------------------------------------------------------------------------
@@ -1259,6 +1314,22 @@ def render_report(diff, interest):
                       and diff.capture.pending["name"] == diff.crafted.pending["name"]),
             "sha256": sha256_hex(diff.capture.pending["bytes"]),
         }
+    if diff.capture.sources is not None or diff.crafted.sources is not None:
+        # Provenance metadata only: the block never enters the world diff,
+        # but the report states per side what the container claims. Absence
+        # vs an empty table stays distinguishable (None vs []).
+        report["module_sources"] = {
+            "capture": None if diff.capture.sources is None else [
+                {"name": s["name"], "base": hexaddr(s["base"]), "source": s["source"]}
+                for s in diff.capture.sources],
+            "crafted": None if diff.crafted.sources is None else [
+                {"name": s["name"], "base": hexaddr(s["base"]), "source": s["source"]}
+                for s in diff.crafted.sources],
+        }
+        if diff.capture.sources is not None and diff.crafted.sources is not None:
+            report["module_sources"]["equal"] = (
+                [(s["name"], s["base"], s["source"]) for s in diff.capture.sources]
+                == [(s["name"], s["base"], s["source"]) for s in diff.crafted.sources])
     entries = sorted(diff.entries, key=sort_key)
     report["entries"] = strip_internal(entries)
     if interest is not None:
