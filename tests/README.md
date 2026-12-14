@@ -130,7 +130,7 @@ for reading these files: the six product names (`analyze` x2, `unpack_sample`,
 | `wrapper_test` | `wrapper` | minimal-PE blob construction for bare shellcode |
 | `admission_diff_test` | `admission_diff` | the two runner-admission routes are one algorithm. The plan-equality case drives the Windows capture admission (`capture::admit_dll_sample`) and the synthetic construction admission (`engine::admit_synth_dll_sample`) over the same seven-sample real-export corpus and asserts the plans are equal (`RunnerPlan::operator==`; Windows-gated - the capture route needs real system DLLs). The corpus covers by-name and by-ordinal references, a multi-module BFS (one plan entry per direct module in import order), the per-module symbol walk (a missing first symbol, the next one selected) and the first-spelling rule for a module referenced under two spellings. The golden case serializes each plan to the module / symbol / ordinal text frozen in `tests/data/admission-plans/*.plan` under the sample's arrival name, and checks it through the synthetic route on **every** platform (Linux CI's admission coverage) plus the capture route on Windows. The rejection case asserts both routes refuse the same rejection corpus (path-shaped dependency name, missing export, arrival-name collision, unverifiable module), naming the dependency and (per route) its reason, without comparing the two routes' deliberately different wording - the synthetic half also runs on every platform. The fixtures are hand-built x64 PEs with an arbitrary import table, generated in-test. The over-capacity rejection is not reachable from sample bytes - `parse_imports` bounds a sample at 64 module descriptors, so a plan carries at most 66 imports against the 96-entry runner capacity - so the capacity guard has no corpus and the test does not pretend otherwise. The module-name fold (`fold_module_name` / `fold_module_name_equals`) is pinned here too: ASCII-only case folding, non-ASCII bytes pass through, and equal-length comparison |
 | `syscall_bench` | `syscall_bench` | micro-benchmark + red-line gate: syscall chain <= 10 us/call, bare hook cost |
-| `det_helper` | - (no ctest entry; driven by `dll_capture_e2e`) | resident determinism helper: one replay per invocation over a given container - raw event stream (`[type][seq][pc][payload]` records) to disk through the facade's host observer, exit dump, repair into a `.unp`; no budget and no wall clock, terminated in its stats line only |
+| `det_helper` | - (no ctest entry; driven by `dll_capture_e2e`) | resident determinism helper: one replay per invocation over a given container - raw event stream (`[type][seq][pc][payload]` records) to disk through the facade's host observer, exit dump, repair into a `.unp`. Repair runs on any accepted deterministic stop (`exit`/`crash`/`budget`/`esp`/`xfer`), with the sample base read from the success value or the failure's partial statistics (never from an absent `expected`); `dump/`, `out/` and `unpacked.unp` are cleared at start so a stale artefact cannot pass; no budget and no wall clock; exits 0 only on an accepted stop with a complete artefact chain, 1 otherwise, 2 on usage or unreadable input; `stats.txt` carries `stop=<kind>` plus both raw target flags |
 | `event_baseline_test` | `event_baseline` | relocation-normalized event-stream baselines vs goldens: the production event stream (rules + forwarding + one cursor) over the Windows sample set; address-bearing forwarded/judgment payload fields are normalized, the type/order/pc pins remain |
 | `capture_region_walk_test` | `capture_region_walk` | fixed-input capture walk rules, no live process: the x64 record stream is byte-identical to the pre-change algorithm, WOW64 records the `MEM_RESERVE|MEM_IMAGE` image padding content-absent, a failed query or free/private-reserved hole does not end the walk, PE32 large addresses and a span crossing `0x100000000` keep their 64-bit bases, degenerate regions are named failures (zero size, no progress, overlap, unaligned), a failed content read propagates its Win32 error, and an emitter failure aborts the walk |
 | `rebuild_test` | `rebuild` | snapshot rebuild into Unicorn, entrypoint proof (real-capture paths Windows) |
@@ -693,14 +693,26 @@ deterministic `terminated=1` stop; the test also asserts the DllMain
 guest-stdout marker, `exit=0x5a`, and the exact module-source provenance
 set (`directory-derived` / `directory-real-bytes` / one marked
 `fallback-synthetic`), and skips when the pinned corpus is absent), and
-`dll_capture_e2e` (the live-capture replay chain:
---guest-stdout marker, saved-snapshot round trip, esp miss closing the run,
-plus the artifact-chain pin
-`DllCaptureE2E.ReplayArtifactsAreIdenticalAcrossProcesses`: the resident
-`det_helper` target serializes the complete raw event stream, the exit
-dump and the repaired `.unp` per process, and the test byte-compares the
-three groups across two helper processes over one container) - all
-WIN32-gated. The admission algorithm those routes share is pinned from the
+`dll_capture_e2e` (the live-capture replay chain, all WIN32-gated; each case
+asserts its own subject): the esp miss case requires the documented
+`esp target not reached` report, an accepted deterministic stop, the written
+`.unp` and the OEP anchor `rva 0x13e4` read back from the emitted PE header -
+not the reference end; the saved-snapshot round trip requires the direct run
+and the `--from-snapshot` replay to reach the same stop kind with the same
+DllMain-marker presence (both outputs retained); the marker case and the round
+trip then accept the reference end (`terminated=1 exit=0x5a` plus the marker)
+or skip with the one recorded fault signature (`unhandled crash`
+`rip=0x18000dad0` `rax=0xc0000005`) - a normal end without the marker, another
+fault site or any other accepted stop fails; and the artifact-chain pin
+`DllCaptureE2E.ReplayArtifactsAreIdenticalAcrossProcesses` has the resident
+`det_helper` target serialize the complete raw event stream, the exit dump and
+the repaired `.unp` per process, then compares the classified stop kind and the
+three groups byte for byte across two helper processes over one container. The
+stop kinds are closed and shared (`tests/stop_classification.hpp`, unit-tested
+in this binary): accepted are `exit`, `crash` (fallback), `budget`, `esp` and
+`xfer`; rejected are `timeout` (the nondeterministic abort), `boundary-trap` (a
+named stop that can still write a dump) and every emulation/unicorn/IO/setup
+failure (`error`). The admission algorithm those routes share is pinned from the
 other side by `admission_diff` (see the portable table above): the plan-equality
 case compares the capture route's plan with the synthetic route's plan, and the
 golden case freezes both in `tests/data/admission-plans/*.plan`, so a fix to one
@@ -712,7 +724,12 @@ per-process entropy (the virtual-TSC answer leaked host stack into its high
 bits through a narrow register write), which is fixed - the replay is now
 cross-process byte-identical on the development machine - but the fixed
 trajectory itself has not been
-exercised on shared runner hardware, so the suite waits there.
+exercised on shared runner hardware, so the suite waits there. Making the
+captured world itself deterministic (the operator's environment is baked into
+every container today) is a separately planned capture-semantics change; until
+it lands, the two marker cases skip by name on a host whose live capture ends
+on the recorded fault chain, and `dll_e2e` pins the same marker on the
+constructed route when its corpus is present.
 
 ### Real-DLL directory corpus (env-gated)
 
