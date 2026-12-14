@@ -31,9 +31,10 @@ sheller unpack <sample.exe> [-o <out.exe>] [--shellcode] [--keep]
 ## Routes
 
 `run` states its route rather than inferring it: with `--from-snapshot` the
-positional is a v1 snapshot and replays; without it the positional is an x64 PE
+positional is a snapshot file (v1/v2/v3) and replays; without it the positional
+is an x64 PE
 sample that passes straight through - captured in-process on Windows, constructed
-into a v1 container on other hosts (sample bytes + the synthetic system module
+into a v3 container on other hosts (sample bytes + the synthetic system module
 directory, `synth_modules`, located next to the executable) and then replayed
 through the same snapshot pipeline. No intermediate snapshot file is written
 unless `--save-snapshot` asks for one. A snapshot file passed without the flag is
@@ -71,7 +72,10 @@ directory, marked in the module source table. The directory ships its own
 constructed container carries the versioned metadata record plus the e_res2
 marker, so replay restores the run tables without the directory. Unsupported
 boundary functions stop the run with a `boundary-trap` diagnosis in the
-report. `capture` does not offer these options.
+report. `capture` does not offer these options. Unlike `unpack`, `run` has
+no default pinned route: on Windows the sample is captured in-process unless
+`--system-modules` names a directory, and on other hosts the sample is
+constructed against the synthetic module directory.
 
 `--reject` maps a syscall number to a rejection NTSTATUS, both hexadecimal, and is
 repeatable:
@@ -357,9 +361,17 @@ Regions without a valid PE header - bare shellcode buffers - are kept as they ar
 
 ## `sheller unpack`
 
-`sheller unpack <sample>` is the one-shot pipeline on every host: Windows
-captures, other hosts construct the v1 container from the sample and the
-synthetic system modules and replay it - then run with dump, engine-native
+`sheller unpack <sample>` is the one-shot pipeline on every host. By default
+the run's system world resolves from the **pinned module directory**, in
+precedence order: `--system-modules <dir>` first, then
+`SHELLER_REALDLL_DIR` (`SHELLER_REALDLL_DIR_X86` for PE32 samples), then the
+conventional `tests/corpus/real_dll/<arch>` checkout next to the build tree.
+When none of those resolves, `unpack` fails loudly (exit 2, one line naming
+the lookup) rather than silently falling back to the host; the explicit
+`--host-system-modules` opt-in is the only way back to the Windows capture
+host. Constructed worlds (no pinned directory, synthetic system modules) are
+written as v3 containers from the sample and replayed - then run with dump,
+engine-native
 repair, and target-region selection. It produces exactly two artifacts:
 `<sample>.unp` (or `--output`) and one report (`<output>.report.json` by default;
 `--report <path>` overrides it). `--budget` (`-b`) bounds the underlying run in
@@ -395,7 +407,8 @@ recorded content-absent.
 
 On non-Windows hosts the engine constructs the guest world from PE bytes -
 deterministic layout, relocations, TLS callbacks, imports resolved against the
-synthetic system modules - serializes it as a v1 container, and executes that
+synthetic system modules - serializes it as a v3 container (the clock-policy
+block rides every constructed world), and executes that
 container through the snapshot replay path. The construction is the only
 producer, the replay the only executor: `prepare_pe_file` is an internal step,
 `run_pe_file` keeps its public signature but constructs and replays internally,
