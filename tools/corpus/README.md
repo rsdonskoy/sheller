@@ -133,7 +133,7 @@ entry point.
 ### The `x64-runtime` corpus (PE32+ unpack world, 26300)
 
 The x64 counterpart of `x86-runtime`: the real-26300 (ntdll anchor
-`0x10d75b5a36dbefaf`, WinSxS revision 10.0.**26100**.9974) 35-file module set
+`0x10d75b5a36dbefaf`, WinSxS revision 10.0.**26100**.9974) 36-file module set
 the x64 unpack closure actually loads. The directory is a **pinned
 mixed-revision live-System32 snapshot**: it was assembled from live System32
 while the servicing ladder was mid-flight, so its modules legitimately span
@@ -141,11 +141,22 @@ revisions (kernel32 .9974, shell32 .10248, version.dll .1150, ...). Modules
 added later follow an explicit rule: when WinSxS has no .9974 copy, take the
 copy whose content matches the 9974-era live file (the newest revision at or
 below the capture era). The set: the anchored core four + apisetschema, the
-runtime DLLs (shell32, ole32/oleaut32/combase, wininet, ws2_32,
+runtime DLLs (user32, shell32, ole32/oleaut32/combase, wininet, ws2_32,
 gdi32/gdi32full, shcore, rpcrt4, ...), the VC9 CRT `msvcr90.dll`, and the
 **generated full apiset map** (anchor still `0x10d75b5a36dbefaf`; every
-api-ms/ext-ms contract the directory set references, 1357 entries from a
-1507-name superset).
+api-ms/ext-ms contract the directory set references, 1359 entries from a
+1509-name superset).
+
+- **`user32.dll`** (WinSxS `amd64_microsoft-windows-user32` 10.0.26100.**9818**
+  — no .9974 revision exists in WinSxS, so the newest at-or-below-capture-era
+  build, same rule as the sechost/shcore .9818 precedent). It is **not** a
+  boundary-pair member: it loads through the plain `kDirectoryRealBytes`
+  reserved slot with no manifest requirement. Its EAT spans ordinals
+  1502..2820, which covers the by-ordinal user32 imports comdlg32/shell32/ole32
+  carry (2707/2716/2005) — the reason the synthetic fallback user32 could not
+  serve those samples. Two of its api-ms references were outside the previous
+  map superset (`appinit-l1-1-0`, `memory-l1-1-3`) and grew the map; the
+  expansion also surfaced a host correction (see the candidate note below).
 
 - **Carried: `win32u.dll`** (gdi32 imports it; the x64 closure pulls it in).
   It derives against the committed x64 boundary manifest
@@ -170,7 +181,11 @@ python tools/corpus/check_corpus.py x64-runtime <x64-runtime-dir>
 - Contracts absent from every schema source go through
   `tools/corpus/runtime_apiset_candidates.x64.json` (per-architecture, never
   the x86 candidate list); a host that fails resolution is appended to
-  `runtime_apiset_failed_hosts.x64.txt`.
+  `runtime_apiset_failed_hosts.x64.txt`. First case: `api-ms-win-core-job-l2-1-0`
+  — the family fallback picked kernelbase (from `job-l1-1-0`), but the corpus
+  kernelbase does not export `AssignProcessToJobObject` (the corpus kernel32
+  does); the contract now carries an ordered candidate list and the failed
+  host is recorded.
 - The checker asserts the **full inventory** for this corpus: every file on
   disk must be pinned in `real_dll_corpus.json` and every pinned file present
   (two-way), so a post-freeze module install is named instead of silently

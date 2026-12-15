@@ -1,1 +1,6 @@
-{}
+{
+ "api-ms-win-core-job-l2-1-0": [
+  "kernelbase.dll",
+  "kernel32.dll"
+ ]
+}
