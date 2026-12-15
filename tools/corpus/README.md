@@ -74,6 +74,7 @@ python tools/corpus/check_corpus.py x86            # tests/corpus/real_dll/x86
 python tools/corpus/check_corpus.py x64            # tests/corpus/real_dll/x64
 python tools/corpus/check_corpus.py x86 <other-dir>   # an explicit directory
 python tools/corpus/check_corpus.py x86-runtime <dir> # the PE32 unpack world
+python tools/corpus/check_corpus.py x64-runtime <dir> # the PE32+ 26300 unpack world
 ```
 
 Exit 0 means every pinned file is present with the reviewed size + sha256 +
@@ -108,9 +109,10 @@ python tools/corpus/check_corpus.py x86-runtime runtime-dir
   <out.json>` then `python tools/gen_apiset_map.py <out.json> <dir>/apiset-map.bin`,
   and re-pin the new `apiset-map.bin` digest in `real_dll_corpus.json`.
   Contracts absent from every schema go through
-  `tools/corpus/runtime_apiset_candidates.json` (ordered candidate hosts;
-  a host that fails resolution is appended to
-  `runtime_apiset_failed_hosts.txt` and the next candidate takes over).
+  `tools/corpus/runtime_apiset_candidates.<arch>.json` (ordered candidate
+  hosts, per architecture; a host that fails resolution is appended to
+  `runtime_apiset_failed_hosts.<arch>.txt` and the next candidate takes
+  over).
 - The `win32u.dll` boundary member needs its manifest:
   `tools/boundary_manifest/win32u.x86.win1809.json` (and the 26300
   `win32u.x86.json` variant) register the win32u exports the derive requires;
@@ -121,6 +123,55 @@ Two hard route limits this corpus cannot lift (engine, not corpus): PE32
 for x64 images"), and PE32 runs only ever reach the default stop face - the
 xfer counter stays 0 and esp never confirms, so unpack dumps keep the stub's
 entry point.
+
+Two hard route limits this corpus cannot lift (engine, not corpus): PE32
+**DLL** samples are rejected in directory mode ("DLL input is only supported
+for x64 images"), and PE32 runs only ever reach the default stop face - the
+xfer counter stays 0 and esp never confirms, so unpack dumps keep the stub's
+entry point.
+
+### The `x64-runtime` corpus (PE32+ unpack world, 26300)
+
+The x64 counterpart of `x86-runtime`: the real-26300 (ntdll anchor
+`0x10d75b5a36dbefaf`, WinSxS revision 10.0.**26100**.9974) 34-file module set
+the x64 unpack closure actually loads. The directory is a **pinned
+mixed-revision live-System32 snapshot**: it was assembled from live System32
+while the servicing ladder was mid-flight, so its modules legitimately span
+revisions (kernel32 .9974, shell32 .10248, version.dll .1150, ...). Modules
+added later follow an explicit rule: when WinSxS has no .9974 copy, take the
+copy whose content matches the 9974-era live file (the newest revision at or
+below the capture era). The set: the anchored core four + apisetschema, the
+runtime DLLs (shell32, ole32/oleaut32/combase, wininet, ws2_32,
+gdi32/gdi32full, shcore, rpcrt4, ...), the VC9 CRT `msvcr90.dll`, and the
+**generated full apiset map** (anchor still `0x10d75b5a36dbefaf`; every
+api-ms/ext-ms contract the directory set references, 1357 entries from a
+1507-name superset).
+
+- **Deliberately absent: `win32u.dll`.** gdi32 imports it, and a real win32u
+  derives only against a committed boundary manifest (`win32u.x64…` does not
+  exist yet - the x86 one needed `win32u.x86.win1809.json` + seed regen).
+  Samples that reach a win32u consumer fail construction with the named
+  rejection "system module missing ... win32u.dll"; closing that needs a
+  boundary-manifest change first, not a file copy.
+- **Generation**: identical tools to x86-runtime (the generator derives
+  anchor + architecture from the directory's own ntdll, so one command serves
+  both):
+
+```bash
+python tools/gen_runtime_apiset_map.py <x64-runtime-dir> /tmp/x64-src.json
+python tools/gen_apiset_map.py /tmp/x64-src.json <x64-runtime-dir>/apiset-map.bin
+python tools/corpus/check_corpus.py x64-runtime <x64-runtime-dir>
+```
+
+- Contracts absent from every schema source go through
+  `tools/corpus/runtime_apiset_candidates.x64.json` (per-architecture, never
+  the x86 candidate list); a host that fails resolution is appended to
+  `runtime_apiset_failed_hosts.x64.txt`.
+- The checker asserts the **full inventory** for this corpus: every file on
+  disk must be pinned in `real_dll_corpus.json` and every pinned file present
+  (two-way), so a post-freeze module install is named instead of silently
+  widening the world.
+
 
 ### Default local location: `tests/corpus/real_dll/`
 

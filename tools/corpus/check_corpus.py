@@ -106,7 +106,14 @@ REQUIRED = {
     # and the generated full map are the two files the world cannot start
     # without; every runtime DLL is pinned so an era mismatch is named
     "x86-runtime": {"ntdll.dll", "apiset-map.bin"},
+    "x64-runtime": {"ntdll.dll", "apiset-map.bin"},
 }
+
+# corpora whose directory is a closed assembly: every file present on disk
+# must be pinned in the manifest and every pinned file must be present, so a
+# module installed after the manifest was frozen is named instead of silently
+# running against a world that no longer matches the recorded digests
+FULL_INVENTORY = {"x64-runtime"}
 
 
 def main(argv: list[str]) -> int:
@@ -131,11 +138,15 @@ def main(argv: list[str]) -> int:
     required = REQUIRED[corpus]
 
     ok = True
+    full_inventory = corpus in FULL_INVENTORY
     for name, want in sorted(pinned.items()):
         path = directory / name
         if not path.exists():
             if name in required:
                 print(f"MISSING  {name} (required)")
+                ok = False
+            elif full_inventory:
+                print(f"MISSING  {name} (pinned, and this corpus asserts the full inventory)")
                 ok = False
             elif not quiet:
                 print(f"absent   {name} (optional)")
@@ -156,6 +167,13 @@ def main(argv: list[str]) -> int:
             ok = False
         elif not quiet:
             print(f"ok       {name}  {size} bytes  xxhash64=0x{xxh:016x}")
+
+    if full_inventory:
+        on_disk = {p.name for p in directory.iterdir() if p.is_file()}
+        unlisted = sorted(on_disk - set(pinned))
+        for name in unlisted:
+            print(f"UNLISTED {name} (on disk, not pinned in the manifest)")
+            ok = False
 
     if ok:
         if not quiet:
