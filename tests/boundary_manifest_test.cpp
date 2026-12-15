@@ -38,8 +38,10 @@ TEST(BoundaryManifest, ApplicabilityVerdictsAreNamed)
 {
     const auto& manifest = BoundaryManifest::committed();
 
-    // unknown module: nothing is covered for this (module, arch) pair
-    const auto unknown_module = manifest.rules_for("win32u.dll", "x64", kFixtureNtdllXxhash64);
+    // unknown module: nothing is covered for this (module, arch) pair.
+    // win32u x64 joined the registered set with the 26300-9974 manifest, so
+    // the no-rows pair below is one that no manifest has ever covered
+    const auto unknown_module = manifest.rules_for("kernel32.dll", "x64", kFixtureNtdllXxhash64);
     ASSERT_FALSE(unknown_module.has_value());
     EXPECT_EQ(unknown_module.error(), BoundaryManifestError::kUnknownModule);
 
