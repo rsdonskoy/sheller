@@ -90,6 +90,9 @@ manifest never guesses across a version drift.
 | `ntdll.x64.real.json` | local Windows build x64 System32 ntdll (2026-11-11 patch level) | `0x10d75b5a36dbefaf` |
 | `ntdll.x64.win1809.json` | Windows 10 1809/LTSC 2019 (build 17763) x64 System32 ntdll | `0xabfab64c572b14f7` |
 | `ntdll.x86.win1809.json` | Windows 10 1809/LTSC 2019 (build 17763) wow64 ntdll (SysWOW64) | `0x919b156f5bb4479b` |
+| `win32u.x86.win1809.json` | Windows 10 1809/LTSC 2019 (build 17763) wow64 win32u (SysWOW64) | `0x622e28c515d17e1c` |
+| `win32u.x86.json` | wow64 win32u taken from a live 26300 (SysWOW64) host | `0x3605dfb88fcbc2e8` |
+| `win32u.x64.win26300.json` | Windows 11 26300-era WinSxS `amd64_microsoft-windows-win32k` component 10.0.26100.9974 x64 win32u.dll (the live System32 file has drifted to a later patch level - WinSxS holds the ntdll-anchored 9974 build) | `0xd044ac2b8e618148` |
 
 The x86 row is the **wow64** form: its source bytes are the 32-bit ntdll
 taken from the WinSxS wow64 component at patch level 10.0.17763.9376 (same
@@ -98,6 +101,18 @@ build as the amd64 anchors; provenance in
 2392 export rows (967 syscallstub / 1413 trap / 12 data) and every x86
 compat / intercept rule would carry `abi.x86_cleanup` (this anchor's
 functions are all stub/trap/data, so none do).
+
+The three win32u rows carry their own architecture's generator shape verdicts
+(x64 / x86 wow64 respectively) plus the hand-reviewed non-stub dispositions.
+`win32u.x64.win26300.json`: 1555 rows =
+1501 syscallstub / 46 trap / 7 real / 1 data (the 45-member
+`RaiseFailFastException` IAT group at shared RVA `0x1010` plus the
+tail-jumping `NtUserDeferredDesktopRotation` are trap, the seven pure
+`ABI_Get_*` arg getters are real, the 4-byte `gDispatchTableValues` text
+island is data; per-row evidence in the change findings of
+`win32u-x64-boundary-manifest`). `win32u.x86.json`: 1554 rows = 1499
+syscallstub / 54 trap / 1 data (`Wow64Transition`, engine-seeded).
+`win32u.x86.win1809.json`: 1243 rows = 1241 syscallstub / 1 trap / 1 data.
 
 File names describe the build, never the collection machine; the seed
 compiler disambiguates multiple manifests per (module, arch) by the file

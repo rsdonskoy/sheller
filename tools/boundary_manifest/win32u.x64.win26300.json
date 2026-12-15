@@ -1,0 +1,7793 @@
+{
+ "schema": 1,
+ "module": "win32u.dll",
+ "arch": "x64",
+ "images": [
+  {
+   "xxhash64": "0xd044ac2b8e618148",
+   "note": "real Windows build from C:\\Windows\\WinSxS\\amd64_microsoft-windows-win32k_31bf3856ad364e35_10.0.26100.9974_none_5485ff754ab01435\\win32u.dll"
+  }
+ ],
+ "exports": [
+  {
+   "name": "ABI_Get_DpiMetricsArray",
+   "ordinal": 1,
+   "kind": "real"
+  },
+  {
+   "name": "ABI_Get_ForegroundWindow",
+   "ordinal": 2,
+   "kind": "real"
+  },
+  {
+   "name": "ABI_Get_OemBitmapSetArray",
+   "ordinal": 3,
+   "kind": "real"
+  },
+  {
+   "name": "ABI_Get_apfnClientWorkerNtDll",
+   "ordinal": 4,
+   "kind": "real"
+  },
+  {
+   "name": "ABI_Get_cbwndExtraInternal",
+   "ordinal": 5,
+   "kind": "real"
+  },
+  {
+   "name": "ABI_Get_currentMonitorTopologyId",
+   "ordinal": 6,
+   "kind": "real"
+  },
+  {
+   "name": "ABI_Get_tooltipStrings",
+   "ordinal": 7,
+   "kind": "real"
+  },
+  {
+   "name": "NtBindCompositionSurface",
+   "ordinal": 8,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtCloseCompositionInputSink",
+   "ordinal": 9,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtCompositionInputThread",
+   "ordinal": 10,
+   "kind": "trap"
+  },
+  {
+   "name": "NtCompositionSetDropTarget",
+   "ordinal": 11,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtCompositorNotifyExitWindows",
+   "ordinal": 12,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtConfigureInputSpace",
+   "ordinal": 13,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtConfirmCompositionSurfaceIndependentFlipEntry",
+   "ordinal": 14,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtCreateCompositionInputSink",
+   "ordinal": 15,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtCreateCompositionSurfaceHandle",
+   "ordinal": 16,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtCreateImplicitCompositionInputSink",
+   "ordinal": 17,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionAddCrossDeviceVisualChild",
+   "ordinal": 18,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionBeginFrame",
+   "ordinal": 19,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionBoostCompositorClock",
+   "ordinal": 20,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionCommitChannel",
+   "ordinal": 21,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionCommitSynchronizationObject",
+   "ordinal": 22,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionConfirmFrame",
+   "ordinal": 23,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionConnectPipe",
+   "ordinal": 24,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionCreateAndBindSharedSection",
+   "ordinal": 25,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionCreateBufferCollection",
+   "ordinal": 26,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionCreateChannel",
+   "ordinal": 27,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionCreateConnection",
+   "ordinal": 28,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionCreateSharedResourceHandle",
+   "ordinal": 29,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionCreateSynchronizationObject",
+   "ordinal": 30,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionDestroyChannel",
+   "ordinal": 31,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionDestroyConnection",
+   "ordinal": 32,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionDuplicateHandleToProcess",
+   "ordinal": 33,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionDuplicateSwapchainHandleToDwm",
+   "ordinal": 34,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionEnableMMCSS",
+   "ordinal": 35,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetBatchId",
+   "ordinal": 36,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetChannels",
+   "ordinal": 37,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetConnectionBatch",
+   "ordinal": 38,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetDeletedResources",
+   "ordinal": 39,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetFrameId",
+   "ordinal": 40,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetFrameIdFromBatchId",
+   "ordinal": 41,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetFrameLegacyTokens",
+   "ordinal": 42,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetFrameStatistics",
+   "ordinal": 43,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetFrameSurfaceUpdates",
+   "ordinal": 44,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetMaterialProperty",
+   "ordinal": 45,
+   "kind": "trap"
+  },
+  {
+   "name": "NtDCompositionGetStatistics",
+   "ordinal": 46,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionGetTargetStatistics",
+   "ordinal": 47,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionNotifySuperWetInkWork",
+   "ordinal": 48,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionProcessChannelBatchBuffer",
+   "ordinal": 49,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionRegisterThumbnailVisual",
+   "ordinal": 50,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionRegisterVirtualDesktopVisual",
+   "ordinal": 51,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionReleaseAllResources",
+   "ordinal": 52,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionRemoveCrossDeviceVisualChild",
+   "ordinal": 53,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionSendDwmLpcMessage",
+   "ordinal": 54,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionSetBlurredWallpaperSurface",
+   "ordinal": 55,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionSetChannelCommitCompletionEvent",
+   "ordinal": 56,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionSetChannelConnectionId",
+   "ordinal": 57,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionSetChildRootVisual",
+   "ordinal": 58,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionSetDebugCounter",
+   "ordinal": 59,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionSetMaterialProperty",
+   "ordinal": 60,
+   "kind": "trap"
+  },
+  {
+   "name": "NtDCompositionSuspendAnimations",
+   "ordinal": 61,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionSyncWait",
+   "ordinal": 62,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionSynchronize",
+   "ordinal": 63,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionTelemetrySetApplicationId",
+   "ordinal": 64,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionUpdatePointerCapture",
+   "ordinal": 65,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionWaitForChannel",
+   "ordinal": 66,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDCompositionWaitForCompositorClock",
+   "ordinal": 67,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDesktopCaptureBits",
+   "ordinal": 68,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDuplicateCompositionInputSink",
+   "ordinal": 69,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkAcquireExclusiveEngineAccess",
+   "ordinal": 70,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkCancelPresents",
+   "ordinal": 71,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkCheckEngineAccess",
+   "ordinal": 72,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkCheckSinglePlaneForMultiPlaneOverlaySupport",
+   "ordinal": 73,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkConnectDoorbell",
+   "ordinal": 74,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkCreateDoorbell",
+   "ordinal": 75,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkCreateNativeFence",
+   "ordinal": 76,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkCreateTrackedWorkload",
+   "ordinal": 77,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkDDisplayEnum2",
+   "ordinal": 78,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkDestroyDoorbell",
+   "ordinal": 79,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkDestroyTrackedWorkload",
+   "ordinal": 80,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkDisableProcessDebugBlobCollection",
+   "ordinal": 81,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkDispMgrOperation",
+   "ordinal": 82,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkDisplayMuxSwitchExecute",
+   "ordinal": 83,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkDisplayMuxSwitchFinish",
+   "ordinal": 84,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkDisplayMuxSwitchPrepare",
+   "ordinal": 85,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkDisplayPortOperation",
+   "ordinal": 86,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkDuplicateHandle",
+   "ordinal": 87,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkEnableProcessDebugBlobCollection",
+   "ordinal": 88,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkEnumAdapters3",
+   "ordinal": 89,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkEnumProcesses",
+   "ordinal": 90,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkGetAvailableTrackedWorkloadIndex",
+   "ordinal": 91,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkGetContextQos",
+   "ordinal": 92,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkGetNativeFenceLogDetail",
+   "ordinal": 93,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkGetProcessList",
+   "ordinal": 94,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkGetProperties",
+   "ordinal": 95,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkGetTrackedWorkloadStatistics",
+   "ordinal": 96,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkIsFeatureEnabled",
+   "ordinal": 97,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkMapProcessDebugBlob",
+   "ordinal": 98,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkNotifyWorkSubmission",
+   "ordinal": 99,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkOpenNativeFenceFromNtHandle",
+   "ordinal": 100,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkOutputDuplPresentToHwQueue",
+   "ordinal": 101,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkPinResources",
+   "ordinal": 102,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkRegisterVailProcess",
+   "ordinal": 103,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkResetTrackedWorkloadStatistics",
+   "ordinal": 104,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkSetContextQosOverride",
+   "ordinal": 105,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkSetProperties",
+   "ordinal": 106,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkSubmitPresentBltToHwQueue",
+   "ordinal": 107,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkSubmitPresentToHwQueue",
+   "ordinal": 108,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkUnmapProcessDebugBlob",
+   "ordinal": 109,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkUnpinResources",
+   "ordinal": 110,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkUpdateTrackedWorkload",
+   "ordinal": 111,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkVailConnect",
+   "ordinal": 112,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkVailDisconnect",
+   "ordinal": 113,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtDxgkVailPromoteCompositionSurface",
+   "ordinal": 114,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtEnableOneCoreTransformMode",
+   "ordinal": 115,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectAddContent",
+   "ordinal": 116,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectAddPoolBuffer",
+   "ordinal": 117,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectConsumerAcquirePresent",
+   "ordinal": 118,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectConsumerAdjustUsageReference",
+   "ordinal": 119,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectConsumerBeginProcessPresent",
+   "ordinal": 120,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectConsumerEndProcessPresent",
+   "ordinal": 121,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectConsumerPostMessage",
+   "ordinal": 122,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectConsumerQueryBufferInfo",
+   "ordinal": 123,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectCreate",
+   "ordinal": 124,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectDisconnectEndpoint",
+   "ordinal": 125,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectEnablePresentStatisticsType",
+   "ordinal": 126,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectOpen",
+   "ordinal": 127,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectPresentCancel",
+   "ordinal": 128,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectQueryBufferAvailableEvent",
+   "ordinal": 129,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectQueryEndpointConnected",
+   "ordinal": 130,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectQueryLostEvent",
+   "ordinal": 131,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectQueryNextMessageToProducer",
+   "ordinal": 132,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectReadNextMessageToProducer",
+   "ordinal": 133,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectRemoveContent",
+   "ordinal": 134,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectRemovePoolBuffer",
+   "ordinal": 135,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtFlipObjectSetContent",
+   "ordinal": 136,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAbortDoc",
+   "ordinal": 137,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAbortPath",
+   "ordinal": 138,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAddEmbFontToDC",
+   "ordinal": 139,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAddFontMemResourceEx",
+   "ordinal": 140,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAddFontResourceW",
+   "ordinal": 141,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAddInitialFonts",
+   "ordinal": 142,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAddRemoteFontToDC",
+   "ordinal": 143,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAddRemoteMMInstanceToDC",
+   "ordinal": 144,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAlphaBlend",
+   "ordinal": 145,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAngleArc",
+   "ordinal": 146,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiAnyLinkedFonts",
+   "ordinal": 147,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiArcInternal",
+   "ordinal": 148,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiBRUSHOBJ_DeleteRbrush",
+   "ordinal": 149,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiBRUSHOBJ_hGetColorTransform",
+   "ordinal": 150,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiBRUSHOBJ_pvAllocRbrush",
+   "ordinal": 151,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiBRUSHOBJ_pvGetRbrush",
+   "ordinal": 152,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiBRUSHOBJ_ulGetBrushColor",
+   "ordinal": 153,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiBeginGdiRendering",
+   "ordinal": 154,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiBeginPath",
+   "ordinal": 155,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiBitBlt",
+   "ordinal": 156,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCLIPOBJ_bEnum",
+   "ordinal": 157,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCLIPOBJ_cEnumStart",
+   "ordinal": 158,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCLIPOBJ_ppoGetPath",
+   "ordinal": 159,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCancelDC",
+   "ordinal": 160,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiChangeGhostFont",
+   "ordinal": 161,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCheckBitmapBits",
+   "ordinal": 162,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiClearBitmapAttributes",
+   "ordinal": 163,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiClearBrushAttributes",
+   "ordinal": 164,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCloseFigure",
+   "ordinal": 165,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiColorCorrectPalette",
+   "ordinal": 166,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCombineRgn",
+   "ordinal": 167,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCombineTransform",
+   "ordinal": 168,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiComputeXformCoefficients",
+   "ordinal": 169,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiConfigureOPMProtectedOutput",
+   "ordinal": 170,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiConvertMetafileRect",
+   "ordinal": 171,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateBitmap",
+   "ordinal": 172,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateBitmapFromDxSurface",
+   "ordinal": 173,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateBitmapFromDxSurface2",
+   "ordinal": 174,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateClientObj",
+   "ordinal": 175,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateColorSpace",
+   "ordinal": 176,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateColorTransform",
+   "ordinal": 177,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateCompatibleBitmap",
+   "ordinal": 178,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateCompatibleDC",
+   "ordinal": 179,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateDIBBrush",
+   "ordinal": 180,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateDIBSection",
+   "ordinal": 181,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateDIBitmapInternal",
+   "ordinal": 182,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateEllipticRgn",
+   "ordinal": 183,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateHalftonePalette",
+   "ordinal": 184,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateHatchBrushInternal",
+   "ordinal": 185,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateMetafileDC",
+   "ordinal": 186,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateOPMProtectedOutput",
+   "ordinal": 187,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateOPMProtectedOutputs",
+   "ordinal": 188,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreatePaletteInternal",
+   "ordinal": 189,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreatePatternBrushInternal",
+   "ordinal": 190,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreatePen",
+   "ordinal": 191,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateRectRgn",
+   "ordinal": 192,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateRoundRectRgn",
+   "ordinal": 193,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateServerMetaFile",
+   "ordinal": 194,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateSessionMappedDIBSection",
+   "ordinal": 195,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiCreateSolidBrush",
+   "ordinal": 196,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDDCCIGetCapabilitiesString",
+   "ordinal": 197,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDDCCIGetCapabilitiesStringLength",
+   "ordinal": 198,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDDCCIGetTimingReport",
+   "ordinal": 199,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDDCCIGetVCPFeature",
+   "ordinal": 200,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDDCCISaveCurrentSettings",
+   "ordinal": 201,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDDCCISetVCPFeature",
+   "ordinal": 202,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdCreateFullscreenSprite",
+   "ordinal": 203,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIAbandonSwapChain",
+   "ordinal": 204,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIAcquireKeyedMutex",
+   "ordinal": 205,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIAcquireKeyedMutex2",
+   "ordinal": 206,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIAcquireSwapChain",
+   "ordinal": 207,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIAddSurfaceToSwapChain",
+   "ordinal": 208,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIAdjustFullscreenGamma",
+   "ordinal": 209,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICacheHybridQueryValue",
+   "ordinal": 210,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIChangeVideoMemoryReservation",
+   "ordinal": 211,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICheckExclusiveOwnership",
+   "ordinal": 212,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICheckMonitorPowerState",
+   "ordinal": 213,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICheckMultiPlaneOverlaySupport",
+   "ordinal": 214,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICheckMultiPlaneOverlaySupport2",
+   "ordinal": 215,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICheckMultiPlaneOverlaySupport3",
+   "ordinal": 216,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICheckOcclusion",
+   "ordinal": 217,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICheckSharedResourceAccess",
+   "ordinal": 218,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICheckVidPnExclusiveOwnership",
+   "ordinal": 219,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICloseAdapter",
+   "ordinal": 220,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIConfigureSharedResource",
+   "ordinal": 221,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateAllocation",
+   "ordinal": 222,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateBundleObject",
+   "ordinal": 223,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateContext",
+   "ordinal": 224,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateContextVirtual",
+   "ordinal": 225,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateDCFromMemory",
+   "ordinal": 226,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateDevice",
+   "ordinal": 227,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateHwContext",
+   "ordinal": 228,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateHwQueue",
+   "ordinal": 229,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateKeyedMutex",
+   "ordinal": 230,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateKeyedMutex2",
+   "ordinal": 231,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateOutputDupl",
+   "ordinal": 232,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateOverlay",
+   "ordinal": 233,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreatePagingQueue",
+   "ordinal": 234,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateProtectedSession",
+   "ordinal": 235,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateSwapChain",
+   "ordinal": 236,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDICreateSynchronizationObject",
+   "ordinal": 237,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDDisplayEnum",
+   "ordinal": 238,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyAllocation",
+   "ordinal": 239,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyAllocation2",
+   "ordinal": 240,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyContext",
+   "ordinal": 241,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyDCFromMemory",
+   "ordinal": 242,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyDevice",
+   "ordinal": 243,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyHwContext",
+   "ordinal": 244,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyHwQueue",
+   "ordinal": 245,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyKeyedMutex",
+   "ordinal": 246,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyOutputDupl",
+   "ordinal": 247,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyOverlay",
+   "ordinal": 248,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyPagingQueue",
+   "ordinal": 249,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroyProtectedSession",
+   "ordinal": 250,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDestroySynchronizationObject",
+   "ordinal": 251,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDispMgrCreate",
+   "ordinal": 252,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDispMgrSourceOperation",
+   "ordinal": 253,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIDispMgrTargetOperation",
+   "ordinal": 254,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIEnumAdapters",
+   "ordinal": 255,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIEnumAdapters2",
+   "ordinal": 256,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIEscape",
+   "ordinal": 257,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIEvict",
+   "ordinal": 258,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIExtractBundleObject",
+   "ordinal": 259,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIFlipOverlay",
+   "ordinal": 260,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIFlushHeapTransitions",
+   "ordinal": 261,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIFreeGpuVirtualAddress",
+   "ordinal": 262,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetAllocationPriority",
+   "ordinal": 263,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetCachedHybridQueryValue",
+   "ordinal": 264,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetContextInProcessSchedulingPriority",
+   "ordinal": 265,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetContextSchedulingPriority",
+   "ordinal": 266,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetDWMVerticalBlankEvent",
+   "ordinal": 267,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetDeviceState",
+   "ordinal": 268,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetDisplayModeList",
+   "ordinal": 269,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetMemoryBudgetTarget",
+   "ordinal": 270,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetMultiPlaneOverlayCaps",
+   "ordinal": 271,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetMultisampleMethodList",
+   "ordinal": 272,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetOverlayState",
+   "ordinal": 273,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetPostCompositionCaps",
+   "ordinal": 274,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetPresentHistory",
+   "ordinal": 275,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetPresentQueueEvent",
+   "ordinal": 276,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetProcessDeviceRemovalSupport",
+   "ordinal": 277,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetProcessSchedulingPriorityBand",
+   "ordinal": 278,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetProcessSchedulingPriorityClass",
+   "ordinal": 279,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetResourcePresentPrivateDriverData",
+   "ordinal": 280,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetRuntimeData",
+   "ordinal": 281,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetScanLine",
+   "ordinal": 282,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetSetSwapChainMetadata",
+   "ordinal": 283,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetSharedPrimaryHandle",
+   "ordinal": 284,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetSharedResourceAdapterLuid",
+   "ordinal": 285,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetSharedResourceAdapterLuidFlipManager",
+   "ordinal": 286,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetSwapChainSurfacePhysicalAddress",
+   "ordinal": 287,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIGetYieldPercentage",
+   "ordinal": 288,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIInvalidateActiveVidPn",
+   "ordinal": 289,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIInvalidateCache",
+   "ordinal": 290,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDILock",
+   "ordinal": 291,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDILock2",
+   "ordinal": 292,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIMakeResident",
+   "ordinal": 293,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIMapGpuVirtualAddress",
+   "ordinal": 294,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIMarkDeviceAsError",
+   "ordinal": 295,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDINetDispGetNextChunkInfo",
+   "ordinal": 296,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDINetDispQueryMiracastDisplayDeviceStatus",
+   "ordinal": 297,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDINetDispQueryMiracastDisplayDeviceSupport",
+   "ordinal": 298,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDINetDispStartMiracastDisplayDevice",
+   "ordinal": 299,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDINetDispStopMiracastDisplayDevice",
+   "ordinal": 300,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOfferAllocations",
+   "ordinal": 301,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenAdapterFromDeviceName",
+   "ordinal": 302,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenAdapterFromHdc",
+   "ordinal": 303,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenAdapterFromLuid",
+   "ordinal": 304,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenBundleObjectNtHandleFromName",
+   "ordinal": 305,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenKeyedMutex",
+   "ordinal": 306,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenKeyedMutex2",
+   "ordinal": 307,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenKeyedMutexFromNtHandle",
+   "ordinal": 308,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenNtHandleFromName",
+   "ordinal": 309,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenProtectedSessionFromNtHandle",
+   "ordinal": 310,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenResource",
+   "ordinal": 311,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenResourceFromNtHandle",
+   "ordinal": 312,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenSwapChain",
+   "ordinal": 313,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenSyncObjectFromNtHandle",
+   "ordinal": 314,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenSyncObjectFromNtHandle2",
+   "ordinal": 315,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenSyncObjectNtHandleFromName",
+   "ordinal": 316,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOpenSynchronizationObject",
+   "ordinal": 317,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOutputDuplGetFrameInfo",
+   "ordinal": 318,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOutputDuplGetMetaData",
+   "ordinal": 319,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOutputDuplGetPointerShapeData",
+   "ordinal": 320,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOutputDuplPresent",
+   "ordinal": 321,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIOutputDuplReleaseFrame",
+   "ordinal": 322,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIPollDisplayChildren",
+   "ordinal": 323,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIPresent",
+   "ordinal": 324,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIPresentMultiPlaneOverlay",
+   "ordinal": 325,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIPresentMultiPlaneOverlay2",
+   "ordinal": 326,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIPresentMultiPlaneOverlay3",
+   "ordinal": 327,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIPresentRedirected",
+   "ordinal": 328,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryAdapterInfo",
+   "ordinal": 329,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryAllocationResidency",
+   "ordinal": 330,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryClockCalibration",
+   "ordinal": 331,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryFSEBlock",
+   "ordinal": 332,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryProcessOfferInfo",
+   "ordinal": 333,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryProtectedSessionInfoFromNtHandle",
+   "ordinal": 334,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryProtectedSessionStatus",
+   "ordinal": 335,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryRemoteVidPnSourceFromGdiDisplayName",
+   "ordinal": 336,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryResourceInfo",
+   "ordinal": 337,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryResourceInfoFromNtHandle",
+   "ordinal": 338,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryStatistics",
+   "ordinal": 339,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryVidPnExclusiveOwnership",
+   "ordinal": 340,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIQueryVideoMemoryInfo",
+   "ordinal": 341,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIReclaimAllocations",
+   "ordinal": 342,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIReclaimAllocations2",
+   "ordinal": 343,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIReleaseKeyedMutex",
+   "ordinal": 344,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIReleaseKeyedMutex2",
+   "ordinal": 345,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIReleaseProcessVidPnSourceOwners",
+   "ordinal": 346,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIReleaseSwapChain",
+   "ordinal": 347,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIRemoveSurfaceFromSwapChain",
+   "ordinal": 348,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIRender",
+   "ordinal": 349,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIReserveGpuVirtualAddress",
+   "ordinal": 350,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetAllocationPriority",
+   "ordinal": 351,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetContextInProcessSchedulingPriority",
+   "ordinal": 352,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetContextSchedulingPriority",
+   "ordinal": 353,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetDisplayMode",
+   "ordinal": 354,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetDodIndirectSwapchain",
+   "ordinal": 355,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetFSEBlock",
+   "ordinal": 356,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetGammaRamp",
+   "ordinal": 357,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetHwProtectionTeardownRecovery",
+   "ordinal": 358,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetMemoryBudgetTarget",
+   "ordinal": 359,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetMonitorColorSpaceTransform",
+   "ordinal": 360,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetProcessDeviceRemovalSupport",
+   "ordinal": 361,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetProcessSchedulingPriorityBand",
+   "ordinal": 362,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetProcessSchedulingPriorityClass",
+   "ordinal": 363,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetQueuedLimit",
+   "ordinal": 364,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetStablePowerState",
+   "ordinal": 365,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetStereoEnabled",
+   "ordinal": 366,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetSyncRefreshCountWaitTarget",
+   "ordinal": 367,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetVidPnSourceHwProtection",
+   "ordinal": 368,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetVidPnSourceOwner",
+   "ordinal": 369,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISetYieldPercentage",
+   "ordinal": 370,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIShareObjects",
+   "ordinal": 371,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISharedPrimaryLockNotification",
+   "ordinal": 372,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISharedPrimaryUnLockNotification",
+   "ordinal": 373,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISignalSynchronizationObject",
+   "ordinal": 374,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISignalSynchronizationObjectFromCpu",
+   "ordinal": 375,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISignalSynchronizationObjectFromGpu",
+   "ordinal": 376,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISignalSynchronizationObjectFromGpu2",
+   "ordinal": 377,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISubmitCommand",
+   "ordinal": 378,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISubmitCommandToHwQueue",
+   "ordinal": 379,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISubmitSignalSyncObjectsToHwQueue",
+   "ordinal": 380,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDISubmitWaitForSyncObjectsToHwQueue",
+   "ordinal": 381,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDITrimProcessCommitment",
+   "ordinal": 382,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIUnOrderedPresentSwapChain",
+   "ordinal": 383,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIUnlock",
+   "ordinal": 384,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIUnlock2",
+   "ordinal": 385,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIUpdateAllocationProperty",
+   "ordinal": 386,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIUpdateGpuVirtualAddress",
+   "ordinal": 387,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIUpdateOverlay",
+   "ordinal": 388,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIWaitForIdle",
+   "ordinal": 389,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIWaitForSynchronizationObject",
+   "ordinal": 390,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIWaitForSynchronizationObjectFromCpu",
+   "ordinal": 391,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIWaitForSynchronizationObjectFromGpu",
+   "ordinal": 392,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIWaitForVerticalBlankEvent",
+   "ordinal": 393,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDDIWaitForVerticalBlankEvent2",
+   "ordinal": 394,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdDestroyFullscreenSprite",
+   "ordinal": 395,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdNotifyFullscreenSpriteUpdate",
+   "ordinal": 396,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDdQueryVisRgnUniqueness",
+   "ordinal": 397,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDeleteClientObj",
+   "ordinal": 398,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDeleteColorSpace",
+   "ordinal": 399,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDeleteColorTransform",
+   "ordinal": 400,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDeleteObjectApp",
+   "ordinal": 401,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDescribePixelFormat",
+   "ordinal": 402,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDestroyOPMProtectedOutput",
+   "ordinal": 403,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDestroyPhysicalMonitor",
+   "ordinal": 404,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDisableUMPDSandboxing",
+   "ordinal": 405,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDoBanding",
+   "ordinal": 406,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDoPalette",
+   "ordinal": 407,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDrawEscape",
+   "ordinal": 408,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDrawStream",
+   "ordinal": 409,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiDwmCreatedBitmapRemotingOutput",
+   "ordinal": 410,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEllipse",
+   "ordinal": 411,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEnableEudc",
+   "ordinal": 412,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEndDoc",
+   "ordinal": 413,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEndGdiRendering",
+   "ordinal": 414,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEndPage",
+   "ordinal": 415,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEndPath",
+   "ordinal": 416,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngAlphaBlend",
+   "ordinal": 417,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngAssociateSurface",
+   "ordinal": 418,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngBitBlt",
+   "ordinal": 419,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngCheckAbort",
+   "ordinal": 420,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngComputeGlyphSet",
+   "ordinal": 421,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngCopyBits",
+   "ordinal": 422,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngCreateBitmap",
+   "ordinal": 423,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngCreateClip",
+   "ordinal": 424,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngCreateDeviceBitmap",
+   "ordinal": 425,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngCreateDeviceSurface",
+   "ordinal": 426,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngCreatePalette",
+   "ordinal": 427,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngDeleteClip",
+   "ordinal": 428,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngDeletePalette",
+   "ordinal": 429,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngDeletePath",
+   "ordinal": 430,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngDeleteSurface",
+   "ordinal": 431,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngEraseSurface",
+   "ordinal": 432,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngFillPath",
+   "ordinal": 433,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngGradientFill",
+   "ordinal": 434,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngLineTo",
+   "ordinal": 435,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngLockSurface",
+   "ordinal": 436,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngMarkBandingSurface",
+   "ordinal": 437,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngPaint",
+   "ordinal": 438,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngPlgBlt",
+   "ordinal": 439,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngStretchBlt",
+   "ordinal": 440,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngStretchBltROP",
+   "ordinal": 441,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngStrokeAndFillPath",
+   "ordinal": 442,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngStrokePath",
+   "ordinal": 443,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngTextOut",
+   "ordinal": 444,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngTransparentBlt",
+   "ordinal": 445,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEngUnlockSurface",
+   "ordinal": 446,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEnsureDpiDepDefaultGuiFontForPlateau",
+   "ordinal": 447,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEnumFonts",
+   "ordinal": 448,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEnumObjects",
+   "ordinal": 449,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEqualRgn",
+   "ordinal": 450,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiEudcLoadUnloadLink",
+   "ordinal": 451,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiExcludeClipRect",
+   "ordinal": 452,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiExtCreatePen",
+   "ordinal": 453,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiExtCreateRegion",
+   "ordinal": 454,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiExtEscape",
+   "ordinal": 455,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiExtFloodFill",
+   "ordinal": 456,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiExtGetObjectW",
+   "ordinal": 457,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiExtSelectClipRgn",
+   "ordinal": 458,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiExtTextOutW",
+   "ordinal": 459,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFONTOBJ_cGetAllGlyphHandles",
+   "ordinal": 460,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFONTOBJ_cGetGlyphs",
+   "ordinal": 461,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFONTOBJ_pQueryGlyphAttrs",
+   "ordinal": 462,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFONTOBJ_pfdg",
+   "ordinal": 463,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFONTOBJ_pifi",
+   "ordinal": 464,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFONTOBJ_pvTrueTypeFontFile",
+   "ordinal": 465,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFONTOBJ_pxoGetXform",
+   "ordinal": 466,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFONTOBJ_vGetInfo",
+   "ordinal": 467,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFillPath",
+   "ordinal": 468,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFillRgn",
+   "ordinal": 469,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFlattenPath",
+   "ordinal": 470,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFlush",
+   "ordinal": 471,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFontIsLinked",
+   "ordinal": 472,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiForceUFIMapping",
+   "ordinal": 473,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFrameRgn",
+   "ordinal": 474,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiFullscreenControl",
+   "ordinal": 475,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetAndSetDCDword",
+   "ordinal": 476,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetAppClipBox",
+   "ordinal": 477,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetBitmapBits",
+   "ordinal": 478,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetBitmapDimension",
+   "ordinal": 479,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetBitmapDpiScaleValue",
+   "ordinal": 480,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetBoundsRect",
+   "ordinal": 481,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCOPPCompatibleOPMInformation",
+   "ordinal": 482,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCertificate",
+   "ordinal": 483,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCertificateByHandle",
+   "ordinal": 484,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCertificateSize",
+   "ordinal": 485,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCertificateSizeByHandle",
+   "ordinal": 486,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCharABCWidthsW",
+   "ordinal": 487,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCharSet",
+   "ordinal": 488,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCharWidthInfo",
+   "ordinal": 489,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCharWidthW",
+   "ordinal": 490,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCharacterPlacementW",
+   "ordinal": 491,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetColorAdjustment",
+   "ordinal": 492,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetColorSpaceforBitmap",
+   "ordinal": 493,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetCurrentDpiInfo",
+   "ordinal": 494,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetDCDpiScaleValue",
+   "ordinal": 495,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetDCDword",
+   "ordinal": 496,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetDCObject",
+   "ordinal": 497,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetDCPoint",
+   "ordinal": 498,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetDCforBitmap",
+   "ordinal": 499,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetDIBitsInternal",
+   "ordinal": 500,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetDeviceCaps",
+   "ordinal": 501,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetDeviceCapsAll",
+   "ordinal": 502,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetDeviceWidth",
+   "ordinal": 503,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetDhpdev",
+   "ordinal": 504,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetETM",
+   "ordinal": 505,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetEmbUFI",
+   "ordinal": 506,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetEmbedFonts",
+   "ordinal": 507,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetEntry",
+   "ordinal": 508,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetEudcTimeStampEx",
+   "ordinal": 509,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetFontData",
+   "ordinal": 510,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetFontFileData",
+   "ordinal": 511,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetFontFileInfo",
+   "ordinal": 512,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetFontResourceInfoInternalW",
+   "ordinal": 513,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetFontUnicodeRanges",
+   "ordinal": 514,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetGlyphIndicesW",
+   "ordinal": 515,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetGlyphIndicesWInternal",
+   "ordinal": 516,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetGlyphOutline",
+   "ordinal": 517,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetKerningPairs",
+   "ordinal": 518,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetLinkedUFIs",
+   "ordinal": 519,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetMiterLimit",
+   "ordinal": 520,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetMonitorID",
+   "ordinal": 521,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetNearestColor",
+   "ordinal": 522,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetNearestPaletteIndex",
+   "ordinal": 523,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetNumberOfPhysicalMonitors",
+   "ordinal": 524,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetOPMInformation",
+   "ordinal": 525,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetOPMRandomNumber",
+   "ordinal": 526,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetObjectBitmapHandle",
+   "ordinal": 527,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetOutlineTextMetricsInternalW",
+   "ordinal": 528,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetPath",
+   "ordinal": 529,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetPerBandInfo",
+   "ordinal": 530,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetPhysicalMonitorDescription",
+   "ordinal": 531,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetPhysicalMonitorFromTarget",
+   "ordinal": 532,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetPhysicalMonitors",
+   "ordinal": 533,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetPixel",
+   "ordinal": 534,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetProcessSessionFonts",
+   "ordinal": 535,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetPublicFontTableChangeCookie",
+   "ordinal": 536,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetRandomRgn",
+   "ordinal": 537,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetRasterizerCaps",
+   "ordinal": 538,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetRealizationInfo",
+   "ordinal": 539,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetRegionData",
+   "ordinal": 540,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetRgnBox",
+   "ordinal": 541,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetServerMetaFileBits",
+   "ordinal": 542,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetSpoolMessage",
+   "ordinal": 543,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetStats",
+   "ordinal": 544,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetStringBitmapW",
+   "ordinal": 545,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetSuggestedOPMProtectedOutputArraySize",
+   "ordinal": 546,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetSystemPaletteUse",
+   "ordinal": 547,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetTextCharsetInfo",
+   "ordinal": 548,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetTextExtent",
+   "ordinal": 549,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetTextExtentExW",
+   "ordinal": 550,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetTextFaceW",
+   "ordinal": 551,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetTextMetricsW",
+   "ordinal": 552,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetTransform",
+   "ordinal": 553,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetUFI",
+   "ordinal": 554,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetUFIPathname",
+   "ordinal": 555,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGetWidthTable",
+   "ordinal": 556,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiGradientFill",
+   "ordinal": 557,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiHLSurfGetInformation",
+   "ordinal": 558,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiHLSurfSetInformation",
+   "ordinal": 559,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiHT_Get8BPPFormatPalette",
+   "ordinal": 560,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiHT_Get8BPPMaskPalette",
+   "ordinal": 561,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiHfontCreate",
+   "ordinal": 562,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiIcmBrushInfo",
+   "ordinal": 563,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiInit",
+   "ordinal": 564,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiInit2",
+   "ordinal": 565,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiInitSpool",
+   "ordinal": 566,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiIntersectClipRect",
+   "ordinal": 567,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiInvertRgn",
+   "ordinal": 568,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiLineTo",
+   "ordinal": 569,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiMakeFontDir",
+   "ordinal": 570,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiMakeInfoDC",
+   "ordinal": 571,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiMakeObjectUnXferable",
+   "ordinal": 572,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiMakeObjectXferable",
+   "ordinal": 573,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiMaskBlt",
+   "ordinal": 574,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiMirrorWindowOrg",
+   "ordinal": 575,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiModifyWorldTransform",
+   "ordinal": 576,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiMonoBitmap",
+   "ordinal": 577,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiMoveTo",
+   "ordinal": 578,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiOffsetClipRgn",
+   "ordinal": 579,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiOffsetRgn",
+   "ordinal": 580,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiOpenDCW",
+   "ordinal": 581,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPATHOBJ_bEnum",
+   "ordinal": 582,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPATHOBJ_bEnumClipLines",
+   "ordinal": 583,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPATHOBJ_vEnumStart",
+   "ordinal": 584,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPATHOBJ_vEnumStartClipLines",
+   "ordinal": 585,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPATHOBJ_vGetBounds",
+   "ordinal": 586,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPatBlt",
+   "ordinal": 587,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPathToRegion",
+   "ordinal": 588,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPlgBlt",
+   "ordinal": 589,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPolyDraw",
+   "ordinal": 590,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPolyPatBlt",
+   "ordinal": 591,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPolyPolyDraw",
+   "ordinal": 592,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPolyTextOutW",
+   "ordinal": 593,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPtInRegion",
+   "ordinal": 594,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiPtVisible",
+   "ordinal": 595,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiQueryFontAssocInfo",
+   "ordinal": 596,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiQueryFonts",
+   "ordinal": 597,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiRectInRegion",
+   "ordinal": 598,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiRectVisible",
+   "ordinal": 599,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiRectangle",
+   "ordinal": 600,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiRemoveFontMemResourceEx",
+   "ordinal": 601,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiRemoveFontResourceW",
+   "ordinal": 602,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiRemoveMergeFont",
+   "ordinal": 603,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiResetDC",
+   "ordinal": 604,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiResizePalette",
+   "ordinal": 605,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiRestoreDC",
+   "ordinal": 606,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiRoundRect",
+   "ordinal": 607,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSTROBJ_bEnum",
+   "ordinal": 608,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSTROBJ_bEnumPositionsOnly",
+   "ordinal": 609,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSTROBJ_bGetAdvanceWidths",
+   "ordinal": 610,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSTROBJ_dwGetCodePage",
+   "ordinal": 611,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSTROBJ_vEnumStart",
+   "ordinal": 612,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSaveDC",
+   "ordinal": 613,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiScaleRgn",
+   "ordinal": 614,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiScaleValues",
+   "ordinal": 615,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiScaleViewportExtEx",
+   "ordinal": 616,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiScaleWindowExtEx",
+   "ordinal": 617,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSelectBitmap",
+   "ordinal": 618,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSelectBrush",
+   "ordinal": 619,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSelectClipPath",
+   "ordinal": 620,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSelectFont",
+   "ordinal": 621,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSelectPen",
+   "ordinal": 622,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetBitmapAttributes",
+   "ordinal": 623,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetBitmapBits",
+   "ordinal": 624,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetBitmapDimension",
+   "ordinal": 625,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetBoundsRect",
+   "ordinal": 626,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetBrushAttributes",
+   "ordinal": 627,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetBrushOrg",
+   "ordinal": 628,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetColorAdjustment",
+   "ordinal": 629,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetColorSpace",
+   "ordinal": 630,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetDIBitsToDeviceInternal",
+   "ordinal": 631,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetFontEnumeration",
+   "ordinal": 632,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetFontXform",
+   "ordinal": 633,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetIcmMode",
+   "ordinal": 634,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetLayout",
+   "ordinal": 635,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetLinkedUFIs",
+   "ordinal": 636,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetMagicColors",
+   "ordinal": 637,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetMetaRgn",
+   "ordinal": 638,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetMiterLimit",
+   "ordinal": 639,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetOPMSigningKeyAndSequenceNumbers",
+   "ordinal": 640,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetPUMPDOBJ",
+   "ordinal": 641,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetPixel",
+   "ordinal": 642,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetPixelFormat",
+   "ordinal": 643,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetRectRgn",
+   "ordinal": 644,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetSizeDevice",
+   "ordinal": 645,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetSystemPaletteUse",
+   "ordinal": 646,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetTextJustification",
+   "ordinal": 647,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetUMPDSandboxState",
+   "ordinal": 648,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSetVirtualResolution",
+   "ordinal": 649,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiStartDoc",
+   "ordinal": 650,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiStartPage",
+   "ordinal": 651,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiStretchBlt",
+   "ordinal": 652,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiStretchDIBitsInternal",
+   "ordinal": 653,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiStrokeAndFillPath",
+   "ordinal": 654,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiStrokePath",
+   "ordinal": 655,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiSwapBuffers",
+   "ordinal": 656,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiTransformPoints",
+   "ordinal": 657,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiTransparentBlt",
+   "ordinal": 658,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiUMPDEngFreeUserMem",
+   "ordinal": 659,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiUnloadPrinterDriver",
+   "ordinal": 660,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiUnmapMemFont",
+   "ordinal": 661,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiUnrealizeObject",
+   "ordinal": 662,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiUpdateColors",
+   "ordinal": 663,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiUpdateTransform",
+   "ordinal": 664,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiWaitForTextReady",
+   "ordinal": 665,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiWidenPath",
+   "ordinal": 666,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiXFORMOBJ_bApplyXform",
+   "ordinal": 667,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiXFORMOBJ_iGetXform",
+   "ordinal": 668,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiXLATEOBJ_cGetPalette",
+   "ordinal": 669,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiXLATEOBJ_hGetColorTransform",
+   "ordinal": 670,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtGdiXLATEOBJ_iXlate",
+   "ordinal": 671,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtHWCursorUpdatePointer",
+   "ordinal": 672,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtInputSpaceRegionFromPoint",
+   "ordinal": 673,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtIsOneCoreTransformMode",
+   "ordinal": 674,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtKSTInitialize",
+   "ordinal": 675,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtKSTWait",
+   "ordinal": 676,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITAccessibilityTimerNotification",
+   "ordinal": 677,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITActivateInputProcessing",
+   "ordinal": 678,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITConfigureVirtualTouchpad",
+   "ordinal": 679,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITCoreMsgKOpenConnectionTo",
+   "ordinal": 680,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITDeactivateInputProcessing",
+   "ordinal": 681,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITDisableMouseIntercept",
+   "ordinal": 682,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITDispatchCompletion",
+   "ordinal": 683,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITEnableMouseIntercept",
+   "ordinal": 684,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITGetCursorUpdateHandle",
+   "ordinal": 685,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITInitMinuserThread",
+   "ordinal": 686,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITMinuserSetInputTransformOffset",
+   "ordinal": 687,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITMinuserWindowDestroyed",
+   "ordinal": 688,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITPostMouseInputMessage",
+   "ordinal": 689,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITPostThreadEventMessage",
+   "ordinal": 690,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITPostWindowEventMessage",
+   "ordinal": 691,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITPrepareReceiveInputMessage",
+   "ordinal": 692,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITPrepareSendInputMessage",
+   "ordinal": 693,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITProcessDelegateCapturedPointers",
+   "ordinal": 694,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITSetInputCallbacks",
+   "ordinal": 695,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITSetInputDelegationMode",
+   "ordinal": 696,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITSetInputObservationState",
+   "ordinal": 697,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITSetKeyboardInputRoutingPolicy",
+   "ordinal": 698,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITSetKeyboardOverriderState",
+   "ordinal": 699,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITSetLastInputRecipient",
+   "ordinal": 700,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITSynthesizeKeyboardInput",
+   "ordinal": 701,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITSynthesizeMouseInput",
+   "ordinal": 702,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITSynthesizeTouchInput",
+   "ordinal": 703,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITUninitMinuserThread",
+   "ordinal": 704,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMITUpdateInputGlobals",
+   "ordinal": 705,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMapVisualRelativePoints",
+   "ordinal": 706,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMinGetInputTransform",
+   "ordinal": 707,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMinInteropCoreMessagingWithInput",
+   "ordinal": 708,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMinQPeekForInput",
+   "ordinal": 709,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMinQSuspendInputProcessing",
+   "ordinal": 710,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtMinQUpdateWakeMask",
+   "ordinal": 711,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreBeginLayoutUpdate",
+   "ordinal": 712,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreCreateDCompositionHwndTarget",
+   "ordinal": 713,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreCreateGDIHwndTarget",
+   "ordinal": 714,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreDestroyDCompositionHwndTarget",
+   "ordinal": 715,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreDestroyGDIHwndTarget",
+   "ordinal": 716,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreEnableResizeLayoutSynchronization",
+   "ordinal": 717,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreGetNavigationWindowVisual",
+   "ordinal": 718,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreGetResizeDCompositionSynchronizationObject",
+   "ordinal": 719,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreGetWindowContentVisual",
+   "ordinal": 720,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreIdleTimerThread",
+   "ordinal": 721,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreIsResizeLayoutSynchronizationEnabled",
+   "ordinal": 722,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreProcessConnect",
+   "ordinal": 723,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreRegisterEnhancedNavigationWindowHandle",
+   "ordinal": 724,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreRegisterNavigationWindowHandle",
+   "ordinal": 725,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreSetNavigationServiceSid",
+   "ordinal": 726,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtModerncoreUnregisterNavigationWindowHandle",
+   "ordinal": 727,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtNotifyPresentToCompositionSurface",
+   "ordinal": 728,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtOpenCompositionSurfaceDirtyRegion",
+   "ordinal": 729,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtOpenCompositionSurfaceRealizationInfo",
+   "ordinal": 730,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtOpenCompositionSurfaceSectionInfo",
+   "ordinal": 731,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtQueryCompositionInputIsImplicit",
+   "ordinal": 732,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtQueryCompositionInputQueueAndTransform",
+   "ordinal": 733,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtQueryCompositionInputSink",
+   "ordinal": 734,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtQueryCompositionInputSinkLuid",
+   "ordinal": 735,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtQueryCompositionInputSinkViewId",
+   "ordinal": 736,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtQueryCompositionSurfaceBinding",
+   "ordinal": 737,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtQueryCompositionSurfaceFrameRate",
+   "ordinal": 738,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtQueryCompositionSurfaceHDRMetaData",
+   "ordinal": 739,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtQueryCompositionSurfaceRenderingRealization",
+   "ordinal": 740,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtQueryCompositionSurfaceStatistics",
+   "ordinal": 741,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMAddInputObserver",
+   "ordinal": 742,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMAreSiblingDevices",
+   "ordinal": 743,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMDeviceIoControl",
+   "ordinal": 744,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMEnableMonitorMappingForDevice",
+   "ordinal": 745,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMFreeInputBuffer",
+   "ordinal": 746,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMGetDevicePreparsedData",
+   "ordinal": 747,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMGetDevicePreparsedDataLockfree",
+   "ordinal": 748,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMGetDeviceProperties",
+   "ordinal": 749,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMGetDevicePropertiesLockfree",
+   "ordinal": 750,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMGetPhysicalDeviceRect",
+   "ordinal": 751,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMGetSourceProcessId",
+   "ordinal": 752,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMObserveNextInput",
+   "ordinal": 753,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMOnAsyncPnpWorkNotification",
+   "ordinal": 754,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMOnPnpNotification",
+   "ordinal": 755,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMOnTimerNotification",
+   "ordinal": 756,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMQueryDevicePath",
+   "ordinal": 757,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMReadInput",
+   "ordinal": 758,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMRegisterForInput",
+   "ordinal": 759,
+   "kind": "trap"
+  },
+  {
+   "name": "NtRIMRegisterForInputEx",
+   "ordinal": 760,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMRemoveInputObserver",
+   "ordinal": 761,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMSetDeadzoneRotation",
+   "ordinal": 762,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMSetExtendedDeviceProperty",
+   "ordinal": 763,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMSetTestModeStatus",
+   "ordinal": 764,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMUnregisterForInput",
+   "ordinal": 765,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtRIMUpdateInputObserverRegistration",
+   "ordinal": 766,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtSetCompositionSurfaceAnalogExclusive",
+   "ordinal": 767,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtSetCompositionSurfaceBufferUsage",
+   "ordinal": 768,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtSetCompositionSurfaceDirectFlipState",
+   "ordinal": 769,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtSetCompositionSurfaceFlipAwayFence",
+   "ordinal": 770,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtSetCompositionSurfaceIndependentFlipInfo",
+   "ordinal": 771,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtSetCompositionSurfaceStatistics",
+   "ordinal": 772,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtSetCursorInputSpace",
+   "ordinal": 773,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtSetPointerDeviceInputSpace",
+   "ordinal": 774,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtSetShellCursorState",
+   "ordinal": 775,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtTokenManagerConfirmOutstandingAnalogToken",
+   "ordinal": 776,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtTokenManagerCreateCompositionTokenHandle",
+   "ordinal": 777,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtTokenManagerCreateFlipObjectReturnTokenHandle",
+   "ordinal": 778,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtTokenManagerCreateFlipObjectTokenHandle",
+   "ordinal": 779,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtTokenManagerGetAnalogExclusiveSurfaceUpdates",
+   "ordinal": 780,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtTokenManagerGetAnalogExclusiveTokenEvent",
+   "ordinal": 781,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtTokenManagerOpenSectionAndEvents",
+   "ordinal": 782,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtTokenManagerThread",
+   "ordinal": 783,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUnBindCompositionSurface",
+   "ordinal": 784,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUpdateInputSinkTransforms",
+   "ordinal": 785,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserAcquireIAMKey",
+   "ordinal": 786,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserAcquireInteractiveControlBackgroundAccess",
+   "ordinal": 787,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserActivateKeyboardLayout",
+   "ordinal": 788,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserAddClipboardFormatListener",
+   "ordinal": 789,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserAddVisualIdentifier",
+   "ordinal": 790,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserAllowForegroundActivation",
+   "ordinal": 791,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserAllowSetForegroundWindow",
+   "ordinal": 792,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserAlterWindowStyle",
+   "ordinal": 793,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserApplyWindowAction",
+   "ordinal": 794,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserArrangeIconicWindows",
+   "ordinal": 795,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserAssociateInputContext",
+   "ordinal": 796,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserAttachThreadInput",
+   "ordinal": 797,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserAutoPromoteMouseInPointer",
+   "ordinal": 798,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserAutoRotateScreen",
+   "ordinal": 799,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBeginDeferWindowPos",
+   "ordinal": 800,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBeginLayoutUpdate",
+   "ordinal": 801,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBeginPaint",
+   "ordinal": 802,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBitBltSysBmp",
+   "ordinal": 803,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBlockInput",
+   "ordinal": 804,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBroadcastImeShowStatusChange",
+   "ordinal": 805,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBroadcastThemeChangeEvent",
+   "ordinal": 806,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBuildHimcList",
+   "ordinal": 807,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBuildHwndList",
+   "ordinal": 808,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBuildNameList",
+   "ordinal": 809,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserBuildPropList",
+   "ordinal": 810,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCalcMenuBar",
+   "ordinal": 811,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCalculatePopupWindowPosition",
+   "ordinal": 812,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCallHwnd",
+   "ordinal": 813,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCallHwndLock",
+   "ordinal": 814,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCallHwndLockSafe",
+   "ordinal": 815,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCallHwndOpt",
+   "ordinal": 816,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCallHwndParam",
+   "ordinal": 817,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCallHwndParamLock",
+   "ordinal": 818,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCallHwndParamLockSafe",
+   "ordinal": 819,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCallHwndSafe",
+   "ordinal": 820,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCallMsgFilter",
+   "ordinal": 821,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCallNextHookEx",
+   "ordinal": 822,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCallNoParam",
+   "ordinal": 823,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCallOneParam",
+   "ordinal": 824,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCallTwoParam",
+   "ordinal": 825,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCanBrokerForceForeground",
+   "ordinal": 826,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCanCurrentThreadChangeForeground",
+   "ordinal": 827,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCancelQueueEventCompletionPacket",
+   "ordinal": 828,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserChangeClipboardChain",
+   "ordinal": 829,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserChangeDisplaySettings",
+   "ordinal": 830,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserChangeWindowMessageFilter",
+   "ordinal": 831,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserChangeWindowMessageFilterEx",
+   "ordinal": 832,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCheckAccessForIntegrityLevel",
+   "ordinal": 833,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserCheckImeShowStatusInThread",
+   "ordinal": 834,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCheckMenuItem",
+   "ordinal": 835,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCheckProcessForClipboardAccess",
+   "ordinal": 836,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCheckProcessSession",
+   "ordinal": 837,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCheckWindowThreadDesktop",
+   "ordinal": 838,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserChildWindowFromPointEx",
+   "ordinal": 839,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCitSetInfo",
+   "ordinal": 840,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserClearForeground",
+   "ordinal": 841,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserClearWakeMask",
+   "ordinal": 842,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserClearWindowState",
+   "ordinal": 843,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserClipCursor",
+   "ordinal": 844,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCloseClipboard",
+   "ordinal": 845,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCloseDesktop",
+   "ordinal": 846,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCloseWindowStation",
+   "ordinal": 847,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCompositionInputSinkLuidFromPoint",
+   "ordinal": 848,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCompositionInputSinkViewInstanceIdFromPoint",
+   "ordinal": 849,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserConfigureActivationObject",
+   "ordinal": 850,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserConfirmResizeCommit",
+   "ordinal": 851,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserConsoleControl",
+   "ordinal": 852,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserConvertMemHandle",
+   "ordinal": 853,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserConvertPrimaryPointerToMouseDrag",
+   "ordinal": 854,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserConvertToInterceptWindow",
+   "ordinal": 855,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCopyAcceleratorTable",
+   "ordinal": 856,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCountClipboardFormats",
+   "ordinal": 857,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateAcceleratorTable",
+   "ordinal": 858,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateActivationObject",
+   "ordinal": 859,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateBaseWindow",
+   "ordinal": 860,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateCaret",
+   "ordinal": 861,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateDCompositionHwndTarget",
+   "ordinal": 862,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateDesktopEx",
+   "ordinal": 863,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateEmptyCursorObject",
+   "ordinal": 864,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateInputContext",
+   "ordinal": 865,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateLayoutSyncForHwnd",
+   "ordinal": 866,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateLocalMemHandle",
+   "ordinal": 867,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateMenu",
+   "ordinal": 868,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreatePalmRejectionDelayZone",
+   "ordinal": 869,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreatePopupMenu",
+   "ordinal": 870,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateSyntheticPointerDevice2",
+   "ordinal": 871,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateSystemThreads",
+   "ordinal": 872,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateWindowEx",
+   "ordinal": 873,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateWindowStation",
+   "ordinal": 874,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCreateWindowStationEx",
+   "ordinal": 875,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCsDdeUninitialize",
+   "ordinal": 876,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserCtxDisplayIOCtl",
+   "ordinal": 877,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDWP_GetEnabledPopupOffset",
+   "ordinal": 878,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDdeInitialize",
+   "ordinal": 879,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDefSetText",
+   "ordinal": 880,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDeferWindowDpiChanges",
+   "ordinal": 881,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDeferWindowPosAndBand",
+   "ordinal": 882,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDeferredDesktopRotation",
+   "ordinal": 883,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserDelegateCapturePointers",
+   "ordinal": 884,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDelegateInput",
+   "ordinal": 885,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDeleteMenu",
+   "ordinal": 886,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDeregisterShellHookWindow",
+   "ordinal": 887,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDestroyAcceleratorTable",
+   "ordinal": 888,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDestroyActivationObject",
+   "ordinal": 889,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDestroyCaret",
+   "ordinal": 890,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDestroyCursor",
+   "ordinal": 891,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDestroyDCompositionHwndTarget",
+   "ordinal": 892,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDestroyInputContext",
+   "ordinal": 893,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDestroyMenu",
+   "ordinal": 894,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDestroyPalmRejectionDelayZone",
+   "ordinal": 895,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDestroyWindow",
+   "ordinal": 896,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDirectedYield",
+   "ordinal": 897,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserDisableImmersiveOwner",
+   "ordinal": 898,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDisableProcessWindowFiltering",
+   "ordinal": 899,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDisableProcessWindowsGhosting",
+   "ordinal": 900,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDisableThreadIme",
+   "ordinal": 901,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDiscardPointerFrameMessages",
+   "ordinal": 902,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDispatchMessage",
+   "ordinal": 903,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDisplayConfigGetDeviceInfo",
+   "ordinal": 904,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDisplayConfigSetDeviceInfo",
+   "ordinal": 905,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDoInitMessagePumpHook",
+   "ordinal": 906,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDoMenuOperation",
+   "ordinal": 907,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDoSoundConnect",
+   "ordinal": 908,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDoSoundDisconnect",
+   "ordinal": 909,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDoUninitMessagePumpHook",
+   "ordinal": 910,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDownlevelTouchpad",
+   "ordinal": 911,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDragDetect",
+   "ordinal": 912,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDragObject",
+   "ordinal": 913,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDrainThreadCoreMessagingCompletions",
+   "ordinal": 914,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDrainThreadCoreMessagingCompletions2",
+   "ordinal": 915,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDrawAnimatedRects",
+   "ordinal": 916,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDrawCaption",
+   "ordinal": 917,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDrawCaptionTemp",
+   "ordinal": 918,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDrawIconEx",
+   "ordinal": 919,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDrawMenuBar",
+   "ordinal": 920,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDrawMenuBarTemp",
+   "ordinal": 921,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDwmGetRemoteSessionOcclusionEvent",
+   "ordinal": 922,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDwmGetRemoteSessionOcclusionState",
+   "ordinal": 923,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDwmGetThreadDesktopID",
+   "ordinal": 924,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDwmKernelShutdown",
+   "ordinal": 925,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDwmKernelStartup",
+   "ordinal": 926,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDwmLockScreenUpdates",
+   "ordinal": 927,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDwmValidateWindow",
+   "ordinal": 928,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserDwmWindowNotificationsEnabled",
+   "ordinal": 929,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEmptyClipboard",
+   "ordinal": 930,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableChildWindowDpiMessage",
+   "ordinal": 931,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableIAMAccess",
+   "ordinal": 932,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableMenuItem",
+   "ordinal": 933,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableModernAppWindowKeyboardIntercept",
+   "ordinal": 934,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableMouseInPointer",
+   "ordinal": 935,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableMouseInPointerForThread",
+   "ordinal": 936,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableMouseInPointerForWindow",
+   "ordinal": 937,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableMouseInputForCursorSuppression",
+   "ordinal": 938,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableNonClientDpiScaling",
+   "ordinal": 939,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnablePerMonitorMenuScaling",
+   "ordinal": 940,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserEnableResizeLayoutSynchronization",
+   "ordinal": 941,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableScrollBar",
+   "ordinal": 942,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableSessionForMMCSS",
+   "ordinal": 943,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableShellWindowManagementBehavior",
+   "ordinal": 944,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableSoftwareCursorForScreenCapture",
+   "ordinal": 945,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableSynchronizedLayout",
+   "ordinal": 946,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableTouchPad",
+   "ordinal": 947,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableWindow",
+   "ordinal": 948,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableWindowGDIScaledDpiMessage",
+   "ordinal": 949,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableWindowResizeOptimization",
+   "ordinal": 950,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnableWindowShellWindowManagementBehavior",
+   "ordinal": 951,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEndDeferWindowPosEx",
+   "ordinal": 952,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEndMenu",
+   "ordinal": 953,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEndPaint",
+   "ordinal": 954,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnsureDpiDepSysMetCacheForPlateau",
+   "ordinal": 955,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnsureDpiMetricsForDpi",
+   "ordinal": 956,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnsureDpiServerInfoForDpi",
+   "ordinal": 957,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnsureOemBitmapInfoForDpi",
+   "ordinal": 958,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnterMoveSizeLoop",
+   "ordinal": 959,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnumClipboardFormats",
+   "ordinal": 960,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnumDisplayDevices",
+   "ordinal": 961,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnumDisplayMonitors",
+   "ordinal": 962,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEnumDisplaySettings",
+   "ordinal": 963,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserEvent",
+   "ordinal": 964,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserExcludeUpdateRgn",
+   "ordinal": 965,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserFillWindow",
+   "ordinal": 966,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserFindExistingCursorIcon",
+   "ordinal": 967,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserFindWindowEx",
+   "ordinal": 968,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserFlashWindowEx",
+   "ordinal": 969,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserForceEnableNumpadTranslation",
+   "ordinal": 970,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserForceMaxTouchpadSensitivityForCurrentProcess",
+   "ordinal": 971,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserForceWindowToDpiForTest",
+   "ordinal": 972,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserFrostCrashedWindow",
+   "ordinal": 973,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserFunctionalizeDisplayConfig",
+   "ordinal": 974,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetActiveProcessesDpis",
+   "ordinal": 975,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetAltTabInfo",
+   "ordinal": 976,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserGetAncestor",
+   "ordinal": 977,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetAppImeLevel",
+   "ordinal": 978,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetAsyncKeyState",
+   "ordinal": 979,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetAtomName",
+   "ordinal": 980,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetAutoRotationState",
+   "ordinal": 981,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetCIMSSM",
+   "ordinal": 982,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetCPD",
+   "ordinal": 983,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetCaretBlinkTime",
+   "ordinal": 984,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetCaretPos",
+   "ordinal": 985,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClassIcoCur",
+   "ordinal": 986,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClassInfoEx",
+   "ordinal": 987,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClassName",
+   "ordinal": 988,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClipCursor",
+   "ordinal": 989,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClipboardAccessToken",
+   "ordinal": 990,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClipboardData",
+   "ordinal": 991,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClipboardFormatName",
+   "ordinal": 992,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClipboardMetadata",
+   "ordinal": 993,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClipboardOwner",
+   "ordinal": 994,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClipboardSequenceNumber",
+   "ordinal": 995,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetClipboardViewer",
+   "ordinal": 996,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetComboBoxInfo",
+   "ordinal": 997,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetControlBrush",
+   "ordinal": 998,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetControlColor",
+   "ordinal": 999,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetCurrentDpiInfoForWindow",
+   "ordinal": 1000,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetCurrentInputMessageSource",
+   "ordinal": 1001,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetCursor",
+   "ordinal": 1002,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetCursorFrameInfo",
+   "ordinal": 1003,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetCursorInfo",
+   "ordinal": 1004,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetCursorPos",
+   "ordinal": 1005,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDC",
+   "ordinal": 1006,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDCEx",
+   "ordinal": 1007,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDCompositionHwndBitmap",
+   "ordinal": 1008,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDManipHookInitFunction",
+   "ordinal": 1009,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDesktopID",
+   "ordinal": 1010,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDesktopVisualTransform",
+   "ordinal": 1011,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDeviceChangeInfo",
+   "ordinal": 1012,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDisplayAutoRotationPreferences",
+   "ordinal": 1013,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDisplayAutoRotationPreferencesByProcessId",
+   "ordinal": 1014,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDisplayConfigBufferSizes",
+   "ordinal": 1015,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDoubleClickTime",
+   "ordinal": 1016,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDpiForCurrentProcess",
+   "ordinal": 1017,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDpiForMonitor",
+   "ordinal": 1018,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetDwmCursorShape",
+   "ordinal": 1019,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetExtendedPointerDeviceProperty",
+   "ordinal": 1020,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetForegroundWindow",
+   "ordinal": 1021,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetGUIThreadInfo",
+   "ordinal": 1022,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetGestureConfig",
+   "ordinal": 1023,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetGestureExtArgs",
+   "ordinal": 1024,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetGestureInfo",
+   "ordinal": 1025,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetGuiResources",
+   "ordinal": 1026,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetHDevName",
+   "ordinal": 1027,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetHimetricScaleFactorFromPixelLocation",
+   "ordinal": 1028,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetIMEShowStatus",
+   "ordinal": 1029,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetIconInfo",
+   "ordinal": 1030,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetIconSize",
+   "ordinal": 1031,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetImeHotKey",
+   "ordinal": 1032,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetImeInfoEx",
+   "ordinal": 1033,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetInputContainerId",
+   "ordinal": 1034,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetInputDesktop",
+   "ordinal": 1035,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetInputEvent",
+   "ordinal": 1036,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetInputLocaleInfo",
+   "ordinal": 1037,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetInteractiveControlDeviceInfo",
+   "ordinal": 1038,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetInteractiveControlInfo",
+   "ordinal": 1039,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetInteractiveCtrlSupportedWaveforms",
+   "ordinal": 1040,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetInternalWindowPos",
+   "ordinal": 1041,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserGetKeyNameText",
+   "ordinal": 1042,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetKeyState",
+   "ordinal": 1043,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetKeyboardInputThreadId",
+   "ordinal": 1044,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetKeyboardLayout",
+   "ordinal": 1045,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetKeyboardLayoutList",
+   "ordinal": 1046,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetKeyboardLayoutName",
+   "ordinal": 1047,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetKeyboardState",
+   "ordinal": 1048,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetKeyboardType",
+   "ordinal": 1049,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetLatestInputMessageData",
+   "ordinal": 1050,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetLayeredWindowAttributes",
+   "ordinal": 1051,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetListBoxInfo",
+   "ordinal": 1052,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetMenuBarInfo",
+   "ordinal": 1053,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetMenuIndex",
+   "ordinal": 1054,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetMenuItemRect",
+   "ordinal": 1055,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetMessage",
+   "ordinal": 1056,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetMessagePos",
+   "ordinal": 1057,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetMinuserIdForBaseWindow",
+   "ordinal": 1058,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetModernAppWindow",
+   "ordinal": 1059,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetMouseMovePointsEx",
+   "ordinal": 1060,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetObjectInformation",
+   "ordinal": 1061,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetOemBitmapSize",
+   "ordinal": 1062,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetOpenClipboardWindow",
+   "ordinal": 1063,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetOwnerTransformedMonitorRect",
+   "ordinal": 1064,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPhysicalDeviceRect",
+   "ordinal": 1065,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerCursorId",
+   "ordinal": 1066,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerDevice",
+   "ordinal": 1067,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerDeviceCursors",
+   "ordinal": 1068,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerDeviceInputSpace",
+   "ordinal": 1069,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerDeviceOrientation",
+   "ordinal": 1070,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerDeviceProperties",
+   "ordinal": 1071,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerDeviceRects",
+   "ordinal": 1072,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerDevices",
+   "ordinal": 1073,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerFrameTimes",
+   "ordinal": 1074,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerIdForPromotion",
+   "ordinal": 1075,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerInfoList",
+   "ordinal": 1076,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerInputTransform",
+   "ordinal": 1077,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerProprietaryId",
+   "ordinal": 1078,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPointerType",
+   "ordinal": 1079,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetPrecisionTouchPadConfiguration",
+   "ordinal": 1080,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserGetPriorityClipboardFormat",
+   "ordinal": 1081,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetProcessDefaultLayout",
+   "ordinal": 1082,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetProcessDpiAwarenessContext",
+   "ordinal": 1083,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetProcessUIContextInformation",
+   "ordinal": 1084,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetProcessWindowStation",
+   "ordinal": 1085,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetProp",
+   "ordinal": 1086,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetProp2",
+   "ordinal": 1087,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetQueueIocp",
+   "ordinal": 1088,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetQueueStatus",
+   "ordinal": 1089,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetQueueStatusReadonly",
+   "ordinal": 1090,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetRawInputBuffer",
+   "ordinal": 1091,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetRawInputData",
+   "ordinal": 1092,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetRawInputDeviceInfo",
+   "ordinal": 1093,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetRawInputDeviceList",
+   "ordinal": 1094,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetRawPointerDeviceData",
+   "ordinal": 1095,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetRegisteredRawInputDevices",
+   "ordinal": 1096,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetRequiredCursorSizes",
+   "ordinal": 1097,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetResizeDCompositionSynchronizationObject",
+   "ordinal": 1098,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetScrollBarInfo",
+   "ordinal": 1099,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetSendMessageReceiver",
+   "ordinal": 1100,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetSharedWindowData",
+   "ordinal": 1101,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetSuppressedWindowActions",
+   "ordinal": 1102,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserGetSysMenuOffset",
+   "ordinal": 1103,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetSystemContentRects",
+   "ordinal": 1104,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetSystemDpiForProcess",
+   "ordinal": 1105,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetSystemMenu",
+   "ordinal": 1106,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetThreadDesktop",
+   "ordinal": 1107,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetThreadState",
+   "ordinal": 1108,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetTitleBarInfo",
+   "ordinal": 1109,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetTopLevelWindow",
+   "ordinal": 1110,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetTouchInputInfo",
+   "ordinal": 1111,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetTouchValidationStatus",
+   "ordinal": 1112,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetUniformSpaceMapping",
+   "ordinal": 1113,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetUnpredictedMessagePos",
+   "ordinal": 1114,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetUpdateRect",
+   "ordinal": 1115,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetUpdateRgn",
+   "ordinal": 1116,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetUpdatedClipboardFormats",
+   "ordinal": 1117,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWOWClass",
+   "ordinal": 1118,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWinStationInfo",
+   "ordinal": 1119,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowBand",
+   "ordinal": 1120,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowCompositionAttribute",
+   "ordinal": 1121,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowCompositionInfo",
+   "ordinal": 1122,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowContextHelpId",
+   "ordinal": 1123,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowDC",
+   "ordinal": 1124,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowDisplayAffinity",
+   "ordinal": 1125,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowFeedbackSetting",
+   "ordinal": 1126,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowMinimizeRect",
+   "ordinal": 1127,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowPlacement",
+   "ordinal": 1128,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowProcessHandle",
+   "ordinal": 1129,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowRgnEx",
+   "ordinal": 1130,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowThreadProcessId",
+   "ordinal": 1131,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGetWindowTrackInfoAsync",
+   "ordinal": 1132,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGhostWindowFromHungWindow",
+   "ordinal": 1133,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserGrantJobUIRestrictionException",
+   "ordinal": 1134,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserHandleDelegatedInput",
+   "ordinal": 1135,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserHandleSystemThreadCreationFailure",
+   "ordinal": 1136,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserHardErrorControl",
+   "ordinal": 1137,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserHideCaret",
+   "ordinal": 1138,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserHideCursorNoCapture",
+   "ordinal": 1139,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserHidePointerContactVisualization",
+   "ordinal": 1140,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserHiliteMenuItem",
+   "ordinal": 1141,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserHungWindowFromGhostWindow",
+   "ordinal": 1142,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserHwndQueryRedirectionInfo",
+   "ordinal": 1143,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserHwndSetRedirectionInfo",
+   "ordinal": 1144,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserImpersonateDdeClientWindow",
+   "ordinal": 1145,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInheritWindowMonitor",
+   "ordinal": 1146,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInitAnsiOem",
+   "ordinal": 1147,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInitTask",
+   "ordinal": 1148,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserInitThreadCoreMessagingIocp",
+   "ordinal": 1149,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInitThreadCoreMessagingIocp2",
+   "ordinal": 1150,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInitialize",
+   "ordinal": 1151,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInitializeClientPfnArrays",
+   "ordinal": 1152,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInitializeGenericHidInjection",
+   "ordinal": 1153,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInitializeInputDeviceInjection",
+   "ordinal": 1154,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInitializePointerDeviceInjection",
+   "ordinal": 1155,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserInitializePointerDeviceInjectionEx",
+   "ordinal": 1156,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserInitializeTouchInjection",
+   "ordinal": 1157,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInitializeUserModeMenus",
+   "ordinal": 1158,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInjectDeviceInput",
+   "ordinal": 1159,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInjectGenericHidInput",
+   "ordinal": 1160,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInjectGesture",
+   "ordinal": 1161,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInjectKeyboardInput",
+   "ordinal": 1162,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInjectMouseInput",
+   "ordinal": 1163,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInjectPointerInput",
+   "ordinal": 1164,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInjectTouchInput",
+   "ordinal": 1165,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInjectTouchpadAction",
+   "ordinal": 1166,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInteractiveControlQueryUsage",
+   "ordinal": 1167,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInternalGetWindowIcon",
+   "ordinal": 1168,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInternalGetWindowText",
+   "ordinal": 1169,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInternalStartMoveSize",
+   "ordinal": 1170,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserInternalToUnicode",
+   "ordinal": 1171,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInvalidateRect",
+   "ordinal": 1172,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserInvalidateRgn",
+   "ordinal": 1173,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsChildWindowDpiMessageEnabled",
+   "ordinal": 1174,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsClipboardFormatAvailable",
+   "ordinal": 1175,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsInterceptWindow",
+   "ordinal": 1176,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsMouseInPointerEnabled",
+   "ordinal": 1177,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsMouseInputEnabled",
+   "ordinal": 1178,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsNonClientDpiScalingEnabled",
+   "ordinal": 1179,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsQueueAttached",
+   "ordinal": 1180,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserIsResizeLayoutSynchronizationEnabled",
+   "ordinal": 1181,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsTopLevelWindow",
+   "ordinal": 1182,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsTouchWindow",
+   "ordinal": 1183,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsUtilitySession",
+   "ordinal": 1184,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsWindowBroadcastingDpiToChildren",
+   "ordinal": 1185,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsWindowDisplayChangeSuppressed",
+   "ordinal": 1186,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserIsWindowGDIScaledDpiMessageEnabled",
+   "ordinal": 1187,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserKillSystemTimer",
+   "ordinal": 1188,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserKillTimer",
+   "ordinal": 1189,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLW_LoadFonts",
+   "ordinal": 1190,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLayoutCompleted",
+   "ordinal": 1191,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLinkDpiCursor",
+   "ordinal": 1192,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLoadCursorsAndIcons",
+   "ordinal": 1193,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLoadKeyboardLayoutEx",
+   "ordinal": 1194,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLoadUserApiHook",
+   "ordinal": 1195,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLockCursor",
+   "ordinal": 1196,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLockSetForegroundWindow",
+   "ordinal": 1197,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLockWindowStation",
+   "ordinal": 1198,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLockWindowUpdate",
+   "ordinal": 1199,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLockWorkStation",
+   "ordinal": 1200,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLogicalToPerMonitorDPIPhysicalPoint",
+   "ordinal": 1201,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLogicalToPhysicalDpiPointForWindow",
+   "ordinal": 1202,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserLogicalToPhysicalPoint",
+   "ordinal": 1203,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMNDragLeave",
+   "ordinal": 1204,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMNDragOver",
+   "ordinal": 1205,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMagControl",
+   "ordinal": 1206,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMagGetContextInformation",
+   "ordinal": 1207,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMagSetContextInformation",
+   "ordinal": 1208,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMapDesktopObject",
+   "ordinal": 1209,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMapPointsByVisualIdentifier",
+   "ordinal": 1210,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMapVirtualKeyEx",
+   "ordinal": 1211,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMarkWindowForRawMouse",
+   "ordinal": 1212,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMenuItemFromPoint",
+   "ordinal": 1213,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMessageBeep",
+   "ordinal": 1214,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMessageCall",
+   "ordinal": 1215,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMinInitialize",
+   "ordinal": 1216,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMinMaximize",
+   "ordinal": 1217,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserModifyUserStartupInfoFlags",
+   "ordinal": 1218,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserModifyWindowTouchCapability",
+   "ordinal": 1219,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMoveWindow",
+   "ordinal": 1220,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserMsgWaitForMultipleObjectsEx",
+   "ordinal": 1221,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserNavigateFocus",
+   "ordinal": 1222,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserNlsKbdSendIMENotification",
+   "ordinal": 1223,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserNotifyIMEStatus",
+   "ordinal": 1224,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserNotifyOverlayWindow",
+   "ordinal": 1225,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserNotifyProcessCreate",
+   "ordinal": 1226,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserNotifyWinEvent",
+   "ordinal": 1227,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserOpenClipboard",
+   "ordinal": 1228,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserOpenDesktop",
+   "ordinal": 1229,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserOpenInputDesktop",
+   "ordinal": 1230,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserOpenThreadDesktop",
+   "ordinal": 1231,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserOpenWindowStation",
+   "ordinal": 1232,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPaintDesktop",
+   "ordinal": 1233,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPaintMenuBar",
+   "ordinal": 1234,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPaintMonitor",
+   "ordinal": 1235,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPeekMessage",
+   "ordinal": 1236,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPerMonitorDPIPhysicalToLogicalPoint",
+   "ordinal": 1237,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPhysicalToLogicalDpiPointForWindow",
+   "ordinal": 1238,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPhysicalToLogicalPoint",
+   "ordinal": 1239,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPlayEventSound",
+   "ordinal": 1240,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPostKeyboardInputMessage",
+   "ordinal": 1241,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPostMessage",
+   "ordinal": 1242,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPostQuitMessage",
+   "ordinal": 1243,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPostThreadMessage",
+   "ordinal": 1244,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPrepareForLogoff",
+   "ordinal": 1245,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPrintWindow",
+   "ordinal": 1246,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserProcessConnect",
+   "ordinal": 1247,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserProcessInkFeedbackCommand",
+   "ordinal": 1248,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPromoteMouseInPointer",
+   "ordinal": 1249,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPromotePointer",
+   "ordinal": 1250,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserPromotePrimaryPointerToDrag",
+   "ordinal": 1251,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserQueryBSDRWindow",
+   "ordinal": 1252,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserQueryDisplayConfig",
+   "ordinal": 1253,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserQueryInformationThread",
+   "ordinal": 1254,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserQueryInputContext",
+   "ordinal": 1255,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserQuerySendMessage",
+   "ordinal": 1256,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserQueryWindow",
+   "ordinal": 1257,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRaiseLowerShellWindow",
+   "ordinal": 1258,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRealChildWindowFromPoint",
+   "ordinal": 1259,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRealInternalGetMessage",
+   "ordinal": 1260,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRealWaitMessageEx",
+   "ordinal": 1261,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRealizePalette",
+   "ordinal": 1262,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserReassociateQueueEventCompletionPacket",
+   "ordinal": 1263,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRedrawFrame",
+   "ordinal": 1264,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRedrawFrameAndHook",
+   "ordinal": 1265,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRedrawTitle",
+   "ordinal": 1266,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRedrawWindow",
+   "ordinal": 1267,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterBSDRWindow",
+   "ordinal": 1268,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterClassExWOW",
+   "ordinal": 1269,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterCloakedNotification",
+   "ordinal": 1270,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterCoreMessagingEndPoint",
+   "ordinal": 1271,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterDManipHook",
+   "ordinal": 1272,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterEdgy",
+   "ordinal": 1273,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterErrorReportingDialog",
+   "ordinal": 1274,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterForCustomDockTargets",
+   "ordinal": 1275,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterForTooltipDismissNotification",
+   "ordinal": 1276,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterGhostWindow",
+   "ordinal": 1277,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterHotKey",
+   "ordinal": 1278,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterLPK",
+   "ordinal": 1279,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterLogonProcess",
+   "ordinal": 1280,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterManipulationThread",
+   "ordinal": 1281,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterPointerDeviceNotifications",
+   "ordinal": 1282,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterPointerInputTarget",
+   "ordinal": 1283,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterPrecisionTouchpadWindow",
+   "ordinal": 1284,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserRegisterRawInputDevices",
+   "ordinal": 1285,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterServicesProcess",
+   "ordinal": 1286,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterSessionPort",
+   "ordinal": 1287,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterShellHookWindow",
+   "ordinal": 1288,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterShellPTPListener",
+   "ordinal": 1289,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserRegisterSiblingFrostWindow",
+   "ordinal": 1290,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterSystemThread",
+   "ordinal": 1291,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterTasklist",
+   "ordinal": 1292,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterTouchHitTestingWindow",
+   "ordinal": 1293,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterTouchPadCapable",
+   "ordinal": 1294,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterTouchpadCapableWindow",
+   "ordinal": 1295,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterUserApiHook",
+   "ordinal": 1296,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterUserHungAppHandlers",
+   "ordinal": 1297,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserRegisterWindowArrangementCallout",
+   "ordinal": 1298,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRegisterWindowMessage",
+   "ordinal": 1299,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserReleaseCapture",
+   "ordinal": 1300,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserReleaseDC",
+   "ordinal": 1301,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserReleaseDwmHitTestWaiters",
+   "ordinal": 1302,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteConnect",
+   "ordinal": 1303,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteConnectState",
+   "ordinal": 1304,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteConsoleShadowStop",
+   "ordinal": 1305,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteDisconnect",
+   "ordinal": 1306,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteNotify",
+   "ordinal": 1307,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemotePassthruDisable",
+   "ordinal": 1308,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemotePassthruEnable",
+   "ordinal": 1309,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteReconnect",
+   "ordinal": 1310,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteRedrawRectangle",
+   "ordinal": 1311,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteRedrawScreen",
+   "ordinal": 1312,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteShadowCleanup",
+   "ordinal": 1313,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteShadowSetup",
+   "ordinal": 1314,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteShadowStart",
+   "ordinal": 1315,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteShadowStop",
+   "ordinal": 1316,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteStopScreenUpdates",
+   "ordinal": 1317,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoteThinwireStats",
+   "ordinal": 1318,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoveClipboardFormatListener",
+   "ordinal": 1319,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoveInjectionDevice",
+   "ordinal": 1320,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoveMenu",
+   "ordinal": 1321,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoveProp",
+   "ordinal": 1322,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoveQueueCompletion",
+   "ordinal": 1323,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRemoveVisualIdentifier",
+   "ordinal": 1324,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserReplyMessage",
+   "ordinal": 1325,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserReportInertia",
+   "ordinal": 1326,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRequestLowLatencyProfile",
+   "ordinal": 1327,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserResetDblClk",
+   "ordinal": 1328,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserResolveDesktopForWOW",
+   "ordinal": 1329,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserRestoreWindowDpiChanges",
+   "ordinal": 1330,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSBGetParms",
+   "ordinal": 1331,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserScaleSystemMetricForDPIWithoutCache",
+   "ordinal": 1332,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserScheduleDispatchNotification",
+   "ordinal": 1333,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserScrollDC",
+   "ordinal": 1334,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserScrollWindowEx",
+   "ordinal": 1335,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSelectPalette",
+   "ordinal": 1336,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSendEventMessage",
+   "ordinal": 1337,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSendInput",
+   "ordinal": 1338,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSendInteractiveControlHapticsReport",
+   "ordinal": 1339,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetActivationFilter",
+   "ordinal": 1340,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetActiveProcessForMonitor",
+   "ordinal": 1341,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetActiveWindow",
+   "ordinal": 1342,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetAdditionalForegroundBoostProcesses",
+   "ordinal": 1343,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetAdditionalPowerThrottlingProcess",
+   "ordinal": 1344,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetAppImeLevel",
+   "ordinal": 1345,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetAutoRotation",
+   "ordinal": 1346,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetBridgeWindowChild",
+   "ordinal": 1347,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetBrokeredForeground",
+   "ordinal": 1348,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCalibrationData",
+   "ordinal": 1349,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCancelRotationDelayHintWindow",
+   "ordinal": 1350,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCapture",
+   "ordinal": 1351,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCaretBlinkTime",
+   "ordinal": 1352,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCaretPos",
+   "ordinal": 1353,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetChildWindowNoActivate",
+   "ordinal": 1354,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetClassLong",
+   "ordinal": 1355,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetClassLongPtr",
+   "ordinal": 1356,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetClassWord",
+   "ordinal": 1357,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetClipboardData",
+   "ordinal": 1358,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetClipboardViewer",
+   "ordinal": 1359,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCoreWindow",
+   "ordinal": 1360,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCoreWindowPartner",
+   "ordinal": 1361,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCoveredWindowStates",
+   "ordinal": 1362,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCursor",
+   "ordinal": 1363,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCursorContents",
+   "ordinal": 1364,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserSetCursorIconData",
+   "ordinal": 1365,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCursorIconDataEx",
+   "ordinal": 1366,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetCursorPos",
+   "ordinal": 1367,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetDesktopColorTransform",
+   "ordinal": 1368,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetDesktopVisualInputSink",
+   "ordinal": 1369,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetDialogControlDpiChangeBehavior",
+   "ordinal": 1370,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetDialogPointer",
+   "ordinal": 1371,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetDialogSystemMenu",
+   "ordinal": 1372,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetDisplayAutoRotationPreferences",
+   "ordinal": 1373,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetDisplayConfig",
+   "ordinal": 1374,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetDisplayMapping",
+   "ordinal": 1375,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetDoubleClickTime",
+   "ordinal": 1376,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetDpiForWindow",
+   "ordinal": 1377,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetFallbackForeground",
+   "ordinal": 1378,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserSetFeatureReportResponse",
+   "ordinal": 1379,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetFocus",
+   "ordinal": 1380,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetForegroundRedirectionForActivationObject",
+   "ordinal": 1381,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetForegroundWindow",
+   "ordinal": 1382,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetForegroundWindowForApplication",
+   "ordinal": 1383,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetFullscreenMagnifierOffsetsDWMUpdated",
+   "ordinal": 1384,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetGUISystemInformation",
+   "ordinal": 1385,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetGestureConfig",
+   "ordinal": 1386,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetImeHotKey",
+   "ordinal": 1387,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetImeInfoEx",
+   "ordinal": 1388,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetImeOwnerWindow",
+   "ordinal": 1389,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetInformationThread",
+   "ordinal": 1390,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetInputServiceState",
+   "ordinal": 1391,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetInteractiveControlFocus",
+   "ordinal": 1392,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetInteractiveCtrlRotationAngle",
+   "ordinal": 1393,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetInternalWindowPos",
+   "ordinal": 1394,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetJobUILimits",
+   "ordinal": 1395,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetKeyboardState",
+   "ordinal": 1396,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetLayeredWindowAttributes",
+   "ordinal": 1397,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetMagnificationDesktopMagnifierOffsetsDWMUpdated",
+   "ordinal": 1398,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetManipulationInputTarget",
+   "ordinal": 1399,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetMaxTouchpadSensitivity",
+   "ordinal": 1400,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetMenu",
+   "ordinal": 1401,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetMenuContextHelpId",
+   "ordinal": 1402,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetMenuDefaultItem",
+   "ordinal": 1403,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetMenuFlagRtoL",
+   "ordinal": 1404,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetMessageExtraInfo",
+   "ordinal": 1405,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetMirrorRendering",
+   "ordinal": 1406,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetModernAppWindow",
+   "ordinal": 1407,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetMonitorWorkArea",
+   "ordinal": 1408,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetMsgBox",
+   "ordinal": 1409,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetObjectInformation",
+   "ordinal": 1410,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetParent",
+   "ordinal": 1411,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetPrecisionTouchPadConfiguration",
+   "ordinal": 1412,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserSetProcessDefaultLayout",
+   "ordinal": 1413,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetProcessDpiAwarenessContext",
+   "ordinal": 1414,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetProcessInteractionFlags",
+   "ordinal": 1415,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetProcessLaunchForegroundPolicy",
+   "ordinal": 1416,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetProcessMousewheelRoutingMode",
+   "ordinal": 1417,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetProcessRestrictionExemption",
+   "ordinal": 1418,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetProcessUIAccessZorder",
+   "ordinal": 1419,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetProcessWindowStation",
+   "ordinal": 1420,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetProgmanWindow",
+   "ordinal": 1421,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetProp",
+   "ordinal": 1422,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetProp2",
+   "ordinal": 1423,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetScrollInfo",
+   "ordinal": 1424,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetSensorPresence",
+   "ordinal": 1425,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetSharedWindowData",
+   "ordinal": 1426,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetShellChangeNotifyHWND",
+   "ordinal": 1427,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetShellSpecialWindow",
+   "ordinal": 1428,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetShellWindowEx",
+   "ordinal": 1429,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetSysColors",
+   "ordinal": 1430,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetSysMenu",
+   "ordinal": 1431,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetSystemContentRects",
+   "ordinal": 1432,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetSystemCursor",
+   "ordinal": 1433,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetSystemMenu",
+   "ordinal": 1434,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetSystemTimer",
+   "ordinal": 1435,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetTSFEventState",
+   "ordinal": 1436,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetTargetForResourceBrokering",
+   "ordinal": 1437,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetTaskmanWindow",
+   "ordinal": 1438,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetThreadDesktop",
+   "ordinal": 1439,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetThreadInputBlocked",
+   "ordinal": 1440,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetThreadLayoutHandles",
+   "ordinal": 1441,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetThreadQueueMergeSetting",
+   "ordinal": 1442,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetThreadState",
+   "ordinal": 1443,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetTimer",
+   "ordinal": 1444,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetUserObjectCapability",
+   "ordinal": 1445,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetVisible",
+   "ordinal": 1446,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWaitForQueueAttach",
+   "ordinal": 1447,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWatermarkStrings",
+   "ordinal": 1448,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWinEventHook",
+   "ordinal": 1449,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowArrangement",
+   "ordinal": 1450,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserSetWindowBand",
+   "ordinal": 1451,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowCompositionAttribute",
+   "ordinal": 1452,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowCompositionTransition",
+   "ordinal": 1453,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowContextHelpId",
+   "ordinal": 1454,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowDisplayAffinity",
+   "ordinal": 1455,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowFNID",
+   "ordinal": 1456,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowFeedbackSetting",
+   "ordinal": 1457,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowLong",
+   "ordinal": 1458,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowLongPtr",
+   "ordinal": 1459,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowMessageCapability",
+   "ordinal": 1460,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowPlacement",
+   "ordinal": 1461,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowPos",
+   "ordinal": 1462,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowRgn",
+   "ordinal": 1463,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowRgnEx",
+   "ordinal": 1464,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowShowState",
+   "ordinal": 1465,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowState",
+   "ordinal": 1466,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowStationUser",
+   "ordinal": 1467,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowWord",
+   "ordinal": 1468,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowsHookAW",
+   "ordinal": 1469,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSetWindowsHookEx",
+   "ordinal": 1470,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShellForegroundBoostProcess",
+   "ordinal": 1471,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShellHandwritingDelegateInput",
+   "ordinal": 1472,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShellHandwritingHandleDelegatedInput",
+   "ordinal": 1473,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShellHandwritingUndelegateInput",
+   "ordinal": 1474,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShellMigrateWindow",
+   "ordinal": 1475,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShellRegisterHotKey",
+   "ordinal": 1476,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShellSetWindowPos",
+   "ordinal": 1477,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShowCaret",
+   "ordinal": 1478,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShowCursor",
+   "ordinal": 1479,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShowOwnedPopups",
+   "ordinal": 1480,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShowScrollBar",
+   "ordinal": 1481,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShowStartGlass",
+   "ordinal": 1482,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShowSystemCursor",
+   "ordinal": 1483,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShowWindow",
+   "ordinal": 1484,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShowWindowAsync",
+   "ordinal": 1485,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShutdownBlockReasonCreate",
+   "ordinal": 1486,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShutdownBlockReasonQuery",
+   "ordinal": 1487,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserShutdownReasonDestroy",
+   "ordinal": 1488,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSignalRedirectionStartComplete",
+   "ordinal": 1489,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSlicerControl",
+   "ordinal": 1490,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSoundSentry",
+   "ordinal": 1491,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserStopAndEndInertia",
+   "ordinal": 1492,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSuppressWindowActions",
+   "ordinal": 1493,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserSuppressWindowDisplayChange",
+   "ordinal": 1494,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSwapMouseButton",
+   "ordinal": 1495,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSwitchDesktop",
+   "ordinal": 1496,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSwitchToThisWindow",
+   "ordinal": 1497,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSystemParametersInfo",
+   "ordinal": 1498,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserSystemParametersInfoForDpi",
+   "ordinal": 1499,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserTestForInteractiveUser",
+   "ordinal": 1500,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserThreadMessageQueueAttached",
+   "ordinal": 1501,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserThunkedMenuInfo",
+   "ordinal": 1502,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserThunkedMenuItemInfo",
+   "ordinal": 1503,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserToUnicodeEx",
+   "ordinal": 1504,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserTraceLoggingSendMixedModeTelemetry",
+   "ordinal": 1505,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserTrackMouseEvent",
+   "ordinal": 1506,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserTrackPopupMenuEx",
+   "ordinal": 1507,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserTransformPoint",
+   "ordinal": 1508,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserTransformRect",
+   "ordinal": 1509,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserTranslateAccelerator",
+   "ordinal": 1510,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserTranslateMessage",
+   "ordinal": 1511,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUndelegateInput",
+   "ordinal": 1512,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUnhookWinEvent",
+   "ordinal": 1513,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUnhookWindowsHook",
+   "ordinal": 1514,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUnhookWindowsHookEx",
+   "ordinal": 1515,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUnloadKeyboardLayout",
+   "ordinal": 1516,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUnlockWindowStation",
+   "ordinal": 1517,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUnregisterClass",
+   "ordinal": 1518,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUnregisterHotKey",
+   "ordinal": 1519,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUnregisterSessionPort",
+   "ordinal": 1520,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUnregisterUserApiHook",
+   "ordinal": 1521,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdateClientRect",
+   "ordinal": 1522,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdateDefaultDesktopThumbnail",
+   "ordinal": 1523,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdateInputContext",
+   "ordinal": 1524,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdateInstance",
+   "ordinal": 1525,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdateLayeredWindow",
+   "ordinal": 1526,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdatePerUserImmEnabling",
+   "ordinal": 1527,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdatePerUserSystemParameters",
+   "ordinal": 1528,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdateWindow",
+   "ordinal": 1529,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdateWindowInputSinkHints",
+   "ordinal": 1530,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdateWindowTrackingInfo",
+   "ordinal": 1531,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUpdateWindows",
+   "ordinal": 1532,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUserHandleGrantAccess",
+   "ordinal": 1533,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserUserPowerCalloutWorker",
+   "ordinal": 1534,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserValidateHandleSecure",
+   "ordinal": 1535,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserValidateRect",
+   "ordinal": 1536,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserValidateRgn",
+   "ordinal": 1537,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserValidateTimerCallback",
+   "ordinal": 1538,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserVkKeyScanEx",
+   "ordinal": 1539,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserWOWCleanup",
+   "ordinal": 1540,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserWOWModuleUnload",
+   "ordinal": 1541,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserWaitAvailableMessageEx",
+   "ordinal": 1542,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserWaitForInputIdle",
+   "ordinal": 1543,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserWaitForMsgAndEvent",
+   "ordinal": 1544,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserWaitForRedirectionStartComplete",
+   "ordinal": 1545,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserWaitMessage",
+   "ordinal": 1546,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserWakeRITForShutdown",
+   "ordinal": 1547,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserWindowFromDC",
+   "ordinal": 1548,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserWindowFromPhysicalPoint",
+   "ordinal": 1549,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserWindowFromPoint",
+   "ordinal": 1550,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtUserYieldTask",
+   "ordinal": 1551,
+   "kind": "trap"
+  },
+  {
+   "name": "NtUserZapActiveAndFocus",
+   "ordinal": 1552,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtValidateCompositionSurfaceHandle",
+   "ordinal": 1553,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "NtVisualCaptureBits",
+   "ordinal": 1554,
+   "kind": "syscallstub"
+  },
+  {
+   "name": "gDispatchTableValues",
+   "ordinal": 1555,
+   "kind": "data",
+   "layout": {
+    "size": 4,
+    "align": 4,
+    "bytes": "dd05460e"
+   }
+  }
+ ]
+}

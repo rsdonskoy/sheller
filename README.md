@@ -198,7 +198,9 @@ construction rejection, and `--system-modules-fallback` opts into pulling such
 members from the synthetic directory (marked in the module source table).
 Classification follows a versioned boundary manifest
 (`tools/boundary_manifest/*.json`, hash-bound to the covered builds: the
-fixture corpus, a local Windows build, and Windows 10 1809/LTSC 2019); an
+fixture corpus, a local Windows build, Windows 10 1809/LTSC 2019, and the
+26300-era win32u pair - x86 from a live SysWOW64 host, x64 from the WinSxS
+`amd64_microsoft-windows-win32k` 10.0.26100.9974 component); an
 export outside the manifest is rejected by name, an unsupported function
 becomes a `boundary-trap` stop (a named diagnosis in the report, never a fake
 success), manifest-declared compat stubs answer per-function and are counted,
