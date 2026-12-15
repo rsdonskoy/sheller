@@ -319,10 +319,14 @@ std::optional<std::string> synthesize_pending_load(SyscallRunState& state)
     // the pending DLL's own delay directory binds eagerly in the same
     // admission pass: resolvable slots take the final VAs, misses tolerate
     // (the slot keeps its file bytes - the file's own static failure
-    // thunk); a VA form or out-of-range descriptor fails the load
-    const auto delayed =
-        loader::bind_delayed_imports(*image, resolve_against, &unresolved, state.api_set_ctx,
-                                     std::string_view(pending->name), true);
+    // thunk). The pending DLL carries the sample's provenance, so a
+    // descriptor walk that cannot proceed is best-effort too: it warns once
+    // and stops with the slots already bound - a packed pending image's
+    // delay directory names bytes the unpacking stub has not produced yet,
+    // and the real loader never reads the delay directory at load time.
+    const auto delayed = loader::bind_delayed_imports(
+        *image, resolve_against, &unresolved, state.api_set_ctx, std::string_view(pending->name),
+        true, loader::DelayBindMode::kBestEffort);
     if (!delayed.has_value()) {
         return std::string{"pending module delayed import binding failed"};
     }

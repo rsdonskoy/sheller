@@ -4,19 +4,27 @@
 // and that is the whole write set (the capture corpus's .didat records:
 // timestamp fields, module-handle slots, bound-IAT copies and unload
 // tables stay at their file bytes). VA-form and out-of-range descriptors
-// are the named rejection, name and ordinal thunks both bind, forwarders
-// resolve along the chain, a missing delayed dependency lands in the
-// unresolved record (the caller's named rejection), and the closure-mode
-// walk (write=false) reports without touching the image. Portable by
-// design: self-made fixtures, no host DLLs.
+// are the named rejection under the default strict mode, name and ordinal
+// thunks both bind, forwarders resolve along the chain, a missing delayed
+// dependency lands in the unresolved record (the caller's named
+// rejection), and the closure-mode walk (write=false) reports without
+// touching the image. The best-effort mode - the sample/pending
+// provenance policy - tolerates a walk that cannot proceed: one warning,
+// the walk stops, already-processed slots keep their bindings and the
+// rest keep their file bytes. Portable by design: self-made fixtures, no
+// host DLLs.
 
 #include "imports.h"
 #include "loader.h"
+#include "log_detail.h"
+
+#include <sheller/log.h>
 
 #include <gtest/gtest.h>
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace {
@@ -223,6 +231,33 @@ std::vector<LoadedModule> resident_pair(const std::vector<std::uint8_t>& importe
     static_cast<void>(index_exports(modules[1]));
     return modules;
 }
+
+// Captures the diagnostics the binder delivers through the log facade (the
+// facade's default state is silent, so the sink is installed per test and
+// removed again).
+struct LogCapture {
+    struct Record {
+        sheller::log::level level{};
+        std::string message;
+    };
+
+    LogCapture()
+    {
+        sheller::log::detail::set_sink_impl(
+            [this](const sheller::log::level level, const std::string_view message) {
+                records.push_back(Record{level, std::string{message}});
+            },
+            sheller::log::level::kDebug);
+    }
+    ~LogCapture()
+    {
+        sheller::log::detail::set_sink_impl({}, sheller::log::level::kWarning);
+    }
+    LogCapture(const LogCapture&) = delete;
+    LogCapture& operator=(const LogCapture&) = delete;
+
+    std::vector<Record> records;
+};
 
 TEST(DelayImports, RvaDescriptorBindsFinalVasAndNothingElse)
 {
@@ -453,6 +488,310 @@ TEST(DelayImports, MalformedStructureNeverBecomesAToleratedMiss)
     auto image = make_delay_importer();
     std::fill(image.begin() + kHintRva + 2, image.end(), 'x');
     EXPECT_FALSE(bind_delayed_imports(image, {}, nullptr, {}, {}, true).has_value());
+}
+
+TEST(DelayImports, BestEffortToleratesTheMalformedFormsStrictRejects)
+{
+    // each malformed form: best-effort returns empty fixups and no error;
+    // the same bytes under the default strict mode stay the named rejection
+    const auto target = make_target();
+    for (const int form : {0, 1, 2, 3}) {
+        auto importer = make_delay_importer();
+        switch (form) {
+        case 0: // grAttrs not the RVA form (VA-addressed legacy descriptor)
+            put32(importer, kDelayRva, 0);
+            break;
+        case 1: // required INT field out of range
+            put32(importer, kDelayRva + 16, kFileSize + 0x100);
+            break;
+        case 2: // required dll-name field zero
+            put32(importer, kDelayRva + 4, 0);
+            break;
+        default: // directory(13) naming bytes past the image: the top boundary
+            put32(importer, 0x98 + 112 + 13 * 8, kFileSize + 0x100);
+            break;
+        }
+        auto modules = resident_pair(importer, target);
+        const auto tolerated =
+            bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{}, "hosta.dll",
+                                 true, DelayBindMode::kBestEffort);
+        ASSERT_TRUE(tolerated.has_value()) << form;
+        EXPECT_TRUE(tolerated->empty()) << form;
+        const auto strict = bind_delayed_imports(modules[0].image, modules, nullptr,
+                                                 ApiSetContext{}, "hosta.dll", true);
+        ASSERT_FALSE(strict.has_value()) << form;
+        EXPECT_EQ(strict.error(), LoadError::kBadDelayImport) << form;
+    }
+}
+
+TEST(DelayImports, BestEffortPartialBindKeepsBoundSlotsAndFileBytes)
+{
+    // the first thunk resolves and writes; the second names a hint RVA
+    // outside the image: the walk stops - the bound slot keeps its value
+    // and its fixup, the unprocessed slot keeps its file bytes, and the
+    // whole image is the input with exactly that one slot bound
+    LogCapture capture;
+    auto importer = make_delay_importer();
+    put64(importer, kIntRva + 8, kFileSize - 1);
+    const auto before = importer;
+    const auto target = make_target();
+    auto modules = resident_pair(importer, target);
+    const auto expected = modules[1].base + (kTextRva + 0x10);
+    std::vector<UnresolvedImport> unresolved;
+    const auto bound = bind_delayed_imports(modules[0].image, modules, &unresolved, ApiSetContext{},
+                                            "hosta.dll", true, DelayBindMode::kBestEffort);
+    ASSERT_TRUE(bound.has_value());
+    EXPECT_TRUE(unresolved.empty());
+    ASSERT_EQ(bound->size(), 1u);
+    EXPECT_EQ((*bound)[0].iat_rva, kIatRva);
+    EXPECT_EQ((*bound)[0].resolved, expected);
+    EXPECT_EQ(read_le64(modules[0].image, kIatRva), expected);
+    EXPECT_EQ(read_le64(modules[0].image, kIatRva + 8), 0x8000000000000000ULL | 2);
+    std::vector<std::uint8_t> expected_image = before;
+    put64(expected_image, kIatRva, expected);
+    EXPECT_EQ(0, std::memcmp(modules[0].image.data(), expected_image.data(), kFileSize));
+    // exactly one diagnostic for the one stopped directory, with the failure
+    // category in the text
+    ASSERT_EQ(capture.records.size(), 1u);
+    EXPECT_EQ(capture.records[0].level, sheller::log::level::kWarning);
+    EXPECT_NE(capture.records[0].message.find("delay-import directory skipped"), std::string::npos);
+    EXPECT_NE(capture.records[0].message.find("hint/name RVA out of range"), std::string::npos);
+    EXPECT_NE(capture.records[0].message.find("importer=hosta.dll"), std::string::npos);
+    // the same bytes under the default strict mode remain the named rejection
+    auto strict_modules = resident_pair(importer, target);
+    const auto strict = bind_delayed_imports(strict_modules[0].image, strict_modules, nullptr,
+                                             ApiSetContext{}, "hosta.dll", true);
+    ASSERT_FALSE(strict.has_value());
+    EXPECT_EQ(strict.error(), LoadError::kBadDelayImport);
+}
+
+TEST(DelayImports, BestEffortStopsAtTheFirstMalformedDescriptorKeepingEarlierOnes)
+{
+    // descriptor 0 binds both thunks; descriptor 1 is not the RVA form: the
+    // walk stops with descriptor 0's bindings and fixups standing, one
+    // diagnostic for the stopped directory
+    LogCapture capture;
+    auto importer = make_delay_importer();
+    put32(importer, kDelayRva + 32, 2); // grAttrs neither 0 (terminator) nor 1 (RVA form)
+    const auto target = make_target();
+    auto modules = resident_pair(importer, target);
+    const auto expected = modules[1].base + (kTextRva + 0x10);
+    const auto bound = bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{},
+                                            "hosta.dll", true, DelayBindMode::kBestEffort);
+    ASSERT_TRUE(bound.has_value());
+    ASSERT_EQ(bound->size(), 2u);
+    EXPECT_EQ(read_le64(modules[0].image, kIatRva), expected);
+    EXPECT_EQ(read_le64(modules[0].image, kIatRva + 8), expected);
+    ASSERT_EQ(capture.records.size(), 1u);
+    EXPECT_EQ(capture.records[0].level, sheller::log::level::kWarning);
+    EXPECT_NE(capture.records[0].message.find("descriptor not RVA-addressed"), std::string::npos);
+}
+
+TEST(DelayImports, BestEffortUnterminatedThunkTableStopsAtTheImageEnd)
+{
+    // no zero terminator: the lookup table runs to the IAT's doorstep - the
+    // walk binds every slot it reaches (the strict walk rejects), the stop
+    // happens at the table bounds, one diagnostic. The IAT sits past the
+    // filled lookups so the walk's own writes never clobber a lookup the
+    // walk has not read yet.
+    LogCapture capture;
+    auto importer = make_delay_importer();
+    put32(importer, kDelayRva + 12, 0x3800); // the IAT past the filled lookups
+    put32(importer, kDelayRva + 20, 0);      // pBoundIAT out of the way
+    // the hint/name every thunk points at, below the filled lookups
+    put16(importer, 0x2970, 0);
+    put_string(importer, 0x2972, "TargetExport");
+    for (std::uint32_t at = kIntRva; at < 0x3800; at += 8) {
+        put64(importer, at, 0x2970);
+    }
+    const auto before = importer;
+    const auto target = make_target();
+    auto modules = resident_pair(importer, target);
+    const auto expected = modules[1].base + (kTextRva + 0x10);
+    const auto bound = bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{},
+                                            "hosta.dll", true, DelayBindMode::kBestEffort);
+    ASSERT_TRUE(bound.has_value());
+    const auto reached = (kFileSize - 0x3800) / 8; // every slot the walk reached
+    ASSERT_EQ(bound->size(), reached);
+    for (std::size_t i = 0; i < reached; ++i) {
+        EXPECT_EQ((*bound)[i].iat_rva, 0x3800 + i * 8);
+        EXPECT_EQ(read_le64(modules[0].image, 0x3800 + static_cast<std::uint32_t>(i * 8)),
+                  expected);
+    }
+    ASSERT_EQ(capture.records.size(), 1u);
+    EXPECT_EQ(capture.records[0].level, sheller::log::level::kWarning);
+    EXPECT_NE(capture.records[0].message.find("thunk tables out of range"), std::string::npos);
+    // the same bytes under the default strict mode remain the named rejection
+    auto strict_modules = resident_pair(before, target);
+    const auto strict = bind_delayed_imports(strict_modules[0].image, strict_modules, nullptr,
+                                             ApiSetContext{}, "hosta.dll", true);
+    ASSERT_FALSE(strict.has_value());
+    EXPECT_EQ(strict.error(), LoadError::kBadDelayImport);
+}
+
+TEST(DelayImports, BestEffortAliasedDescriptorFieldsFollowTheWalkReach)
+{
+    const auto target = make_target();
+    const auto expected = 0x7FF900000000ULL + (kTextRva + 0x10);
+    {
+        // (a) the module-handle field aliases IAT slot 0: the walk's write
+        // lands in both readings of the byte range and the later thunk
+        // failure does not undo it - the write the walk reached stands
+        auto importer = make_delay_importer();
+        put32(importer, kDelayRva + 8, kIatRva); // phmod aliases slot 0
+        put64(importer, kIntRva + 8, kFileSize - 1);
+        const auto before = importer;
+        auto modules = resident_pair(importer, target);
+        const auto bound = bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{},
+                                                "hosta.dll", true, DelayBindMode::kBestEffort);
+        ASSERT_TRUE(bound.has_value());
+        ASSERT_EQ(bound->size(), 1u);
+        EXPECT_EQ(read_le64(modules[0].image, kIatRva), expected);
+        EXPECT_EQ(read_le64(modules[0].image, kIatRva + 8), 0x8000000000000000ULL | 2);
+        std::vector<std::uint8_t> expected_image = before;
+        put64(expected_image, kIatRva, expected);
+        EXPECT_EQ(0, std::memcmp(modules[0].image.data(), expected_image.data(), kFileSize));
+    }
+    {
+        // (b) the bound-IAT field aliases IAT slot 0: the walk's write lands
+        // in both readings of the byte range and the second thunk's failure
+        // does not undo it - the write the walk reached stands
+        auto importer = make_delay_importer();
+        put32(importer, kDelayRva + 20, kIatRva); // pBoundIAT aliases slot 0
+        put64(importer, kIntRva + 8, kFileSize - 1);
+        const auto before = importer;
+        auto modules = resident_pair(importer, target);
+        const auto bound = bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{},
+                                                "hosta.dll", true, DelayBindMode::kBestEffort);
+        ASSERT_TRUE(bound.has_value());
+        ASSERT_EQ(bound->size(), 1u);
+        EXPECT_EQ(read_le64(modules[0].image, kIatRva), expected);
+        EXPECT_EQ(read_le64(modules[0].image, kIatRva + 8), 0x8000000000000000ULL | 2);
+        std::vector<std::uint8_t> expected_image = before;
+        put64(expected_image, kIatRva, expected);
+        EXPECT_EQ(0, std::memcmp(modules[0].image.data(), expected_image.data(), kFileSize));
+    }
+    {
+        // (c) the bound-IAT field names the image's last slot: it fits t=0
+        // and leaves at t=1 - the first slot binds, the stop leaves the
+        // second at its file bytes
+        auto importer = make_delay_importer();
+        put32(importer, kDelayRva + 20, kFileSize - 8); // pBoundIAT: t=0 fits, t=1 leaves
+        const auto before = importer;
+        auto modules = resident_pair(importer, target);
+        const auto bound = bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{},
+                                                "hosta.dll", true, DelayBindMode::kBestEffort);
+        ASSERT_TRUE(bound.has_value());
+        ASSERT_EQ(bound->size(), 1u);
+        EXPECT_EQ(read_le64(modules[0].image, kIatRva), expected);
+        EXPECT_EQ(read_le64(modules[0].image, kIatRva + 8), 0x8000000000000000ULL | 2);
+        std::vector<std::uint8_t> expected_image = before;
+        put64(expected_image, kIatRva, expected);
+        EXPECT_EQ(0, std::memcmp(modules[0].image.data(), expected_image.data(), kFileSize));
+    }
+}
+
+TEST(DelayImports, BestEffortClosureWalkStopsWithoutWriting)
+{
+    const auto target = make_target();
+    {
+        // a malformed directory: the closure walk reports the stop, writes
+        // nothing
+        auto importer = make_delay_importer();
+        put32(importer, kDelayRva, 0); // VA form
+        auto modules = resident_pair(importer, target);
+        const auto checked =
+            bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{}, "hosta.dll",
+                                 false, DelayBindMode::kBestEffort);
+        ASSERT_TRUE(checked.has_value());
+        EXPECT_TRUE(checked->empty());
+        EXPECT_EQ(0, std::memcmp(modules[0].image.data(), importer.data(), kFileSize));
+    }
+    {
+        // a valid directory: the resolutions are reported and the image
+        // keeps its file bytes - the strict closure semantics, best-effort
+        // mode included
+        const auto importer = make_delay_importer();
+        auto modules = resident_pair(importer, target);
+        const auto checked =
+            bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{}, "hosta.dll",
+                                 false, DelayBindMode::kBestEffort);
+        ASSERT_TRUE(checked.has_value());
+        ASSERT_EQ(checked->size(), 2u);
+        EXPECT_EQ(0, std::memcmp(modules[0].image.data(), importer.data(), kFileSize));
+    }
+}
+
+TEST(DelayImports, BestEffortValidDirectoryEmitsNoWarning)
+{
+    LogCapture capture;
+    const auto importer = make_delay_importer();
+    const auto target = make_target();
+    auto modules = resident_pair(importer, target);
+    const auto bound = bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{},
+                                            "hosta.dll", true, DelayBindMode::kBestEffort);
+    ASSERT_TRUE(bound.has_value());
+    ASSERT_EQ(bound->size(), 2u);
+    EXPECT_TRUE(capture.records.empty()) << "a valid directory binds silently";
+}
+
+TEST(DelayImports, BestEffortStopNamesTheSampleImageWhenNoImporter)
+{
+    // the sample image pass passes no importer name: the diagnostic falls
+    // back to the sample image's identity - never an empty importer=
+    LogCapture capture;
+    auto importer = make_delay_importer();
+    put32(importer, kDelayRva, 0); // VA form
+    const auto target = make_target();
+    auto modules = resident_pair(importer, target);
+    const auto bound = bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{}, {},
+                                            true, DelayBindMode::kBestEffort);
+    ASSERT_TRUE(bound.has_value());
+    ASSERT_EQ(capture.records.size(), 1u);
+    EXPECT_EQ(capture.records[0].level, sheller::log::level::kWarning);
+    EXPECT_NE(capture.records[0].message.find("importer=the sample image"), std::string::npos);
+}
+
+TEST(DelayImports, BestEffortDecisionIsTheSameWithAndWithoutTheSink)
+{
+    // the skip decision and every slot byte are the image bytes' pure
+    // function: with a sink installed (log on) and with the default silent
+    // state (log off) the fixups and the image come out identical - a
+    // diagnostic line never reaches a byte face
+    const auto target = make_target();
+    const auto make_image = [] {
+        auto importer = make_delay_importer();
+        put64(importer, kIntRva + 8, kFileSize - 1); // first thunk binds, second stops
+        return importer;
+    };
+    std::vector<ImportFixup> with_log;
+    std::vector<std::uint8_t> image_with_log;
+    std::vector<ImportFixup> without_log;
+    std::vector<std::uint8_t> image_without_log;
+    {
+        LogCapture capture; // sink installed: the log-on state
+        auto modules = resident_pair(make_image(), target);
+        const auto bound = bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{},
+                                                "hosta.dll", true, DelayBindMode::kBestEffort);
+        ASSERT_TRUE(bound.has_value());
+        ASSERT_EQ(capture.records.size(), 1u);
+        with_log = *bound;
+        image_with_log = modules[0].image;
+    }
+    {
+        auto modules = resident_pair(make_image(), target); // no sink: the log-off state
+        const auto bound = bind_delayed_imports(modules[0].image, modules, nullptr, ApiSetContext{},
+                                                "hosta.dll", true, DelayBindMode::kBestEffort);
+        ASSERT_TRUE(bound.has_value());
+        without_log = *bound;
+        image_without_log = modules[0].image;
+    }
+    ASSERT_EQ(with_log.size(), without_log.size());
+    for (std::size_t i = 0; i < with_log.size(); ++i) {
+        EXPECT_EQ(with_log[i].iat_rva, without_log[i].iat_rva);
+        EXPECT_EQ(with_log[i].resolved, without_log[i].resolved);
+    }
+    EXPECT_EQ(0, std::memcmp(image_with_log.data(), image_without_log.data(), kFileSize));
 }
 
 TEST(DelayImports, StaticImportsValidateAndDiscoverWithoutOverwritingLookup)

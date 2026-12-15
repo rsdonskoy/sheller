@@ -211,7 +211,16 @@ same-source API Set schema or recorded review, never a silent pick (see
 Resident real modules bind their own IATs at construction; delayed imports
 (`.didat`) bind eagerly in the same pass - resolvable slots take the final
 VAs, and a slot that cannot resolve keeps its file bytes (the file's own
-static failure thunk, exactly what a captured world carries there). No
+static failure thunk, exactly what a captured world carries there). A delay
+descriptor the walk cannot proceed through (VA form, fields out of range,
+unterminated tables) is a named rejection for resident modules - their bytes
+are reviewed corpus, malformed is a real signal. The sample image's and a
+pending module's own delay directories bind best-effort instead: a walk that
+cannot proceed emits one warning diagnostic and stops, keeping the slots
+already bound - a packed image's directory names bytes the unpacking stub has
+not produced yet, and the real Windows loader never reads the delay directory
+at load time (the guest's own delayimp helper self-resolves through the
+intercepted LoadLibrary/GetProcAddress once the stub has made it valid). No
 resident module runs DllMain, TLS callbacks or any entry initialization -
 the supported surface is the verified no-init-dependency call paths, and
 unrepaired paths may crash or misbehave (that is a compatibility limit, not

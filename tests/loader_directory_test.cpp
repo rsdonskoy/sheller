@@ -484,6 +484,211 @@ TEST(LoaderDirectory, ResidentDependencyMissingIsNamedRejection)
     EXPECT_NE(detail.find("fakeuser32.dll"), std::string::npos) << detail;
 }
 
+// ---- delayed-import directory routing: the three-way carve-out -------------
+// The binder's mode rides the caller's provenance. A resident system module's
+// malformed delay directory is the named rejection (strict: corpus bytes are
+// a real signal); the sample image's own delay directory binds best-effort -
+// a packed image's directory names bytes the unpacking stub has not produced
+// yet, and the real loader never reads the delay directory at load time. The
+// same four malformed shapes walk every route at both widths; the pending arm
+// lives next to the pending harness (dll_loader_test.cpp).
+
+enum class DelayMalform {
+    kDirectoryOutOfRange, // directory(13) naming bytes past the image
+    kNoTerminator,        // a thunk table with no zero terminator
+    kHandleOutOfRange,    // phmod non-zero and past the image
+    kBoundIatOutOfRange,  // pBoundIAT non-zero and past the image
+};
+
+// The importing fixture with one malformed delay-directory shape at either
+// width. The delay structures live in the fixture's free .text span (RVA ==
+// file offset): descriptor 0x3000, name 0x3100, hint/name 0x3110 (below the
+// INT fill - the fill must not erase its own lookup target), INT 0x3200,
+// IAT 0x3300. The delayed dependency is never resolvable - tolerated misses
+// ride along until the malformed shape stops the walk.
+std::vector<std::uint8_t> make_delay_malformed_module(const DelayMalform form, const bool pe32)
+{
+    const std::vector<sheller_test::BoundaryFixtureExport> exports{
+        {"SampleExport", nullptr, sheller_test::kBoundaryTextRva, {0x31, 0xC0, 0xC3}, {}}};
+    const std::vector<sheller_test::BoundaryImport> imports{{"ntdll.dll", {"NtCreateFile"}}};
+    auto file = pe32 ? sheller_test::make_importing_source_pe32(exports, imports)
+                     : sheller_test::make_importing_source(exports, imports);
+    const auto put16 = [&](const std::uint32_t rva, const std::uint16_t v) {
+        file[rva] = static_cast<std::uint8_t>(v);
+        file[rva + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    const auto put32 = [&](const std::uint32_t rva, const std::uint32_t v) {
+        for (unsigned i = 0; i < 4; ++i) {
+            file[rva + i] = static_cast<std::uint8_t>(v >> (8 * i));
+        }
+    };
+    const auto put64 = [&](const std::uint32_t rva, const std::uint64_t v) {
+        for (unsigned i = 0; i < 8; ++i) {
+            file[rva + i] = static_cast<std::uint8_t>(v >> (8 * i));
+        }
+    };
+    const auto put_string = [&](const std::uint32_t rva, const std::string& text) {
+        std::memcpy(file.data() + rva, text.data(), text.size());
+        file[rva + text.size()] = 0;
+    };
+    constexpr std::uint32_t kDesc = 0x3000;
+    constexpr std::uint32_t kName = 0x3100;
+    constexpr std::uint32_t kHint = 0x3110; // below the INT fill: the fill must not erase it
+    constexpr std::uint32_t kInt = 0x3200;
+    constexpr std::uint32_t kIat = 0x3300;
+    // data directory [13]: optional+112 (PE32+) or optional+96 (PE32), then
+    // thirteen slots
+    const std::uint32_t dir13 = (pe32 ? 0xF8 : 0x108) + 13 * 8;
+    if (form == DelayMalform::kDirectoryOutOfRange) {
+        put32(dir13, sheller_test::kImportingFileSize + 0x100); // past the image
+        put32(dir13 + 4, 32);
+        return file;
+    }
+    put32(dir13, kDesc);
+    put32(dir13 + 4, 32);
+    put32(kDesc, 1); // grAttrs: dlattrRva
+    put32(kDesc + 4, kName);
+    put32(kDesc + 12, kIat);
+    put32(kDesc + 16, kInt);
+    put_string(kName, "fakeuser.dll");
+    put16(kHint, 0); // the hint word
+    put_string(kHint + 2, "Whatever");
+    switch (form) {
+    case DelayMalform::kDirectoryOutOfRange:
+        break; // handled above: the directory names bytes past the image
+    case DelayMalform::kNoTerminator:
+        // the INT runs to the reloc header with no zero terminator; PE32+
+        // reads the header as a garbage 64-bit name thunk, PE32's zero word
+        // there terminates the walk and leaves the one-descriptor directory
+        // unterminated
+        for (std::uint32_t at = kInt; at < sheller_test::kImportingRelocRva; at += (pe32 ? 4 : 8)) {
+            if (pe32) {
+                put32(at, kHint);
+            } else {
+                put64(at, kHint);
+            }
+        }
+        break;
+    case DelayMalform::kHandleOutOfRange:
+        put32(kDesc + 8, sheller_test::kImportingFileSize + 0x10); // non-zero, past the image
+        break;
+    case DelayMalform::kBoundIatOutOfRange:
+        put32(kDesc + 20, sheller_test::kImportingFileSize - 8); // fits t=0, leaves at t=1
+        if (pe32) {
+            put32(kInt, kHint);
+            put32(kInt + 4, kHint);
+        } else {
+            put64(kInt, kHint);
+            put64(kInt + 8, kHint);
+        }
+        break;
+    }
+    return file;
+}
+
+// The intended stop category per shape and width: the walk must stop for the
+// structural reason the fixture built, never an accidental one (e.g. a fill
+// that erased its own hint/name record would stop with "import name empty").
+std::string_view expected_delay_category(const DelayMalform form, const bool pe32)
+{
+    switch (form) {
+    case DelayMalform::kDirectoryOutOfRange:
+        return "directory RVA/size out of range";
+    case DelayMalform::kNoTerminator:
+        return pe32 ? std::string_view{"descriptor table not terminated"}
+                    : std::string_view{"name thunk not RVA-addressed"};
+    case DelayMalform::kHandleOutOfRange:
+        return "descriptor handle field out of range";
+    case DelayMalform::kBoundIatOutOfRange:
+        return "bound-IAT/unload fields out of range";
+    }
+    return {};
+}
+
+// Captures the construction's log-facade diagnostics (the
+// skipped-delay-directory warning among them).
+struct ConstructionLogCapture {
+    struct Record {
+        sheller::log::level level{};
+        std::string message;
+    };
+
+    ConstructionLogCapture()
+    {
+        sheller::log::detail::set_sink_impl(
+            [this](const sheller::log::level level, const std::string_view message) {
+                records.push_back(Record{level, std::string{message}});
+            },
+            sheller::log::level::kDebug);
+    }
+    ~ConstructionLogCapture()
+    {
+        sheller::log::detail::set_sink_impl({}, sheller::log::level::kWarning);
+    }
+    ConstructionLogCapture(const ConstructionLogCapture&) = delete;
+    ConstructionLogCapture& operator=(const ConstructionLogCapture&) = delete;
+
+    std::vector<Record> records;
+
+    [[nodiscard]] std::size_t count(const std::string_view needle) const
+    {
+        std::size_t n = 0;
+        for (const auto& record : records) {
+            if (record.message.find(needle) != std::string::npos) {
+                ++n;
+            }
+        }
+        return n;
+    }
+};
+
+TEST(LoaderDirectory, ResidentMalformedDelayDirectoryIsNamedRejection)
+{
+    // strict, all four malformed shapes: the resident binding names the
+    // module and the binder's rejection - never a half-bound world
+    for (const auto form : {DelayMalform::kDirectoryOutOfRange, DelayMalform::kNoTerminator,
+                            DelayMalform::kHandleOutOfRange, DelayMalform::kBoundIatOutOfRange}) {
+        const auto kernel32_source = make_delay_malformed_module(form, false);
+        const auto dir = make_directory("delay_strict", {{"kernel32.dll", kernel32_source}});
+        const auto built =
+            sheller::engine::prepare_pe_file(kSamplePath, false, kSynthDir, dir, true);
+        ASSERT_FALSE(built.has_value()) << static_cast<int>(form);
+        const auto detail = rejection_detail(built);
+        EXPECT_NE(detail.find("kernel32.dll"), std::string::npos) << detail;
+        EXPECT_NE(detail.find("delayed import binding failed"), std::string::npos) << detail;
+    }
+}
+
+TEST(LoaderDirectory, SampleMalformedDelayDirectoryBindsBestEffort)
+{
+    // the sample image's own malformed delay directory: construction
+    // proceeds, exactly one skipped-directory diagnostic naming the sample
+    // image's identity (the sample pass passes no importer name)
+    for (const auto form : {DelayMalform::kDirectoryOutOfRange, DelayMalform::kNoTerminator,
+                            DelayMalform::kHandleOutOfRange, DelayMalform::kBoundIatOutOfRange}) {
+        ConstructionLogCapture capture;
+        const auto sample = make_delay_malformed_module(form, false);
+        const auto sample_path = fs::temp_directory_path() / "sheller_delay_sample.exe";
+        write_bytes(sample_path, sample);
+        const auto dir = make_directory("delay_sample", {});
+        const auto built =
+            sheller::engine::prepare_pe_file(sample_path, false, kSynthDir, dir, true);
+        std::error_code cleanup_ec;
+        fs::remove(sample_path, cleanup_ec);
+        ASSERT_TRUE(built.has_value()) << rejection_detail(built);
+        ASSERT_EQ(capture.count("delay-import directory skipped"), 1u) << static_cast<int>(form);
+        for (const auto& record : capture.records) {
+            if (record.message.find("delay-import directory skipped") == std::string::npos) {
+                continue;
+            }
+            EXPECT_EQ(record.level, sheller::log::level::kWarning);
+            EXPECT_NE(record.message.find("importer=the sample image"), std::string::npos);
+            EXPECT_NE(record.message.find(expected_delay_category(form, false)), std::string::npos)
+                << record.message;
+        }
+    }
+}
+
 TEST(LoaderDirectory, ReferencedWin32uAbsenceIsNamedRejection)
 {
     // the second half of the missing-win32u two-ways: a resident module
@@ -1759,6 +1964,99 @@ TEST(LoaderDirectory, RealDllCorpusX86StringCallExecutesRealCode)
     EXPECT_EQ(run->exit_code, std::strlen(realdll86::kRealString));
     fs::remove(sample_path, ec);
     fs::remove_all(dir, ec);
+}
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
+
+// The delayed-directory carve-out at PE32 (the wow64 corpus world): a
+// resident malformed extra module is the named rejection; the sample image's
+// own malformed directory binds best-effort with exactly one diagnostic.
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996) // getenv is fine in a test
+#endif
+TEST(LoaderDirectory, RealDllCorpusX86DelayDirectoryRoutesMatchProvenance)
+{
+    const char* env = std::getenv("SHELLER_REALDLL_DIR_X86");
+    if (env == nullptr) {
+        GTEST_SKIP() << "SHELLER_REALDLL_DIR_X86 not set";
+    }
+    const fs::path corpus(env);
+    std::error_code ec;
+    if (!fs::exists(corpus / "ntdll.dll", ec) || ec || !fs::exists(corpus / "kernel32.dll", ec) ||
+        ec || !fs::exists(corpus / "kernelbase.dll", ec) || ec ||
+        !fs::exists(corpus / "apiset-map.bin", ec) || ec) {
+        GTEST_SKIP() << "corpus directory incomplete";
+    }
+    const auto ntdll_bytes = realdll86::read_file_or_empty(corpus / "ntdll.dll");
+    ASSERT_FALSE(ntdll_bytes.empty());
+    const auto hash =
+        XXH64(reinterpret_cast<const void*>(ntdll_bytes.data()), ntdll_bytes.size(), 0);
+    if (!sheller::engine::BoundaryManifest::committed().rules_for("ntdll.dll", "x86", hash)) {
+        GTEST_SKIP() << "corpus ntdll not registered in the x86 boundary manifest";
+    }
+
+    for (const auto form : {DelayMalform::kDirectoryOutOfRange, DelayMalform::kNoTerminator,
+                            DelayMalform::kHandleOutOfRange, DelayMalform::kBoundIatOutOfRange}) {
+        // resident strict: one malformed extra module in the corpus directory;
+        // the sample imports from it, so the closure maps it as real bytes
+        {
+            const auto strict_sample = sheller_test::make_importing_source_pe32(
+                {{"entry", nullptr, sheller_test::kBoundaryTextRva, {0xEB, 0xFE}, {}}},
+                {{"ntdll.dll", {"NtTerminateProcess"}}, {"delaybad.dll", {"SampleExport"}}});
+            const auto dir = fs::temp_directory_path() / "sheller_delay_x86_strict";
+            fs::remove_all(dir, ec);
+            fs::create_directories(dir, ec);
+            for (const char* name :
+                 {"ntdll.dll", "kernel32.dll", "kernelbase.dll", "apiset-map.bin"}) {
+                fs::copy_file(corpus / name, dir / name, fs::copy_options::overwrite_existing);
+            }
+            write_bytes(dir / "delaybad.dll", make_delay_malformed_module(form, true));
+            const auto sample_path = fs::temp_directory_path() / "sheller_delay_x86_sample.exe";
+            write_bytes(sample_path, strict_sample);
+            const auto built = sheller::engine::prepare_pe_file(sample_path, false, {}, dir, true);
+            std::error_code cleanup_ec;
+            fs::remove(sample_path, cleanup_ec);
+            fs::remove_all(dir, cleanup_ec);
+            ASSERT_FALSE(built.has_value()) << static_cast<int>(form);
+            const auto detail = rejection_detail(built);
+            EXPECT_NE(detail.find("delaybad.dll"), std::string::npos) << detail;
+            EXPECT_NE(detail.find("delayed import binding failed"), std::string::npos) << detail;
+        }
+        // sample best-effort: the malformed directory rides the sample image
+        {
+            ConstructionLogCapture capture;
+            const auto dir = fs::temp_directory_path() / "sheller_delay_x86_sample_dir";
+            fs::remove_all(dir, ec);
+            fs::create_directories(dir, ec);
+            for (const char* name :
+                 {"ntdll.dll", "kernel32.dll", "kernelbase.dll", "apiset-map.bin"}) {
+                fs::copy_file(corpus / name, dir / name, fs::copy_options::overwrite_existing);
+            }
+            const auto malformed_path = fs::temp_directory_path() / "sheller_delay_x86_bad.exe";
+            write_bytes(malformed_path, make_delay_malformed_module(form, true));
+            const auto built =
+                sheller::engine::prepare_pe_file(malformed_path, false, {}, dir, true);
+            std::error_code cleanup_ec;
+            fs::remove(malformed_path, cleanup_ec);
+            fs::remove_all(dir, cleanup_ec);
+            ASSERT_TRUE(built.has_value())
+                << rejection_detail(built) << " form " << static_cast<int>(form);
+            ASSERT_EQ(capture.count("delay-import directory skipped"), 1u)
+                << static_cast<int>(form);
+            for (const auto& record : capture.records) {
+                if (record.message.find("delay-import directory skipped") == std::string::npos) {
+                    continue;
+                }
+                EXPECT_EQ(record.level, sheller::log::level::kWarning);
+                EXPECT_NE(record.message.find("importer=the sample image"), std::string::npos);
+                EXPECT_NE(record.message.find(expected_delay_category(form, true)),
+                          std::string::npos)
+                    << record.message;
+            }
+        }
+    }
 }
 #if defined(_MSC_VER)
 #pragma warning(pop)

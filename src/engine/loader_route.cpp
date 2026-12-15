@@ -705,15 +705,22 @@ std::expected<LoadedSystemModules, RebuildFailure> load_directory_system_modules
         register_import_intercepts(module_fixups, loaded.modules, loaded.intercepts);
     }
     // the sample resolves once more over the complete set (idempotent -
-    // already-bound slots re-bind to the same VAs)
+    // already-bound slots re-bind to the same VAs). The sample's own delay
+    // directory binds best-effort: sample provenance - a packed image's
+    // delay directory names bytes the unpacking stub has not produced yet,
+    // and the real loader never reads the delay directory at load time. A
+    // walk that cannot proceed warns once (the display name falls back to
+    // the sample image's identity - this pass passes no importer name) and
+    // keeps the slots already bound; the resident loop above stays strict.
     std::vector<loader::ImportFixup> fixups;
     {
         std::vector<loader::UnresolvedImport> sample_unresolved;
         auto resolved =
             loader::resolve_imports(image, loaded.modules, &sample_unresolved, api_set_ctx, {});
         if (resolved.has_value()) {
-            auto delayed = loader::bind_delayed_imports(image, loaded.modules, &sample_unresolved,
-                                                        api_set_ctx, {}, true);
+            auto delayed =
+                loader::bind_delayed_imports(image, loaded.modules, &sample_unresolved, api_set_ctx,
+                                             {}, true, loader::DelayBindMode::kBestEffort);
             if (!delayed.has_value()) {
                 return std::unexpected(
                     failure(RebuildError::kBadSnapshot,
