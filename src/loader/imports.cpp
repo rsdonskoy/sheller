@@ -1,9 +1,13 @@
 #include "imports.h"
 
+#include <sheller/log.h>
+
 #include <algorithm>
 #include <charconv>
 #include <cstring>
+#include <format>
 #include <optional>
+#include <string_view>
 
 namespace sheller::loader {
 namespace {
@@ -500,12 +504,35 @@ resolve_imports(std::span<std::uint8_t> image, const std::vector<LoadedModule>& 
 std::expected<std::vector<ImportFixup>, LoadError>
 bind_delayed_imports(std::span<std::uint8_t> image, const std::vector<LoadedModule>& modules,
                      std::vector<UnresolvedImport>* unresolved, const ApiSetContext& ctx,
-                     const std::string_view importer_name, const bool write)
+                     const std::string_view importer_name, const bool write,
+                     const DelayBindMode mode)
 {
     // the tolerance never fills `unresolved` - misses ride the file's own
     // static failure thunks; the parameter stays for caller symmetry
     static_cast<void>(unresolved);
     std::vector<ImportFixup> fixups;
+    // The single failure funnel for a walk that cannot proceed. Strict keeps
+    // the pure function's contract: the named rejection. Best-effort is the
+    // sample/pending provenance policy - a packed image's delay directory
+    // names bytes the unpacking stub has not produced yet, and the real
+    // Windows loader never reads the delay directory at load time - so the
+    // walk stops with exactly one warning diagnostic (the display name falls
+    // back to the sample image's identity when the caller passed none: the
+    // sample pass never names an importer) and the fixups collected so far
+    // return: the slots already processed keep their bindings, the rest keep
+    // their construction-input bytes - the tolerance class of a resolution
+    // miss, one level up.
+    const auto halted =
+        [&](const std::string_view category) -> std::expected<std::vector<ImportFixup>, LoadError> {
+        if (mode == DelayBindMode::kBestEffort) {
+            const std::string_view display =
+                importer_name.empty() ? std::string_view{"the sample image"} : importer_name;
+            sheller::log::warning(
+                std::format("delay-import directory skipped ({}): importer={}", category, display));
+            return fixups;
+        }
+        return std::unexpected(LoadError::kBadDelayImport);
+    };
     const auto layout = detect_layout(image);
     if (read32(image, layout.import_dir_offset - 12) <= 13) {
         return fixups; // NumberOfRvaAndSizes does not declare directory(13)
@@ -525,7 +552,7 @@ bind_delayed_imports(std::span<std::uint8_t> image, const std::vector<LoadedModu
     // a directory that does not name in-image bytes is malformed, not absent
     if (static_cast<std::uint64_t>(delay_rva) + 32 > image.size() || delay_size < 32 ||
         delay_size > image.size() - delay_rva) {
-        return std::unexpected(LoadError::kBadDelayImport);
+        return halted("directory RVA/size out of range");
     }
 
     // The descriptor walk is bounded like every other untrusted-table walk.
@@ -543,14 +570,14 @@ bind_delayed_imports(std::span<std::uint8_t> image, const std::vector<LoadedModu
     // delayed dependency, the map not covering the contract, and a host
     // missing the export all read as the file bytes in the captured world).
     // Writing anything else - and rejecting outright - would create diffs,
-    // not close them. `unresolved` is therefore never filled here; only a
-    // malformed descriptor (VA form, out of range) is the named rejection.
+    // not close them. `unresolved` is therefore never filled here; a
+    // malformed descriptor stops the walk through `halted` above.
     auto offset = static_cast<std::size_t>(delay_rva);
     const auto dir_end = static_cast<std::size_t>(delay_rva) + delay_size;
     bool descriptors_terminated = false;
     for (std::size_t d = 0; d < kMaxDescriptors && offset + 32 <= dir_end; ++d, offset += 32) {
         if (offset + 32 > image.size()) {
-            return std::unexpected(LoadError::kBadDelayImport);
+            return halted("descriptor out of range");
         }
         const auto gr_attrs = read32(image, offset);
         const auto name_field = read32(image, offset + 4);
@@ -566,24 +593,24 @@ bind_delayed_imports(std::span<std::uint8_t> image, const std::vector<LoadedModu
         // RVA addressing only: a VA-form descriptor names absolute addresses
         // in the image's preferred base - the construction never guesses one.
         if (gr_attrs != 1) {
-            return std::unexpected(LoadError::kBadDelayImport);
+            return halted("descriptor not RVA-addressed");
         }
         if (name_field == 0 || name_field >= image.size() || piat_field == 0 ||
             piat_field >= image.size()) {
-            return std::unexpected(LoadError::kBadDelayImport);
+            return halted("descriptor name/IAT fields missing or out of range");
         }
         const auto dll_name = read_import_string(image, name_field);
         if (dll_name.empty()) {
-            return std::unexpected(LoadError::kBadDelayImport);
+            return halted("descriptor dll name empty");
         }
         // INT (import names) drives the lookup; IAT takes the resolved VAs.
-        // Either table missing is the malformed-descriptor rejection.
+        // Either table missing is the malformed-descriptor stop.
         if (pint_field == 0 || pint_field >= image.size()) {
-            return std::unexpected(LoadError::kBadDelayImport);
+            return halted("descriptor INT field missing or out of range");
         }
         if (phmod_field != 0 &&
             static_cast<std::uint64_t>(phmod_field) + layout.thunk_size > image.size()) {
-            return std::unexpected(LoadError::kBadDelayImport);
+            return halted("descriptor handle field out of range");
         }
         bool thunks_terminated = false;
         for (std::size_t t = 0; t < kMaxThunksPerDll; ++t) {
@@ -591,12 +618,12 @@ bind_delayed_imports(std::span<std::uint8_t> image, const std::vector<LoadedModu
             const auto lookup_rva = pint_field + t * layout.thunk_size;
             if (lookup_rva + layout.thunk_size > image.size() ||
                 iat_rva + layout.thunk_size > image.size()) {
-                return std::unexpected(LoadError::kBadDelayImport);
+                return halted("thunk tables out of range");
             }
             for (const auto field : {read32(image, offset + 20), read32(image, offset + 24)}) {
                 if (field != 0 && static_cast<std::uint64_t>(field) + (t + 1) * layout.thunk_size >
                                       image.size()) {
-                    return std::unexpected(LoadError::kBadDelayImport);
+                    return halted("bound-IAT/unload fields out of range");
                 }
             }
             const auto thunk =
@@ -608,23 +635,23 @@ bind_delayed_imports(std::span<std::uint8_t> image, const std::vector<LoadedModu
             ResolvedExport resolved;
             if ((thunk & layout.ordinal_flag) != 0) {
                 if ((thunk & ~(layout.ordinal_flag | 0xFFFFULL)) != 0) {
-                    return std::unexpected(LoadError::kBadDelayImport);
+                    return halted("ordinal thunk malformed");
                 }
                 const auto ordinal = static_cast<std::uint32_t>(thunk & 0xFFFF);
                 resolved = resolve_ordinal_export(modules, dll_name, ordinal, ctx, importer_name);
             } else {
                 if (thunk > 0xFFFFFFFFULL) {
-                    return std::unexpected(LoadError::kBadDelayImport);
+                    return halted("name thunk not RVA-addressed");
                 }
                 const auto name_thunk = static_cast<std::size_t>(thunk & 0xFFFFFFFF);
                 // the hint/name RVA must name in-image bytes: an out-of-range
                 // thunk is a malformed descriptor, not a tolerated miss
                 if (name_thunk + 3 > image.size()) {
-                    return std::unexpected(LoadError::kBadDelayImport);
+                    return halted("hint/name RVA out of range");
                 }
                 const auto function_name = read_import_string(image, name_thunk + 2);
                 if (function_name.empty()) {
-                    return std::unexpected(LoadError::kBadDelayImport);
+                    return halted("import name empty");
                 }
                 resolved = resolve_export(modules, dll_name, function_name, ctx, importer_name);
             }
@@ -643,11 +670,11 @@ bind_delayed_imports(std::span<std::uint8_t> image, const std::vector<LoadedModu
             fixups.push_back({iat_rva, resolved.va});
         }
         if (!thunks_terminated) {
-            return std::unexpected(LoadError::kBadDelayImport);
+            return halted("thunk table not terminated");
         }
     }
     if (!descriptors_terminated) {
-        return std::unexpected(LoadError::kBadDelayImport);
+        return halted("descriptor table not terminated");
     }
     return fixups;
 }

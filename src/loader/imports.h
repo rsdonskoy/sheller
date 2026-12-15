@@ -138,15 +138,30 @@ resolve_imports(std::span<std::uint8_t> image, const std::vector<LoadedModule>& 
 // That is the whole write set - the descriptor timestamps, module-handle
 // slots, bound-IAT copies and unload tables also stay at their file bytes
 // (the capture's records: zero/untouched with the IAT bound). `unresolved`
-// is never filled; only a malformed descriptor (VA-addressed legacy form,
-// fields out of range) is the named rejection via the returned error.
+// is never filled; a malformed descriptor (VA-addressed legacy form,
+// fields out of range) stops the walk - the named rejection under
+// `kStrict`, one warning plus the collected fixups under `kBestEffort`.
 // `write=false` walks and reports without touching the image (the closure
 // pass), `write=true` writes back (the binding pass). No delay directory
 // is a clean no-op.
+//
+// The mode settles what a descriptor walk that cannot proceed means.
+// `kStrict` keeps this function's contract: the walk stops with the named
+// rejection - the resident system-module route's semantics, where malformed
+// corpus bytes are a real signal. `kBestEffort` is the sample/pending
+// provenance policy: a packed image's delay directory names bytes the
+// unpacking stub has not produced yet, and the real Windows loader never
+// reads the delay directory at load time - so the walk stops with exactly
+// one warning diagnostic, the slots already processed keep their bindings
+// (their fixups ride along) and the rest keep their construction-input
+// bytes: the same tolerance class as a resolution miss.
+enum class DelayBindMode { kStrict, kBestEffort };
+
 std::expected<std::vector<ImportFixup>, LoadError>
 bind_delayed_imports(std::span<std::uint8_t> image, const std::vector<LoadedModule>& modules,
                      std::vector<UnresolvedImport>* unresolved, const ApiSetContext& ctx,
-                     std::string_view importer_name, bool write);
+                     std::string_view importer_name, bool write,
+                     DelayBindMode mode = DelayBindMode::kStrict);
 
 } // namespace sheller::loader
 

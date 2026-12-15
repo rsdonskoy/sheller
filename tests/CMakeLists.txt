@@ -1445,7 +1445,8 @@ add_test(NAME x86_boundary_derive COMMAND x86_boundary_derive_test)
 # design.
 add_executable(delay_imports_test delay_imports_test.cpp)
 target_include_directories(delay_imports_test PRIVATE
-  "${CMAKE_CURRENT_SOURCE_DIR}/../src/loader")
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/loader"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../src/engine")
 target_link_libraries(delay_imports_test PRIVATE GTest::gtest_main sheller_engine)
 sheller_apply_common(delay_imports_test)
 
