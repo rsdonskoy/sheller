@@ -133,7 +133,7 @@ entry point.
 ### The `x64-runtime` corpus (PE32+ unpack world, 26300)
 
 The x64 counterpart of `x86-runtime`: the real-26300 (ntdll anchor
-`0x10d75b5a36dbefaf`, WinSxS revision 10.0.**26100**.9974) 34-file module set
+`0x10d75b5a36dbefaf`, WinSxS revision 10.0.**26100**.9974) 35-file module set
 the x64 unpack closure actually loads. The directory is a **pinned
 mixed-revision live-System32 snapshot**: it was assembled from live System32
 while the servicing ladder was mid-flight, so its modules legitimately span
@@ -147,12 +147,16 @@ gdi32/gdi32full, shcore, rpcrt4, ...), the VC9 CRT `msvcr90.dll`, and the
 api-ms/ext-ms contract the directory set references, 1357 entries from a
 1507-name superset).
 
-- **Deliberately absent: `win32u.dll`.** gdi32 imports it, and a real win32u
-  derives only against a committed boundary manifest (`win32u.x64…` does not
-  exist yet - the x86 one needed `win32u.x86.win1809.json` + seed regen).
-  Samples that reach a win32u consumer fail construction with the named
-  rejection "system module missing ... win32u.dll"; closing that needs a
-  boundary-manifest change first, not a file copy.
+- **Carried: `win32u.dll`** (gdi32 imports it; the x64 closure pulls it in).
+  It derives against the committed x64 boundary manifest
+  `tools/boundary_manifest/win32u.x64.win26300.json` (compiled into
+  `boundary_seed.inc`), whose source is the WinSxS
+  `amd64_microsoft-windows-win32k` component at revision 10.0.26100.9974 —
+  the same generation as the anchored ntdll (the live System32 win32u has
+  drifted to a later patch level; WinSxS holds the 9974 copy). 1555 exports:
+  1501 syscallstub / 46 trap / 7 real / 1 data. Before this manifest landed,
+  samples reaching a win32u consumer failed construction with the named
+  rejection "system module missing ... win32u.dll".
 - **Generation**: identical tools to x86-runtime (the generator derives
   anchor + architecture from the directory's own ntdll, so one command serves
   both):

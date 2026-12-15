@@ -496,7 +496,7 @@
    }
   },
   "x64-runtime": {
-   "description": "x64 unpack-world runtime corpus: the 26300 (ntdll 0x10d75b5a36dbefaf) 34-file module set layered on the 26300-era core, including the generated full apiset-map.bin (1357 entries; regenerates via tools/gen_runtime_apiset_map.py when the closure grows). Used as --system-modules for x64 unpack runs; win32u.dll is intentionally absent (needs an x64 win32u boundary manifest, see the change findings).",
+   "description": "x64 unpack-world runtime corpus: the 26300 (ntdll 0x10d75b5a36dbefaf) 35-file module set layered on the 26300-era core, including the generated full apiset-map.bin (1357 entries; regenerates via tools/gen_runtime_apiset_map.py when the closure grows). Used as --system-modules for x64 unpack runs; win32u.dll (gdi32 imports it) carries the committed x64 boundary manifest tools/boundary_manifest/win32u.x64.win26300.json (WinSxS 26100.9974, anchor 0xd044ac2b8e618148).",
    "ntdll_xxhash64": "0x10d75b5a36dbefaf",
    "files": {
     "advapi32.dll": {
@@ -678,6 +678,12 @@
      "xxhash64": "0x7bacf5dcf65ac782",
      "sha256": "cea99f212af557a9613150c5509631403ed0f05f5d9a06ac42039bd59b40e39a",
      "source": "26300-9974-era assembly (2026-12-15 real 26300 System32)"
+    },
+    "win32u.dll": {
+     "size": 182632,
+     "xxhash64": "0xd044ac2b8e618148",
+     "sha256": "5db5c7ceec0b8c19344d3720bb3548ad01831966d27d766204429d3147e46ecc",
+     "source": "WinSxS amd64_microsoft-windows-win32k \u202610.0.26100.9974 (boundary manifest win32u.x64.win26300.json)"
     },
     "wininet.dll": {
      "size": 2750104,
